@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Threadmark Contributors"]
+
+[workspace.dependencies]
+anyhow = "1.0"
+thiserror = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+gray_matter = "0.2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+git2 = "0.19"
+walkdir = "2.5"
+pulldown-cmark = "0.12"

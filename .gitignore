@@ -1,0 +1,8 @@
+/target
+Cargo.lock
+node_modules/
+dist/
+.threadmark/
+.DS_Store
+*.swp
+.env
