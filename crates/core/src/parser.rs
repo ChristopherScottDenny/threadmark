@@ -114,9 +114,76 @@ fn line_content(line: &str) -> &str {
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkdownDocument {
+    pub content: String,
+    pub body: String,
+    pub wikilinks: Vec<String>,
+}
+
+pub fn parse_markdown(content: &str) -> MarkdownDocument {
+    let body = body_without_frontmatter(content);
+
+    MarkdownDocument {
+        content: content.to_owned(),
+        body: body.to_owned(),
+        wikilinks: extract_wikilinks(body),
+    }
+}
+
+fn body_without_frontmatter(content: &str) -> &str {
+    let Some(opening_end) = content
+        .strip_prefix("---\r\n")
+        .map(|rest| content.len() - rest.len())
+        .or_else(|| {
+            content
+                .strip_prefix("---\n")
+                .map(|rest| content.len() - rest.len())
+        })
+    else {
+        return content;
+    };
+
+    let mut offset = opening_end;
+    for line in content[opening_end..].split_inclusive('\n') {
+        let line_content = line.strip_suffix('\n').unwrap_or(line);
+        let line_content = line_content.strip_suffix('\r').unwrap_or(line_content);
+        offset += line.len();
+        if line_content == "---" {
+            return &content[offset..];
+        }
+    }
+
+    content
+}
+
+pub fn extract_wikilinks(body: &str) -> Vec<String> {
+    let mut wikilinks = Vec::new();
+    let mut remaining = body;
+
+    while let Some(opening) = remaining.find("[[") {
+        let after_opening = &remaining[opening + 2..];
+        let Some(closing) = after_opening.find("]]") else {
+            break;
+        };
+
+        let target = after_opening[..closing]
+            .split_once('|')
+            .map_or(&after_opening[..closing], |(target, _)| target)
+            .trim();
+        if !target.is_empty() {
+            wikilinks.push(target.to_owned());
+        }
+
+        remaining = &after_opening[closing + 2..];
+    }
+
+    wikilinks
+}
+
 #[cfg(test)]
 mod tests {
-    use super::count_words;
+    use super::{count_words, parse_markdown};
 
     #[test]
     fn empty_frontmatter_and_inline_html() {
@@ -131,5 +198,33 @@ mod tests {
             2
         );
         assert_eq!(count_words("- one\n- two").unwrap(), 2);
+    }
+
+    #[test]
+    fn extracts_body_wikilinks_in_document_order() {
+        let document = parse_markdown(
+            "---\ntitle: [[Frontmatter title]]\n---\n\
+             First [[Zelda]] then [[Link|display text]] and [[Ganondorf]].",
+        );
+
+        assert_eq!(document.wikilinks, ["Zelda", "Link", "Ganondorf"]);
+    }
+
+    #[test]
+    fn excludes_links_present_only_in_frontmatter() {
+        let document = parse_markdown(
+            "---\npov: [[Elena]]\ncharacters:\n  - [[Rostova]]\n---\nNo links here.",
+        );
+
+        assert!(document.wikilinks.is_empty());
+    }
+
+    #[test]
+    fn preserves_original_markdown_and_body_unchanged() {
+        let content = "---\r\ntitle: Example\r\n---\r\n# Heading\r\n\r\nBody [[Link]].  \r\n";
+        let document = parse_markdown(content);
+
+        assert_eq!(document.content, content);
+        assert_eq!(document.body, "# Heading\r\n\r\nBody [[Link]].  \r\n");
     }
 }
