@@ -46,6 +46,26 @@ tags:
 ---
 ```
 
+### Word counting
+
+`threadmark_core::parser::count_words` counts a Markdown document's body.
+Frontmatter is recognized only when the first line is exactly `---`; its
+closing line must be exactly `---` or `...`. Lines may use LF or CRLF, and the
+closing line may end at EOF. Frontmatter must be whitespace-only or contain
+exactly one valid YAML mapping. Invalid, non-mapping, multi-document, and
+unterminated frontmatter return a parse error. Otherwise, text without the
+exact opening delimiter is treated as Markdown.
+
+Words are maximal runs of Unicode `char::is_alphanumeric` characters.
+Non-alphanumeric characters and Markdown block boundaries separate words, while
+inline formatting preserves adjacency: `inter**nation**al` is one word and
+`can't` is two. Link labels, image alt text, inline code, and code block
+contents count; link destinations and titles do not. Parsing uses
+pulldown-cmark's default CommonMark options, without special wikilink handling.
+Raw HTML is not interpreted: HTML events, including entire HTML blocks, are
+ignored. Markdown text between inline HTML tags counts, and ignored inline tags
+do not break adjacency.
+
 ## 3. Disposable SQLite Cache (`.threadmark/index.sqlite`)
 Rebuilt automatically from `.md` files if missing or corrupted.
 
