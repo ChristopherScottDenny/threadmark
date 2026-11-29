@@ -37,6 +37,12 @@ jobs:
       - name: Run Clippy lints
         run: cargo clippy --workspace --all-targets
 
+      - name: Check documentation completeness
+        run: cargo clippy --workspace --all-targets -- -W missing_docs
+
+      - name: Run doctests
+        run: cargo test --doc --workspace
+
       - name: Run Rust unit & integration tests
         run: cargo test --workspace
 

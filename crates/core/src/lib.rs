@@ -1,28 +1,99 @@
+//! Threadmark Core — A cross-platform, local-first Markdown writing library.
+//!
+//! Provides offline parsing, word counting, Named Entity Recognition (NER) for characters/places,
+//! Git integration, and manuscript export to formats like `.docx`, `.epub`, and Typst PDF.
+//!
+//! # Features
+//! - **Markdown parsing** with YAML frontmatter support
+//! - **Wikilink extraction** for cross-document linking (`[[Character]]`)
+//! - **Word counting** excluding metadata and links
+//! - **Vault management** for organizing story projects
+//!
+//! # Examples
+//!
+//! ```
+//! use threadmark_core::parser::parse_markdown;
+//!
+//! let content = "---\ntitle: Chapter 1\n---\nMeet [[Alice]].";
+//! let doc = parse_markdown(content);
+//! assert_eq!(doc.wikilinks, ["Alice"]);
+//! ```
+
+/// Error types and result types for Threadmark operations.
 pub mod error {
     use thiserror::Error;
 
+    /// Error types for Threadmark operations.
+    ///
+    /// All operations in threadmark-core return [`Result<T>`] which is an alias for
+    /// `std::result::Result<T, ThreadmarkError>`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use threadmark_core::error::ThreadmarkError;
+    /// use threadmark_core::Vault;
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    ///
+    /// let temp_dir = std::env::temp_dir().join(format!(
+    ///     "threadmark-error-example-{}-{}",
+    ///     std::process::id(),
+    ///     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)?.as_nanos()
+    /// ));
+    /// std::fs::create_dir(&temp_dir)?;
+    /// let result = (|| -> Result<(), Box<dyn std::error::Error>> {
+    ///     let file = temp_dir.join("not-a-directory");
+    ///     std::fs::write(&file, "")?;
+    ///     match Vault::init(file.join("vault")) {
+    ///         Err(ThreadmarkError::Io(_)) => println!("I/O error"),
+    ///         other => return Err(format!("expected an I/O error, got {other:?}").into()),
+    ///     }
+    ///     Ok(())
+    /// })();
+    /// std::fs::remove_dir_all(&temp_dir)?;
+    /// result
+    /// # }
+    /// ```
     #[derive(Debug, Error)]
     pub enum ThreadmarkError {
+        /// I/O error (file read/write, etc.)
         #[error("IO error: {0}")]
         Io(#[from] std::io::Error),
+        /// Git repository error
         #[error("Git error: {0}")]
         Git(#[from] git2::Error),
+        /// Database error
         #[error("Database error: {0}")]
         Db(#[from] rusqlite::Error),
+        /// Markdown or YAML parsing error
         #[error("Parse error: {0}")]
         Parse(String),
     }
 
+    /// Result type for Threadmark operations.
     pub type Result<T> = std::result::Result<T, ThreadmarkError>;
 }
 
+/// Markdown parsing and analysis utilities.
 pub mod parser;
 
+/// A vault is a local directory containing Threadmark story files and metadata.
+///
+/// Initialize a vault with [`Vault::init`] to create the standard directory structure
+/// (Chapters, StoryBible, .threadmark cache).
+#[derive(Debug)]
 pub struct Vault {
+    /// Root directory path for this vault
     root: std::path::PathBuf,
 }
 
 impl Vault {
+    /// Initialize a new vault at the specified path.
+    ///
+    /// Creates standard directories (Chapters, StoryBible/Characters, StoryBible/Places, .threadmark)
+    /// and adds `.threadmark/` to `.gitignore` to exclude cache files from version control.
+    ///
+    /// Returns an error if directories cannot be created or `.gitignore` cannot be updated.
     pub fn init(path: impl AsRef<std::path::Path>) -> error::Result<Self> {
         use std::fs;
 
@@ -44,6 +115,7 @@ impl Vault {
         })
     }
 
+    /// Returns the root path of this vault.
     pub fn root(&self) -> &std::path::Path {
         &self.root
     }
@@ -106,6 +178,7 @@ fn trim_ascii_end(mut bytes: &[u8]) -> &[u8] {
     bytes
 }
 
+/// Returns the Threadmark Core version.
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
