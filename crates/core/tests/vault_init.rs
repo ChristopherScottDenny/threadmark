@@ -126,6 +126,46 @@ fn init_preserves_partial_vault_contents_and_existing_ignore_rule() {
 }
 
 #[test]
+fn init_appends_cache_ignore_after_later_negation() {
+    let temp_dir = TestDir::new();
+    let vault_path = temp_dir.path().join("vault");
+    let gitignore = vault_path.join(".gitignore");
+    let original_gitignore = b"/.threadmark/\n!/.threadmark/\n";
+    fs::create_dir_all(&vault_path).expect("create vault directory");
+    fs::write(&gitignore, original_gitignore).expect("write existing .gitignore");
+
+    Vault::init(&vault_path).expect("initialize vault");
+
+    let mut expected_gitignore = original_gitignore.to_vec();
+    expected_gitignore.extend_from_slice(b"/.threadmark/\n");
+    assert_eq!(
+        fs::read(&gitignore).expect("read .gitignore after initialization"),
+        expected_gitignore
+    );
+    assert_cache_is_ignored(&vault_path);
+}
+
+#[test]
+fn init_does_not_accept_cache_ignore_with_leading_whitespace() {
+    let temp_dir = TestDir::new();
+    let vault_path = temp_dir.path().join("vault");
+    let gitignore = vault_path.join(".gitignore");
+    let original_gitignore = b" /.threadmark/\n";
+    fs::create_dir_all(&vault_path).expect("create vault directory");
+    fs::write(&gitignore, original_gitignore).expect("write existing .gitignore");
+
+    Vault::init(&vault_path).expect("initialize vault");
+
+    let mut expected_gitignore = original_gitignore.to_vec();
+    expected_gitignore.extend_from_slice(b"/.threadmark/\n");
+    assert_eq!(
+        fs::read(&gitignore).expect("read .gitignore after initialization"),
+        expected_gitignore
+    );
+    assert_cache_is_ignored(&vault_path);
+}
+
+#[test]
 fn init_returns_an_error_when_vault_path_cannot_be_created() {
     let temp_dir = TestDir::new();
     let file_path = temp_dir.path().join("not-a-directory");

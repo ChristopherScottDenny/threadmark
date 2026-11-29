@@ -78,15 +78,16 @@ fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
 }
 
 fn has_cache_ignore_rule(contents: &[u8]) -> bool {
-    contents.split(|byte| *byte == b'\n').any(|line| {
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let line = trim_ascii(line);
-        if line.is_empty() || line.starts_with(b"#") || line.starts_with(b"!") {
-            return false;
-        }
+    let last_rule = contents
+        .split(|byte| *byte == b'\n')
+        .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
+        .map(trim_ascii_end)
+        .filter(|line| !line.is_empty() && !line.starts_with(b"#"))
+        .last();
 
-        matches!(
-            line,
+    matches!(
+        last_rule,
+        Some(
             b".threadmark"
                 | b".threadmark/"
                 | b"/.threadmark"
@@ -94,13 +95,10 @@ fn has_cache_ignore_rule(contents: &[u8]) -> bool {
                 | b"**/.threadmark"
                 | b"**/.threadmark/"
         )
-    })
+    )
 }
 
-fn trim_ascii(mut bytes: &[u8]) -> &[u8] {
-    while bytes.first().is_some_and(u8::is_ascii_whitespace) {
-        bytes = &bytes[1..];
-    }
+fn trim_ascii_end(mut bytes: &[u8]) -> &[u8] {
     while bytes.last().is_some_and(u8::is_ascii_whitespace) {
         bytes = &bytes[..bytes.len() - 1];
     }
