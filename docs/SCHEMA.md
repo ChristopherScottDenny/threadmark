@@ -46,6 +46,16 @@ tags:
 ---
 ```
 
+### Body wikilinks
+
+`threadmark_core::parser::parse_markdown` preserves the full source as `content`
+and the unchanged text after any complete frontmatter block as `body`. It
+recognizes the same delimiter lines and line endings described below, but does
+not validate the YAML; an unclosed block is treated as body text. Wikilinks
+are scanned from the raw body, including code and HTML, in document order.
+The trimmed target before the first `|` is collected, including duplicates;
+empty targets and links spanning lines are ignored.
+
 ### Word counting
 
 `threadmark_core::parser::count_words` counts a Markdown document's body without

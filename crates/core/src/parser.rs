@@ -3,6 +3,67 @@ use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::error::{Result, ThreadmarkError};
 
+/// A Markdown document and the wikilink targets found in its body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MarkdownDocument {
+    pub content: String,
+    pub body: String,
+    pub wikilinks: Vec<String>,
+}
+
+/// Extracts wikilink targets without changing the original Markdown or body.
+///
+/// A complete frontmatter block is excluded from the body using the same
+/// delimiter rules as [`count_words`], but its YAML is not validated. An
+/// unterminated block is treated as body text. Wikilinks are scanned as raw
+/// body text, including in code and HTML. Targets are trimmed, empty targets
+/// are ignored, and display text after the first `|` is excluded.
+pub fn parse_markdown(markdown: &str) -> MarkdownDocument {
+    let mut lines = markdown.split_inclusive('\n');
+    let first = lines.next().unwrap_or("");
+    let mut body = markdown;
+    if line_content(first) == "---" {
+        let mut offset = first.len();
+        for line in lines {
+            offset += line.len();
+            if matches!(line_content(line), "---" | "...") {
+                body = &markdown[offset..];
+                break;
+            }
+        }
+    }
+
+    let mut wikilinks = Vec::new();
+    let bytes = body.as_bytes();
+    let mut start = None;
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index..].starts_with(b"[[") {
+            start = Some(index + 2);
+            index += 2;
+        } else if bytes[index..].starts_with(b"]]") {
+            if let Some(start) = start.take() {
+                let target = body[start..index].split('|').next().unwrap_or("").trim();
+                if !target.is_empty() {
+                    wikilinks.push(target.to_owned());
+                }
+            }
+            index += 2;
+        } else {
+            if matches!(bytes[index], b'\r' | b'\n') {
+                start = None;
+            }
+            index += 1;
+        }
+    }
+
+    MarkdownDocument {
+        content: markdown.to_owned(),
+        body: body.to_owned(),
+        wikilinks,
+    }
+}
+
 /// Counts words in a Markdown document, excluding optional YAML frontmatter.
 ///
 /// Frontmatter is recognized only when the first line is exactly `---`, with
