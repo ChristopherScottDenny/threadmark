@@ -16,6 +16,8 @@ pub mod error {
     pub type Result<T> = std::result::Result<T, ThreadmarkError>;
 }
 
+pub mod parser;
+
 pub struct Vault {
     root: std::path::PathBuf,
 }
@@ -82,8 +84,7 @@ fn has_cache_ignore_rule(contents: &[u8]) -> bool {
         .split(|byte| *byte == b'\n')
         .map(|line| line.strip_suffix(b"\r").unwrap_or(line))
         .map(trim_ascii_end)
-        .filter(|line| !line.is_empty() && !line.starts_with(b"#"))
-        .last();
+        .rfind(|line| !line.is_empty() && !line.starts_with(b"#"));
 
     matches!(
         last_rule,
