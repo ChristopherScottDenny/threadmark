@@ -1,3 +1,5 @@
+#![allow(missing_docs)]
+
 use threadmark_core::error::ThreadmarkError;
 use threadmark_core::parser::count_words;
 

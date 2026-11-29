@@ -114,13 +114,38 @@ fn line_content(line: &str) -> &str {
     }
 }
 
+/// Parsed Markdown document with metadata and body content.
+///
+/// Contains the original markdown, the body (content after YAML frontmatter),
+/// and all wikilinks found in the body for cross-document linking.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MarkdownDocument {
+    /// Original full markdown content, including frontmatter and body
     pub content: String,
+    /// Markdown body content (after YAML frontmatter is stripped)
     pub body: String,
+    /// All wikilink targets `[[target]]` found in the body, in document order
     pub wikilinks: Vec<String>,
 }
 
+/// Parses a Markdown document with optional YAML frontmatter.
+///
+/// Returns a [`MarkdownDocument`] containing:
+/// - `content`: The original markdown unchanged
+/// - `body`: The markdown after YAML frontmatter (if present)
+/// - `wikilinks`: All `[[wikilink]]` targets found in the body only (not frontmatter)
+///
+/// Wikilinks can include display text with pipes: `[[target|display]]` extracts `target`.
+///
+/// # Examples
+///
+/// ```
+/// use threadmark_core::parser::parse_markdown;
+///
+/// let doc = parse_markdown("---\ntitle: Story\n---\nMeet [[Alice]] and [[Bob|character]].");
+/// assert_eq!(doc.wikilinks, ["Alice", "Bob"]);
+/// assert_eq!(doc.body, "Meet [[Alice]] and [[Bob|character]].");
+/// ```
 pub fn parse_markdown(content: &str) -> MarkdownDocument {
     let body = body_without_frontmatter(content);
 
@@ -157,6 +182,20 @@ fn body_without_frontmatter(content: &str) -> &str {
     content
 }
 
+/// Extracts all wikilinks (`[[target]]` or `[[target|display]]`) from markdown body.
+///
+/// Returns wikilinks in document order. Display text (after `|`) is ignored;
+/// only the link target is extracted. Empty targets are skipped.
+/// Unclosed brackets `[[` with no matching `]]` are ignored.
+///
+/// # Examples
+///
+/// ```
+/// use threadmark_core::parser::extract_wikilinks;
+///
+/// let links = extract_wikilinks("See [[Chapter 1]] and [[Epilogue|end]]. Also [[");
+/// assert_eq!(links, ["Chapter 1", "Epilogue"]);
+/// ```
 pub fn extract_wikilinks(body: &str) -> Vec<String> {
     let mut wikilinks = Vec::new();
     let mut remaining = body;

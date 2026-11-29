@@ -1,3 +1,5 @@
+#![allow(missing_docs)]
+
 use git2::Repository;
 use std::{
     fs,
