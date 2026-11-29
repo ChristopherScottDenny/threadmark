@@ -1,4 +1,4 @@
-use pulldown_cmark::{Event, Parser, TagEnd};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::error::{Result, ThreadmarkError};
@@ -135,7 +135,9 @@ pub struct MarkdownDocument {
 /// - `body`: The markdown after YAML frontmatter (if present)
 /// - `wikilinks`: All `[[wikilink]]` targets found in the body only (not frontmatter)
 ///
-/// Wikilinks can include display text with pipes: `[[target|display]]` extracts `target`.
+/// Frontmatter starts with `---` and ends with either `---` or `...` on its own line.
+///
+/// See [`extract_wikilinks`] for target and Markdown parsing rules.
 ///
 /// # Examples
 ///
@@ -174,7 +176,7 @@ fn body_without_frontmatter(content: &str) -> &str {
         let line_content = line.strip_suffix('\n').unwrap_or(line);
         let line_content = line_content.strip_suffix('\r').unwrap_or(line_content);
         offset += line.len();
-        if line_content == "---" {
+        if matches!(line_content, "---" | "...") {
             return &content[offset..];
         }
     }
@@ -184,9 +186,12 @@ fn body_without_frontmatter(content: &str) -> &str {
 
 /// Extracts all wikilinks (`[[target]]` or `[[target|display]]`) from markdown body.
 ///
-/// Returns wikilinks in document order. Display text (after `|`) is ignored;
-/// only the link target is extracted. Empty targets are skipped.
-/// Unclosed brackets `[[` with no matching `]]` are ignored.
+/// Returns wikilinks in document order, including duplicates. Target whitespace
+/// is trimmed; display text (after `|`) and heading or block fragments (after
+/// `#`) are discarded. Empty targets are skipped.
+///
+/// Wikilinks are parsed using pulldown-cmark's Markdown rules. Links in code
+/// and escaped links are ignored; embeds (`![[target]]`) are included.
 ///
 /// # Examples
 ///
@@ -197,32 +202,31 @@ fn body_without_frontmatter(content: &str) -> &str {
 /// assert_eq!(links, ["Chapter 1", "Epilogue"]);
 /// ```
 pub fn extract_wikilinks(body: &str) -> Vec<String> {
-    let mut wikilinks = Vec::new();
-    let mut remaining = body;
-
-    while let Some(opening) = remaining.find("[[") {
-        let after_opening = &remaining[opening + 2..];
-        let Some(closing) = after_opening.find("]]") else {
-            break;
-        };
-
-        let target = after_opening[..closing]
-            .split_once('|')
-            .map_or(&after_opening[..closing], |(target, _)| target)
-            .trim();
-        if !target.is_empty() {
-            wikilinks.push(target.to_owned());
-        }
-
-        remaining = &after_opening[closing + 2..];
-    }
-
-    wikilinks
+    Parser::new_ext(body, Options::ENABLE_WIKILINKS)
+        .filter_map(|event| match event {
+            Event::Start(
+                Tag::Link {
+                    link_type: LinkType::WikiLink { .. },
+                    dest_url,
+                    ..
+                }
+                | Tag::Image {
+                    link_type: LinkType::WikiLink { .. },
+                    dest_url,
+                    ..
+                },
+            ) => {
+                let target = dest_url.split('#').next().unwrap_or("").trim();
+                (!target.is_empty()).then(|| target.to_owned())
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{count_words, parse_markdown};
+    use super::{count_words, extract_wikilinks, parse_markdown};
 
     #[test]
     fn empty_frontmatter_and_inline_html() {
@@ -250,12 +254,65 @@ mod tests {
     }
 
     #[test]
+    fn recovers_from_unmatched_and_nested_openers() {
+        let body = "An unfinished [[draft ... then [[Bob]] and [[Alice]]. \
+                    [[[[]] [[old [[middle [[New|label]] [[unclosed";
+        assert_eq!(extract_wikilinks(body), ["Bob", "Alice", "New"]);
+    }
+
+    #[test]
+    fn extracts_targets_and_excludes_code_and_escaped_links() {
+        let body = "[[ Bob#Heading|label ]] [[ Bob#^block ]] [[Bob]] [[ |empty]] \
+                    [[#section]] ![[Embed]] `[[Code]]` \\[[Escaped]] [[End#]]\n\
+                    ```\n[[Fence]]\n```\n\n    [[Indented]]";
+        assert_eq!(
+            extract_wikilinks(body),
+            ["Bob", "Bob", "Bob", "Embed", "End"]
+        );
+    }
+
+    #[test]
+    fn parses_wikilinks_in_body_without_changing_content() {
+        let body = "Before [[Elena]] and `[[hidden]]`.\n\n\
+                    ```md\n[[hidden too]]\n```\n\n\
+                    \\[[escaped]] ![[Harbor#Pier|view]] [[Elena|again]].\n";
+        let content = format!("---\npov: \"[[metadata]]\"\n...\n{body}");
+        let document = parse_markdown(&content);
+
+        assert_eq!(document.content, content);
+        assert_eq!(document.body, body);
+        assert_eq!(document.wikilinks, ["Elena", "Harbor", "Elena"]);
+    }
+
+    #[test]
     fn excludes_links_present_only_in_frontmatter() {
         let document = parse_markdown(
             "---\npov: [[Elena]]\ncharacters:\n  - [[Rostova]]\n---\nNo links here.",
         );
 
         assert!(document.wikilinks.is_empty());
+    }
+
+    #[test]
+    fn recognizes_both_frontmatter_closing_delimiters() {
+        for newline in ["\n", "\r\n"] {
+            for closing in ["---", "..."] {
+                let body = format!("[[Bob]]{newline}---{newline}[[Alice|display]]{newline}");
+                let content =
+                    format!("---{newline}pov: \"[[Elena]]\"{newline}{closing}{newline}{body}");
+                let document = parse_markdown(&content);
+
+                assert_eq!(document.content, content);
+                assert_eq!(document.body, body);
+                assert_eq!(document.wikilinks, ["Bob", "Alice"]);
+
+                let content = format!("---{newline}pov: \"[[Elena]]\"{newline}{closing}");
+                let document = parse_markdown(&content);
+                assert_eq!(document.content, content);
+                assert!(document.body.is_empty());
+                assert!(document.wikilinks.is_empty());
+            }
+        }
     }
 
     #[test]

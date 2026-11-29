@@ -67,6 +67,15 @@ Raw HTML is not interpreted: HTML events, including entire HTML blocks, are
 ignored; Markdown text between inline HTML tags is counted and the ignored tags
 do not break adjacency.
 
+### Body wikilinks
+
+`threadmark_core::parser::parse_markdown` preserves the original document and
+body, and extracts wikilinks from the body in document order. It uses
+pulldown-cmark's wikilink syntax: code spans and blocks and escaped links are
+not links, while `![[embed]]` is included. Duplicate targets are retained,
+surrounding target whitespace is trimmed, empty targets are skipped, and display
+text and heading or block fragments are excluded from the target.
+
 ## 3. Disposable SQLite Cache (`.threadmark/index.sqlite`)
 Rebuilt automatically from `.md` files if missing or corrupted.
 
