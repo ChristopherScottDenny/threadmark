@@ -1,6 +1,6 @@
 # Threadmark Version Roadmap
 
-- **v0.1 — Rust Core Engine (CLI):** `crates/core` library + `cargo test`: `.md`/YAML parser (`gray_matter`), `git2` init/commit/diff, disposable `.threadmark/index.sqlite` (`rusqlite`), and stubbed `EntityExtractor` trait.
+- **v0.1 — Rust Core Engine (CLI):** `crates/core` library + `cargo test`: `Vault::init` creates the standard `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, and `.threadmark/` layout and ensures the local cache is ignored by Git; `.md`/YAML parser (`gray_matter`), `git2` init/commit/diff, disposable `.threadmark/index.sqlite` (`rusqlite`), and stubbed `EntityExtractor` trait.
 - **v0.2 — Tauri Editor Shell:** Tauri v2 + CodeMirror 6, file tree, debounced autosave + `notify` external reload, smart typography, spellcheck + Story Bible dictionary ignore list, word counts, Focus Mode, split-pane view.
 - **v0.3 — Live NER & Story Bible:** Debounced paragraph NER scan, inline entity underlines, `Cmd+.` `[[wikilink]]` insertion, YAML `aliases` resolution, auto-generated character/place `.md` sheets, and appearance sidebar.
 - **v0.4 — Writer Git & BYOK AI:** Idle auto-checkpoints, word-count prose diffs, "Alternate Scene" branching, OS `keyring` storage, and unified OpenAI/Ollama Structured Outputs client with diff-preview approval modal.
