@@ -17,6 +17,9 @@
 - Frontend type-check *(v0.2+)*: `pnpm tsc --noEmit`
 - Desktop dev app *(v0.2+)*: `pnpm tauri dev`
 
+## Git Workflow
+Follow the branch types, naming, and pull request targets in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Keep issue work on a dedicated feature branch and do not commit feature work directly to `main` or `develop`.
+
 ## Strict Coding & Data Rules
 1. **Plain-Text Portability:** All manuscript chapters and Story Bible sheets must remain valid Markdown with standard YAML frontmatter. Never invent proprietary binary formats for user prose.
 2. **Git & Cache Hygiene:** Never write high-frequency caches (`.threadmark/index.sqlite`) or API keys into Git-tracked files. BYOK keys must use the OS keychain via the `keyring` crate.
