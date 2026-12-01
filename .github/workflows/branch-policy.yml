@@ -16,7 +16,7 @@ jobs:
     name: branch-policy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Self-test policy script
         run: bash tests/branch-policy/test.sh
       - name: Validate branch names, pairing, and issue reference
