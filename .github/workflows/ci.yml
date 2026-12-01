@@ -2,13 +2,20 @@ name: CI
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
   pull_request:
-    branches: [develop]
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
-  RUSTFLAGS: "-Dwarnings"
 
 jobs:
   rust-core:
@@ -34,17 +41,19 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all -- --check
 
-      - name: Run Clippy lints
-        run: cargo clippy --workspace --all-targets
+      - name: Run Clippy lints (warnings and missing docs are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings -D missing_docs
 
-      - name: Check documentation completeness
-        run: cargo clippy --workspace --all-targets -- -W missing_docs
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --no-deps --locked
 
       - name: Run doctests
-        run: cargo test --doc --workspace
+        run: cargo test --doc --workspace --locked
 
       - name: Run Rust unit & integration tests
-        run: cargo test --workspace
+        run: cargo test --workspace --locked
 
   frontend-check:
     name: TypeScript & Frontend Check
@@ -86,3 +95,21 @@ jobs:
       - name: Build frontend bundle
         if: steps.check_fe.outputs.exists == 'true'
         run: pnpm build
+
+  ci-success:
+    name: ci-success
+    if: always()
+    needs: [rust-core, frontend-check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all jobs succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "A required job finished with: $r" >&2
+              exit 1
+            fi
+          done

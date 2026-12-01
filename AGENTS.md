@@ -18,7 +18,7 @@
 - Desktop dev app *(v0.2+)*: `pnpm tauri dev`
 
 ## Git Workflow
-Follow the branch types, naming, and pull request targets in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Keep issue work on a dedicated feature branch and do not commit feature work directly to `main` or `develop`.
+Follow the branch types, naming, and pull request targets in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Keep issue work on a dedicated feature branch and do not commit feature work directly to `main` or `develop`. Releases ship by PR from `develop` into `main` (merge commit) followed by a `vX.Y.Z` tag on `main`; there are no `release/*` branches.
 
 ## Strict Coding & Data Rules
 1. **Plain-Text Portability:** All manuscript chapters and Story Bible sheets must remain valid Markdown with standard YAML frontmatter. Never invent proprietary binary formats for user prose.

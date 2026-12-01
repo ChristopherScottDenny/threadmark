@@ -27,6 +27,6 @@ Test results:
 
 ## Checklist
 
-- [ ] This PR targets the correct branch per [Git Workflow](../docs/GIT_WORKFLOW.md)
+- [ ] This PR targets the correct branch per [Git Workflow](../docs/GIT_WORKFLOW.md) (`feature/*` → `develop`; `hotfix/*` → `main`; releases: `develop` → `main`)
 - [ ] Changes are focused and preserve existing behavior
 - [ ] No secrets or local cache files are included
