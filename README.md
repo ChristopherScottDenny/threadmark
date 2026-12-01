@@ -14,3 +14,24 @@ Currently in **v0.1 (Rust Core Engine)**. See [`docs/ROADMAP.md`](docs/ROADMAP.m
 ```bash
 cargo test --workspace
 ```
+
+## Document statistics
+
+Inspect a single UTF-8 Markdown file or pipe a document to standard input:
+
+```bash
+threadmark stats chapter.md
+threadmark stats --json chapter.md
+cat chapter.md | threadmark stats --json
+threadmark stats - < chapter.md
+```
+
+Omit the file argument only when stdin is redirected or piped. The JSON object
+contains numeric `words`, `wikilinks`, and `unique_wikilinks` fields and a
+boolean `has_frontmatter` field. Wikilink totals include duplicates; unique
+targets are compared exactly and case-sensitively. Word and link rules are
+described in [`docs/SCHEMA.md`](docs/SCHEMA.md).
+
+Statistics and help are printed to stdout; errors go to stderr. Exit codes are
+0 for success, 1 for I/O or parse errors, and 2 for invalid usage. This command
+does not modify the input or create a vault or cache.
