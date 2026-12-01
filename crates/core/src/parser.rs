@@ -80,10 +80,14 @@ fn is_inline(tag: TagEnd) -> bool {
 }
 
 fn without_frontmatter(markdown: &str) -> Result<&str> {
+    Ok(split_frontmatter(markdown)?.1)
+}
+
+fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> {
     let mut lines = markdown.split_inclusive('\n');
     let first = lines.next().unwrap_or("");
     if line_content(first) != "---" {
-        return Ok(markdown);
+        return Ok((None, markdown));
     }
 
     let start = first.len();
@@ -91,16 +95,23 @@ fn without_frontmatter(markdown: &str) -> Result<&str> {
     for line in lines {
         if matches!(line_content(line), "---" | "...") {
             let yaml = &markdown[start..offset];
-            if !yaml.trim().is_empty() {
+            let metadata = if yaml.trim().is_empty() {
+                Yaml::Hash(Default::default())
+            } else {
                 let documents = YamlLoader::load_from_str(yaml)
                     .map_err(|_| ThreadmarkError::Parse("frontmatter must be valid YAML".into()))?;
-                if documents.len() != 1 || !matches!(documents.first(), Some(Yaml::Hash(_))) {
-                    return Err(ThreadmarkError::Parse(
-                        "frontmatter must contain exactly one YAML mapping".into(),
-                    ));
+                match documents.as_slice() {
+                    [Yaml::Hash(_)] => documents.into_iter().next().ok_or_else(|| {
+                        ThreadmarkError::Parse("frontmatter must contain a YAML mapping".into())
+                    })?,
+                    _ => {
+                        return Err(ThreadmarkError::Parse(
+                            "frontmatter must contain exactly one YAML mapping".into(),
+                        ))
+                    }
                 }
-            }
-            return Ok(&markdown[offset + line.len()..]);
+            };
+            return Ok((Some(metadata), &markdown[offset + line.len()..]));
         }
         offset += line.len();
     }
@@ -113,6 +124,138 @@ fn line_content(line: &str) -> &str {
     match line.strip_suffix('\n') {
         Some(line) => line.strip_suffix('\r').unwrap_or(line),
         None => line,
+    }
+}
+
+/// Chapter metadata. Missing or null fields are represented by `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChapterFrontmatter {
+    /// Chapter title.
+    pub title: Option<String>,
+    /// Point-of-view character.
+    pub pov: Option<String>,
+    /// Chapter location.
+    pub location: Option<String>,
+    /// Character references.
+    pub characters: Option<Vec<String>>,
+    /// Place references.
+    pub places: Option<Vec<String>>,
+    /// Chapter tags.
+    pub tags: Option<Vec<String>>,
+    /// Chapter summary.
+    pub summary: Option<String>,
+}
+
+/// Supported Story Bible entity types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EntityType {
+    /// A character.
+    Character,
+    /// A place.
+    Place,
+    /// A faction.
+    Faction,
+    /// An item.
+    Item,
+}
+
+/// Entity sheet metadata. Missing or null fields are represented by `None`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntityFrontmatter {
+    /// The kind of entity, stored as `type` in YAML.
+    #[serde(rename = "type")]
+    pub entity_type: Option<EntityType>,
+    /// Alternative names.
+    pub aliases: Option<Vec<String>>,
+    /// Reference to the first appearance.
+    pub first_appearance: Option<String>,
+    /// Entity tags.
+    pub tags: Option<Vec<String>>,
+}
+
+/// Parses Chapter metadata from a Markdown document.
+///
+/// Returns `None` when no frontmatter is present. Unknown fields are ignored;
+/// invalid YAML or a documented field with an invalid type is a parse error.
+/// Delimiters and YAML mapping rules are the same as for [`count_words`].
+pub fn parse_chapter_frontmatter(markdown: &str) -> Result<Option<ChapterFrontmatter>> {
+    let (metadata, _) = split_frontmatter(markdown)?;
+    metadata
+        .map(|yaml| {
+            Ok(ChapterFrontmatter {
+                title: optional_string(&yaml, "title")?,
+                pov: optional_string(&yaml, "pov")?,
+                location: optional_string(&yaml, "location")?,
+                characters: optional_strings(&yaml, "characters")?,
+                places: optional_strings(&yaml, "places")?,
+                tags: optional_strings(&yaml, "tags")?,
+                summary: optional_string(&yaml, "summary")?,
+            })
+        })
+        .transpose()
+}
+
+/// Parses Entity metadata from a Markdown document.
+///
+/// Returns `None` when no frontmatter is present. Unknown fields are ignored;
+/// invalid YAML, field types, or entity types are parse errors. Delimiters and
+/// YAML mapping rules are the same as for [`count_words`].
+pub fn parse_entity_frontmatter(markdown: &str) -> Result<Option<EntityFrontmatter>> {
+    let (metadata, _) = split_frontmatter(markdown)?;
+    metadata
+        .map(|yaml| {
+            let entity_type = match optional_string(&yaml, "type")?.as_deref() {
+                None => None,
+                Some("character") => Some(EntityType::Character),
+                Some("place") => Some(EntityType::Place),
+                Some("faction") => Some(EntityType::Faction),
+                Some("item") => Some(EntityType::Item),
+                Some(_) => return Err(ThreadmarkError::Parse("invalid entity type".into())),
+            };
+            Ok(EntityFrontmatter {
+                entity_type,
+                aliases: optional_strings(&yaml, "aliases")?,
+                first_appearance: optional_string(&yaml, "first_appearance")?,
+                tags: optional_strings(&yaml, "tags")?,
+            })
+        })
+        .transpose()
+}
+
+fn optional_string(yaml: &Yaml, field: &str) -> Result<Option<String>> {
+    match frontmatter_field(yaml, field) {
+        None | Some(Yaml::Null) => Ok(None),
+        Some(Yaml::String(value)) => Ok(Some(value.clone())),
+        _ => Err(ThreadmarkError::Parse(format!(
+            "frontmatter field '{field}' must be a string"
+        ))),
+    }
+}
+
+fn optional_strings(yaml: &Yaml, field: &str) -> Result<Option<Vec<String>>> {
+    match frontmatter_field(yaml, field) {
+        None | Some(Yaml::Null) => Ok(None),
+        Some(Yaml::Array(values)) => values
+            .iter()
+            .map(|value| match value {
+                Yaml::String(value) => Ok(value.clone()),
+                _ => Err(ThreadmarkError::Parse(format!(
+                    "frontmatter field '{field}' must be a list of strings"
+                ))),
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(Some),
+        _ => Err(ThreadmarkError::Parse(format!(
+            "frontmatter field '{field}' must be a list of strings"
+        ))),
+    }
+}
+
+fn frontmatter_field<'a>(yaml: &'a Yaml, field: &str) -> Option<&'a Yaml> {
+    match yaml {
+        Yaml::Hash(mapping) => mapping.get(&Yaml::String(field.to_owned())),
+        _ => None,
     }
 }
 

@@ -46,6 +46,17 @@ tags:
 ---
 ```
 
+### Typed frontmatter parsing
+
+`threadmark_core::parser::parse_chapter_frontmatter` and
+`parse_entity_frontmatter` return typed metadata without parsing the body.
+They return `None` when frontmatter is absent and a metadata value when it is
+present, including for an empty mapping. All documented fields may be absent
+or null; empty lists remain distinct from absent lists. Unknown fields are
+ignored. Documented text fields and list elements must be strings, and entity
+`type` must be `character`, `place`, `faction`, or `item`. Invalid fields or
+frontmatter return a core parse error.
+
 ### Word counting
 
 `threadmark_core::parser::count_words` counts a Markdown document's body without

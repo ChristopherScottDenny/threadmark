@@ -51,7 +51,10 @@ fn parses_documented_entity_and_all_types() {
     ] {
         let markdown = format!("---\r\ntype: {name}\r\n...\r\n");
         assert_eq!(
-            parse_entity_frontmatter(&markdown).unwrap().unwrap().entity_type,
+            parse_entity_frontmatter(&markdown)
+                .unwrap()
+                .unwrap()
+                .entity_type,
             Some(expected)
         );
     }
@@ -88,9 +91,22 @@ fn rejects_malformed_and_invalid_frontmatter() {
         "---\n- a\n---",
         "---\nscalar\n---",
         "---\ntitle: one\n--- # second document\ntitle: two\n---",
+        "---\ntitle: one\ntitle: two\n---",
     ] {
-        assert!(matches!(parse_chapter_frontmatter(markdown), Err(ThreadmarkError::Parse(_))), "{markdown:?}");
-        assert!(matches!(parse_entity_frontmatter(markdown), Err(ThreadmarkError::Parse(_))), "{markdown:?}");
+        assert!(
+            matches!(
+                parse_chapter_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown:?}"
+        );
+        assert!(
+            matches!(
+                parse_entity_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown:?}"
+        );
     }
     for markdown in [
         "---\ntitle: 42\n---",
@@ -99,8 +115,15 @@ fn rejects_malformed_and_invalid_frontmatter() {
         "---\nplaces: [ok, 42]\n---",
         "---\ntags: {key: value}\n---",
         "---\nsummary: true\n---",
+        "---\ntitle: !!int invalid\n---",
     ] {
-        assert!(matches!(parse_chapter_frontmatter(markdown), Err(ThreadmarkError::Parse(_))), "{markdown:?}");
+        assert!(
+            matches!(
+                parse_chapter_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown:?}"
+        );
     }
     for markdown in [
         "---\ntype: person\n---",
@@ -109,6 +132,12 @@ fn rejects_malformed_and_invalid_frontmatter() {
         "---\nfirst_appearance: 1\n---",
         "---\ntags: [ok, false]\n---",
     ] {
-        assert!(matches!(parse_entity_frontmatter(markdown), Err(ThreadmarkError::Parse(_))), "{markdown:?}");
+        assert!(
+            matches!(
+                parse_entity_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown:?}"
+        );
     }
 }
