@@ -1,4 +1,6 @@
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::error::{Result, ThreadmarkError};
@@ -114,6 +116,35 @@ fn line_content(line: &str) -> &str {
     }
 }
 
+/// Statistics for a single Markdown document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocumentStats {
+    /// Number of words in the document body.
+    pub words: usize,
+    /// Number of body wikilinks, including duplicates.
+    pub wikilinks: usize,
+    /// Number of distinct body wikilink targets, compared exactly.
+    pub unique_wikilinks: usize,
+    /// Whether the document has valid YAML frontmatter.
+    pub has_frontmatter: bool,
+}
+
+/// Computes statistics using the existing word-count and wikilink rules.
+///
+/// Invalid frontmatter is returned as a parse error.
+pub fn document_stats(content: &str) -> Result<DocumentStats> {
+    let words = count_words(content)?;
+    let document = parse_markdown(content);
+    let unique_wikilinks = document.wikilinks.iter().collect::<HashSet<_>>().len();
+
+    Ok(DocumentStats {
+        words,
+        wikilinks: document.wikilinks.len(),
+        unique_wikilinks,
+        has_frontmatter: line_content(content.split_inclusive('\n').next().unwrap_or("")) == "---",
+    })
+}
+
 /// Parsed Markdown document with metadata and body content.
 ///
 /// Contains the original markdown, the body (content after YAML frontmatter),
@@ -226,7 +257,15 @@ pub fn extract_wikilinks(body: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{count_words, extract_wikilinks, parse_markdown};
+    use super::{count_words, document_stats, extract_wikilinks, parse_markdown};
+
+    #[test]
+    fn document_stats_count_exact_distinct_targets() {
+        let stats = document_stats("[[Elena]] [[Harbor]] [[Elena]]").unwrap();
+        assert_eq!(stats.wikilinks, 3);
+        assert_eq!(stats.unique_wikilinks, 2);
+        assert!(!stats.has_frontmatter);
+    }
 
     #[test]
     fn empty_frontmatter_and_inline_html() {
