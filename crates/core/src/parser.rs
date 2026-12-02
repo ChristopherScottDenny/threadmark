@@ -1,7 +1,9 @@
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
-use yaml_rust2::{Yaml, YamlLoader};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use yaml_rust2::parser::{Event as YamlEvent, EventReceiver, Parser as YamlParser, Tag as YamlTag};
+use yaml_rust2::scanner::TScalarStyle;
+use yaml_rust2::Yaml;
 
 use crate::error::{Result, ThreadmarkError};
 
@@ -12,6 +14,7 @@ use crate::error::{Result, ThreadmarkError};
 /// (and may end at EOF). The YAML must contain exactly one mapping document;
 /// whitespace-only frontmatter is also accepted. Missing delimiters, invalid,
 /// non-mapping or multi-document YAML return [`ThreadmarkError::Parse`].
+/// Frontmatter that exceeds resource limits also returns a parse error.
 /// Metadata is otherwise ignored.
 ///
 /// A word is a maximal run of Unicode [`char::is_alphanumeric`] characters.
@@ -98,10 +101,30 @@ fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> {
             let metadata = if yaml.trim().is_empty() {
                 Yaml::Hash(Default::default())
             } else {
-                let documents = YamlLoader::load_from_str(yaml)
-                    .map_err(|_| ThreadmarkError::Parse("frontmatter must be valid YAML".into()))?;
-                match documents.as_slice() {
-                    [Yaml::Hash(_)] => documents.into_iter().next().ok_or_else(|| {
+                if yaml.len() > MAX_FRONTMATTER_BYTES {
+                    return Err(ThreadmarkError::Parse(
+                        "frontmatter exceeds resource limits".into(),
+                    ));
+                }
+                let mut loader = FrontmatterLoader::default();
+                let mut parser = YamlParser::new(yaml.chars());
+                loop {
+                    let (event, _) = parser.next_token().map_err(|_| {
+                        ThreadmarkError::Parse("frontmatter must be valid YAML".into())
+                    })?;
+                    let end = event == YamlEvent::StreamEnd;
+                    loader.on_event(event);
+                    if loader.invalid {
+                        return Err(ThreadmarkError::Parse(
+                            "frontmatter is invalid or exceeds resource limits".into(),
+                        ));
+                    }
+                    if end {
+                        break;
+                    }
+                }
+                match loader.documents.as_slice() {
+                    [Yaml::Hash(_)] => loader.documents.into_iter().next().ok_or_else(|| {
                         ThreadmarkError::Parse("frontmatter must contain a YAML mapping".into())
                     })?,
                     _ => {
@@ -118,6 +141,429 @@ fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> {
     Err(ThreadmarkError::Parse(
         "frontmatter is missing a closing delimiter".into(),
     ))
+}
+
+// Limits apply to cumulative construction, including all anchor and alias clones.
+const MAX_FRONTMATTER_BYTES: usize = 8 * 1024 * 1024;
+const MAX_EXPANDED_BYTES: usize = 8 * 1024 * 1024;
+const MAX_EXPANDED_NODES: usize = 100_000;
+const MAX_DEPTH: usize = 128;
+const MAX_NUMERIC_DIGITS: usize = 256;
+
+#[derive(Clone, Copy, Default)]
+struct Cost {
+    nodes: usize,
+    bytes: usize,
+}
+
+impl Cost {
+    fn node(bytes: usize) -> Self {
+        Self {
+            nodes: 1,
+            bytes: bytes.saturating_add(128),
+        }
+    }
+
+    fn add(&mut self, other: Self) {
+        self.nodes = self.nodes.saturating_add(other.nodes);
+        self.bytes = self.bytes.saturating_add(other.bytes);
+    }
+}
+
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum NodeIdentity {
+    Scalar(Yaml, Option<String>),
+    Sequence(Option<String>, Vec<NodeIdentity>),
+    Mapping(Option<String>, BTreeMap<NodeIdentity, NodeIdentity>),
+    Alias(usize),
+}
+
+#[derive(Clone)]
+struct Node {
+    value: Yaml,
+    identity: NodeIdentity,
+    cost: Cost,
+    depth: usize,
+}
+
+#[derive(Default)]
+struct FrontmatterLoader {
+    documents: Vec<Yaml>,
+    stack: Vec<(Node, usize, Option<Node>)>,
+    anchors: HashMap<usize, Node>,
+    root: Option<Node>,
+    used: Cost,
+    invalid: bool,
+}
+
+impl FrontmatterLoader {
+    fn charge(&mut self, cost: Cost) -> bool {
+        self.used.add(cost);
+        if self.used.nodes > MAX_EXPANDED_NODES || self.used.bytes > MAX_EXPANDED_BYTES {
+            self.invalid = true;
+            false
+        } else {
+            true
+        }
+    }
+
+    fn insert(&mut self, node: Node, anchor: usize) {
+        if anchor != 0 {
+            if !self.charge(node.cost) {
+                return;
+            }
+            self.anchors.insert(anchor, node.clone());
+        }
+        match self.stack.last_mut() {
+            Some((parent, _, key)) => {
+                let depth = node.depth.saturating_add(1);
+                if depth > MAX_DEPTH {
+                    self.invalid = true;
+                    return;
+                }
+                parent.depth = parent.depth.max(depth);
+                match (&mut parent.value, &mut parent.identity) {
+                    (Yaml::Array(values), NodeIdentity::Sequence(_, identities)) => {
+                        parent.cost.add(node.cost);
+                        values.push(node.value);
+                        identities.push(node.identity);
+                    }
+                    (Yaml::Hash(mapping), NodeIdentity::Mapping(_, identities)) => {
+                        if let Some(key) = key.take() {
+                            parent.cost.add(key.cost);
+                            parent.cost.add(node.cost);
+                            mapping.insert(key.value, node.value);
+                            identities.insert(key.identity, node.identity);
+                        } else if identities.contains_key(&node.identity) {
+                            self.invalid = true;
+                        } else {
+                            *key = Some(node);
+                        }
+                    }
+                    _ => self.invalid = true,
+                }
+            }
+            None => {
+                if self.root.replace(node).is_some() {
+                    self.invalid = true;
+                }
+            }
+        }
+    }
+}
+
+impl EventReceiver for FrontmatterLoader {
+    fn on_event(&mut self, event: YamlEvent) {
+        if self.invalid {
+            return;
+        }
+        match event {
+            YamlEvent::DocumentStart => {
+                self.anchors.clear();
+                self.root = None;
+            }
+            YamlEvent::DocumentEnd => match self.root.take() {
+                Some(root) if self.stack.is_empty() => self.documents.push(root.value),
+                _ => self.invalid = true,
+            },
+            YamlEvent::SequenceStart(anchor, tag) => {
+                self.invalid |= incompatible_collection_tag(tag.as_ref(), "seq");
+                let tag = identity_tag(tag.as_ref());
+                let cost = Cost::node(tag.as_ref().map_or(0, String::len));
+                if self.invalid || self.stack.len() >= MAX_DEPTH || !self.charge(cost) {
+                    self.invalid = true;
+                    return;
+                }
+                self.stack.push((
+                    Node {
+                        value: Yaml::Array(Vec::new()),
+                        identity: NodeIdentity::Sequence(tag, Vec::new()),
+                        cost,
+                        depth: 1,
+                    },
+                    anchor,
+                    None,
+                ));
+            }
+            YamlEvent::MappingStart(anchor, tag) => {
+                self.invalid |= incompatible_collection_tag(tag.as_ref(), "map");
+                let tag = identity_tag(tag.as_ref());
+                let cost = Cost::node(tag.as_ref().map_or(0, String::len));
+                if self.invalid || self.stack.len() >= MAX_DEPTH || !self.charge(cost) {
+                    self.invalid = true;
+                    return;
+                }
+                self.stack.push((
+                    Node {
+                        value: Yaml::Hash(Default::default()),
+                        identity: NodeIdentity::Mapping(tag, BTreeMap::new()),
+                        cost,
+                        depth: 1,
+                    },
+                    anchor,
+                    None,
+                ));
+            }
+            YamlEvent::SequenceEnd | YamlEvent::MappingEnd => {
+                if let Some((value, anchor, key)) = self.stack.pop() {
+                    if key.is_some() {
+                        self.invalid = true;
+                    } else {
+                        self.insert(value, anchor);
+                    }
+                } else {
+                    self.invalid = true;
+                }
+            }
+            YamlEvent::Scalar(value, style, anchor, tag) => {
+                let identity_tag = identity_tag(tag.as_ref());
+                let mut cost = Cost::node(
+                    value
+                        .len()
+                        .saturating_mul(4)
+                        .saturating_add(identity_tag.as_ref().map_or(0, String::len)),
+                );
+                if (core_tag(tag.as_ref()) == Some("int")
+                    || (tag.is_none() && style == TScalarStyle::Plain))
+                    && value.len() > 19
+                    && (value
+                        .strip_prefix("0x")
+                        .is_some_and(|s| s.bytes().all(|b| b.is_ascii_hexdigit()))
+                        || value
+                            .strip_prefix("0o")
+                            .is_some_and(|s| s.bytes().all(|b| (b'0'..=b'7').contains(&b))))
+                {
+                    cost.bytes = cost
+                        .bytes
+                        .saturating_add(value.len().saturating_mul(value.len()));
+                }
+                if !self.charge(cost) {
+                    return;
+                }
+                if let Some(value) = resolve_scalar(value, style, tag.as_ref()) {
+                    let identity = NodeIdentity::Scalar(value.clone(), identity_tag);
+                    self.insert(
+                        Node {
+                            value,
+                            identity,
+                            cost,
+                            depth: 1,
+                        },
+                        anchor,
+                    );
+                } else {
+                    self.invalid = true;
+                }
+            }
+            YamlEvent::Alias(anchor) => {
+                if let Some(cost) = self.anchors.get(&anchor).map(|node| node.cost) {
+                    if self.charge(cost) {
+                        if let Some(node) = self.anchors.get(&anchor) {
+                            let node = node.clone();
+                            self.insert(node, 0);
+                        }
+                    }
+                } else if self.stack.iter().any(|(_, id, _)| *id == anchor) {
+                    let cost = Cost::node(0);
+                    if self.charge(cost) {
+                        self.insert(
+                            Node {
+                                value: Yaml::Alias(anchor),
+                                identity: NodeIdentity::Alias(anchor),
+                                cost,
+                                depth: 1,
+                            },
+                            0,
+                        );
+                    }
+                } else {
+                    self.invalid = true;
+                }
+            }
+            YamlEvent::Nothing | YamlEvent::StreamStart | YamlEvent::StreamEnd => {}
+        }
+    }
+}
+
+fn core_tag(tag: Option<&YamlTag>) -> Option<&str> {
+    let tag = tag?;
+    if tag.handle == "tag:yaml.org,2002:" {
+        Some(&tag.suffix)
+    } else if tag.handle.is_empty() {
+        tag.suffix.strip_prefix("tag:yaml.org,2002:")
+    } else {
+        None
+    }
+}
+
+fn identity_tag(tag: Option<&YamlTag>) -> Option<String> {
+    let tag = tag?;
+    if matches!(
+        core_tag(Some(tag)),
+        Some("str" | "null" | "bool" | "int" | "float" | "seq" | "map")
+    ) || (tag.handle.is_empty() && tag.suffix == "!")
+    {
+        None
+    } else {
+        Some(format!("{}{}", tag.handle, tag.suffix))
+    }
+}
+
+fn incompatible_collection_tag(tag: Option<&YamlTag>, expected: &str) -> bool {
+    matches!(
+        core_tag(tag),
+        Some("str" | "null" | "bool" | "int" | "float" | "seq" | "map")
+    ) && core_tag(tag) != Some(expected)
+}
+
+fn resolve_scalar(value: String, style: TScalarStyle, tag: Option<&YamlTag>) -> Option<Yaml> {
+    match core_tag(tag) {
+        Some("str") => Some(Yaml::String(value)),
+        Some("null") => is_null(&value).then_some(Yaml::Null),
+        Some("bool") => parse_bool(&value).map(Yaml::Boolean),
+        Some("int") => parse_integer(&value).ok().flatten(),
+        Some("float") => normalize_float(&value).map(Yaml::Real),
+        Some("map" | "seq") => None,
+        _ if tag.is_some() || style != TScalarStyle::Plain => Some(Yaml::String(value)),
+        _ if is_null(&value) => Some(Yaml::Null),
+        _ if parse_bool(&value).is_some() => parse_bool(&value).map(Yaml::Boolean),
+        _ => match parse_integer(&value) {
+            Ok(Some(integer)) => Some(integer),
+            Err(()) => None,
+            Ok(None) if is_float(&value) => normalize_float(&value).map(Yaml::Real),
+            Ok(None) => Some(Yaml::String(value)),
+        },
+    }
+}
+
+fn is_null(value: &str) -> bool {
+    matches!(value, "" | "~" | "null" | "Null" | "NULL")
+}
+
+fn parse_bool(value: &str) -> Option<bool> {
+    match value {
+        "true" | "True" | "TRUE" => Some(true),
+        "false" | "False" | "FALSE" => Some(false),
+        _ => None,
+    }
+}
+
+fn parse_integer(value: &str) -> std::result::Result<Option<Yaml>, ()> {
+    let (digits, radix) = if let Some(digits) = value.strip_prefix("0o") {
+        (digits, 8)
+    } else if let Some(digits) = value.strip_prefix("0x") {
+        (digits, 16)
+    } else {
+        (value.strip_prefix(['+', '-']).unwrap_or(value), 10)
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
+        return Ok(None);
+    }
+    if digits.len() > MAX_NUMERIC_DIGITS {
+        return Err(());
+    }
+    let integer = if radix == 10 {
+        value.parse::<i64>()
+    } else {
+        i64::from_str_radix(digits, radix)
+    };
+    if let Ok(integer) = integer {
+        return Ok(Some(Yaml::Integer(integer)));
+    }
+    if radix == 10 {
+        let digits = digits.trim_start_matches('0');
+        let sign = if value.starts_with('-') { "-" } else { "" };
+        return Ok(Some(Yaml::Real(format!("int:{sign}{digits}"))));
+    }
+    let mut decimal = vec![0_u8];
+    for digit in digits.bytes() {
+        let digit = char::from(digit).to_digit(radix).ok_or(())?;
+        let mut carry = digit;
+        for place in &mut decimal {
+            let n = u32::from(*place) * radix + carry;
+            *place = (n % 10) as u8;
+            carry = n / 10;
+        }
+        while carry != 0 {
+            decimal.push((carry % 10) as u8);
+            carry /= 10;
+        }
+    }
+    let sign = if value.starts_with('-') { "-" } else { "" };
+    let digits: String = decimal
+        .iter()
+        .rev()
+        .map(|digit| char::from(b'0' + digit))
+        .collect();
+    Ok(Some(Yaml::Real(format!("int:{sign}{digits}"))))
+}
+
+fn normalize_float(value: &str) -> Option<String> {
+    if !is_float(value) || value.len() > MAX_NUMERIC_DIGITS {
+        return None;
+    }
+    let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let sign = if value.starts_with('-') { "-" } else { "" };
+    if unsigned.eq_ignore_ascii_case(".inf") {
+        return Some(format!("float:{sign}.inf"));
+    }
+    if unsigned.eq_ignore_ascii_case(".nan") {
+        return Some("float:.nan".into());
+    }
+    let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, exponent.parse::<i64>().ok()?),
+        None => (unsigned, 0),
+    };
+    let (before, after) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = format!("{before}{after}");
+    let significant = digits.trim_start_matches('0');
+    if significant.is_empty() {
+        return Some("float:0".into());
+    }
+    let trimmed = significant.trim_end_matches('0');
+    let trailing = significant.len() - trimmed.len();
+    let exponent = exponent
+        .checked_sub(i64::try_from(after.len()).ok()?)?
+        .checked_add(i64::try_from(trailing).ok()?)?;
+    Some(format!("float:{sign}{trimmed}e{exponent}"))
+}
+
+fn is_float(value: &str) -> bool {
+    if matches!(
+        value,
+        ".inf"
+            | ".Inf"
+            | ".INF"
+            | "+.inf"
+            | "+.Inf"
+            | "+.INF"
+            | "-.inf"
+            | "-.Inf"
+            | "-.INF"
+            | ".nan"
+            | ".NaN"
+            | ".NAN"
+    ) {
+        return true;
+    }
+    let unsigned = value.strip_prefix(['+', '-']).unwrap_or(value);
+    let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {
+        Some((mantissa, exponent)) => (mantissa, Some(exponent)),
+        None => (unsigned, None),
+    };
+    if let Some(exponent) = exponent {
+        let digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+    }
+    let mut parts = mantissa.split('.');
+    let before = parts.next().unwrap_or("");
+    let after = parts.next();
+    parts.next().is_none()
+        && (!before.is_empty() || after.is_some_and(|s| !s.is_empty()))
+        && before.bytes().all(|b| b.is_ascii_digit())
+        && after.is_none_or(|s| s.bytes().all(|b| b.is_ascii_digit()))
 }
 
 fn line_content(line: &str) -> &str {

@@ -53,9 +53,18 @@ tags:
 They return `None` when frontmatter is absent and a metadata value when it is
 present, including for an empty mapping. All documented fields may be absent
 or null; empty lists remain distinct from absent lists. Unknown fields are
-ignored. Documented text fields and list elements must be strings, and entity
-`type` must be `character`, `place`, `faction`, or `item`. Invalid fields or
-frontmatter return a core parse error.
+ignored after validating the whole YAML document, including nested values and
+explicit scalar tags. YAML 1.2 core nulls and booleans are not strings;
+quoted scalars are strings unless an explicit tag specifies otherwise. Use
+`!!str` to explicitly mark a scalar as a string. Documented text fields and
+list elements must be strings, and entity `type` must be `character`, `place`,
+`faction`, or `item`. Invalid fields or frontmatter return a core parse error.
+Mapping key comparison respects custom tags and ignores the order of entries
+within mapping keys. Recursive keys use anchor identity, so equivalent cycles
+with different anchors are not necessarily detected as duplicates. For
+compatibility, custom-tagged scalar keys with a documented field's spelling
+are also treated as that field; if differently tagged keys share that spelling,
+the last value is used.
 
 ### Word counting
 
@@ -64,9 +73,20 @@ interpreting metadata or extracting wikilinks. Frontmatter is recognized only
 when the first line is exactly `---`; its closing line must be exactly `---` or
 `...`, with LF or CRLF line endings (the closing line may end at EOF). The
 frontmatter must contain exactly one valid YAML mapping document, or be
-whitespace-only for empty frontmatter. Invalid, non-mapping, or multi-document
-YAML and a missing closing delimiter are parse errors; otherwise text without
-the exact initial delimiter is Markdown.
+whitespace-only for empty frontmatter. Explicitly tagged core scalars must
+have valid values, even in ignored metadata. Invalid, non-mapping, or
+multi-document YAML and a missing closing delimiter are parse errors; otherwise
+text without the exact initial delimiter is Markdown.
+
+For resource safety, nonempty frontmatter is limited to 8 MiB of YAML, 128
+levels of nesting (including expanded aliases), and a cumulative construction
+budget of 100,000 nodes and 8 MiB of estimated storage and numeric-conversion
+work. Anchors and alias copies count toward this budget. Recursive aliases are
+retained without expansion; they can occur in ignored metadata but do not
+satisfy documented string or string-list fields. Numeric scalars are limited
+to 256 characters/digits, and finite floating-point exponents and their
+normalized values must fit a signed 64-bit integer. Exceeding a limit is a
+parse error.
 
 Words are maximal runs of Unicode `char::is_alphanumeric` characters.
 Non-alphanumeric characters and block boundaries separate words. Inline
