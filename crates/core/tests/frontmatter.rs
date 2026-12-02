@@ -1,9 +1,10 @@
 #![allow(missing_docs)]
 
+use serde_json::{json, Value};
 use threadmark_core::error::ThreadmarkError;
 use threadmark_core::parser::{
-    parse_chapter_frontmatter, parse_entity_frontmatter, ChapterFrontmatter, EntityFrontmatter,
-    EntityType,
+    count_words, parse_chapter_frontmatter, parse_entity_frontmatter, ChapterFrontmatter,
+    EntityFrontmatter, EntityType,
 };
 
 #[test]
@@ -108,6 +109,7 @@ fn rejects_malformed_and_invalid_frontmatter() {
             "{markdown:?}"
         );
     }
+
     for markdown in [
         "---\ntitle: 42\n---",
         "---\npov: [one]\n---",
@@ -140,4 +142,406 @@ fn rejects_malformed_and_invalid_frontmatter() {
             "{markdown:?}"
         );
     }
+}
+
+#[test]
+fn rejects_invalid_explicit_tags_in_unknown_fields() {
+    let markdown = "---\nextra: !!int invalid\n---\nBody";
+    assert_eq!(
+        (
+            matches!(
+                parse_chapter_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            matches!(
+                parse_entity_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            matches!(count_words(markdown), Err(ThreadmarkError::Parse(_))),
+        ),
+        (true, true, true)
+    );
+}
+
+#[test]
+fn each_field_distinguishes_null_omitted_and_empty_lists() {
+    let chapter_fields = [
+        ("title", false),
+        ("pov", false),
+        ("location", false),
+        ("characters", true),
+        ("places", true),
+        ("tags", true),
+        ("summary", false),
+    ];
+    let entity_fields = [
+        ("type", false),
+        ("aliases", true),
+        ("first_appearance", false),
+        ("tags", true),
+    ];
+    let chapter_empty = parse_chapter_frontmatter("---\n{}\n---").unwrap().unwrap();
+    let entity_empty = parse_entity_frontmatter("---\n{}\n---").unwrap().unwrap();
+    assert_eq!(chapter_empty, ChapterFrontmatter::default());
+    assert_eq!(entity_empty, EntityFrontmatter::default());
+
+    for (field, is_list) in chapter_fields {
+        let null = format!("---\n{field}: null\n---");
+        assert_eq!(
+            parse_chapter_frontmatter(&null).unwrap(),
+            Some(chapter_empty.clone()),
+            "{field}"
+        );
+        if is_list {
+            let empty = format!("---\n{field}: []\n---");
+            let value =
+                serde_json::to_value(parse_chapter_frontmatter(&empty).unwrap().unwrap()).unwrap();
+            assert_eq!(value[field], json!([]), "{field}");
+        }
+    }
+    for (field, is_list) in entity_fields {
+        let null = format!("---\n{field}: null\n---");
+        assert_eq!(
+            parse_entity_frontmatter(&null).unwrap(),
+            Some(entity_empty.clone()),
+            "{field}"
+        );
+        if is_list {
+            let empty = format!("---\n{field}: []\n---");
+            let value =
+                serde_json::to_value(parse_entity_frontmatter(&empty).unwrap().unwrap()).unwrap();
+            assert_eq!(value[field], json!([]), "{field}");
+        }
+    }
+}
+
+#[test]
+fn each_field_rejects_wrong_types_and_invalid_list_elements() {
+    for field in ["title", "pov", "location", "summary"] {
+        for value in ["42", "true", "[text]", "{nested: text}"] {
+            let markdown = format!("---\n{field}: {value}\n---");
+            assert!(
+                matches!(
+                    parse_chapter_frontmatter(&markdown),
+                    Err(ThreadmarkError::Parse(_))
+                ),
+                "{markdown}"
+            );
+        }
+    }
+    for field in ["characters", "places", "tags"] {
+        for value in [
+            "text",
+            "{nested: text}",
+            "[ok, null]",
+            "[ok, {}]",
+            "[ok, [nested]]",
+            "[ok, 42]",
+        ] {
+            let markdown = format!("---\n{field}: {value}\n---");
+            assert!(
+                matches!(
+                    parse_chapter_frontmatter(&markdown),
+                    Err(ThreadmarkError::Parse(_))
+                ),
+                "{markdown}"
+            );
+        }
+    }
+    for field in ["type", "first_appearance"] {
+        for value in ["42", "true", "[text]", "{nested: text}"] {
+            let markdown = format!("---\n{field}: {value}\n---");
+            assert!(
+                matches!(
+                    parse_entity_frontmatter(&markdown),
+                    Err(ThreadmarkError::Parse(_))
+                ),
+                "{markdown}"
+            );
+        }
+    }
+    for field in ["aliases", "tags"] {
+        for value in [
+            "text",
+            "{nested: text}",
+            "[ok, null]",
+            "[ok, {}]",
+            "[ok, [nested]]",
+            "[ok, 42]",
+        ] {
+            let markdown = format!("---\n{field}: {value}\n---");
+            assert!(
+                matches!(
+                    parse_entity_frontmatter(&markdown),
+                    Err(ThreadmarkError::Parse(_))
+                ),
+                "{markdown}"
+            );
+        }
+    }
+    for value in ["Character", "PLACE", "person", "\"\""] {
+        let markdown = format!("---\ntype: {value}\n---");
+        assert!(
+            matches!(
+                parse_entity_frontmatter(&markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown}"
+        );
+    }
+}
+
+#[test]
+fn both_parsers_respect_frontmatter_boundaries() {
+    for newline in ["\n", "\r\n"] {
+        for close in ["---", "..."] {
+            for ending in ["", newline] {
+                let markdown = format!(
+                    "---{newline}title: Arrival{newline}type: place{newline}{close}{ending}"
+                );
+                assert_eq!(
+                    parse_chapter_frontmatter(&markdown)
+                        .unwrap()
+                        .unwrap()
+                        .title
+                        .as_deref(),
+                    Some("Arrival")
+                );
+                assert_eq!(
+                    parse_entity_frontmatter(&markdown)
+                        .unwrap()
+                        .unwrap()
+                        .entity_type,
+                    Some(EntityType::Place)
+                );
+            }
+        }
+        for mapping in ["", "  ", "{}"] {
+            let markdown = format!("---{newline}{mapping}{newline}---");
+            assert_eq!(
+                parse_chapter_frontmatter(&markdown).unwrap(),
+                Some(ChapterFrontmatter::default())
+            );
+            assert_eq!(
+                parse_entity_frontmatter(&markdown).unwrap(),
+                Some(EntityFrontmatter::default())
+            );
+        }
+    }
+    for markdown in [
+        " ---\ntitle: Name\n---",
+        "--- trailing\ntitle: Name\n---",
+        "\n---\ntitle: Name\n---",
+    ] {
+        assert_eq!(
+            parse_chapter_frontmatter(markdown).unwrap(),
+            None,
+            "{markdown:?}"
+        );
+        assert_eq!(
+            parse_entity_frontmatter(markdown).unwrap(),
+            None,
+            "{markdown:?}"
+        );
+    }
+    for markdown in ["---\ntitle: Name\n--- ", "---\ntype: place\n... # comment"] {
+        assert!(
+            matches!(
+                parse_chapter_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown:?}"
+        );
+        assert!(
+            matches!(
+                parse_entity_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            "{markdown:?}"
+        );
+    }
+}
+
+#[test]
+fn body_does_not_affect_typed_metadata() {
+    let frontmatter = "---\ntitle: Arrival\ntype: place\n---\n";
+    let chapter = parse_chapter_frontmatter(frontmatter).unwrap();
+    let entity = parse_entity_frontmatter(frontmatter).unwrap();
+    for body in [
+        "",
+        "# Heading\n[[Elena]]",
+        "---\ninvalid: [\n...\n[[Harbor]]",
+        "type: [not yaml\n",
+    ] {
+        let markdown = format!("{frontmatter}{body}");
+        assert_eq!(
+            parse_chapter_frontmatter(&markdown).unwrap(),
+            chapter,
+            "{body:?}"
+        );
+        assert_eq!(
+            parse_entity_frontmatter(&markdown).unwrap(),
+            entity,
+            "{body:?}"
+        );
+    }
+}
+
+#[test]
+fn ignores_valid_unknown_fields_and_preserves_typed_values() {
+    let markdown = concat!(
+        "---\ntitle: \"42\"\npov: \"true\"\nlocation: \"[[港]]\"\n",
+        "characters: [\"[[Élena]]\", \"[[Élena]]\", \"42\"]\n",
+        "places: []\ntags: [\"true\", \"false\"]\n",
+        "summary: |\n  First line\n  第二行\n",
+        "type: character\naliases: [\"42\", \"42\", \"真\"]\n",
+        "first_appearance: \"[[01]]\"\n",
+        "extra: {nested: [1, true, {key: value}]}\n---\nBody"
+    );
+    let chapter = parse_chapter_frontmatter(markdown).unwrap().unwrap();
+    let entity = parse_entity_frontmatter(markdown).unwrap().unwrap();
+    assert_eq!(
+        chapter,
+        ChapterFrontmatter {
+            title: Some("42".into()),
+            pov: Some("true".into()),
+            location: Some("[[港]]".into()),
+            characters: Some(vec!["[[Élena]]".into(), "[[Élena]]".into(), "42".into()]),
+            places: Some(vec![]),
+            tags: Some(vec!["true".into(), "false".into()]),
+            summary: Some("First line\n第二行\n".into()),
+        }
+    );
+    assert_eq!(
+        entity,
+        EntityFrontmatter {
+            entity_type: Some(EntityType::Character),
+            aliases: Some(vec!["42".into(), "42".into(), "真".into()]),
+            first_appearance: Some("[[01]]".into()),
+            tags: Some(vec!["true".into(), "false".into()]),
+        }
+    );
+
+    let chapter_json = serde_json::to_value(&chapter).unwrap();
+    let entity_json = serde_json::to_value(&entity).unwrap();
+    assert_eq!(entity_json["type"], "character");
+    assert_eq!(entity_json.get("entity_type"), None);
+    assert_eq!(
+        serde_json::from_value::<ChapterFrontmatter>(chapter_json).unwrap(),
+        chapter
+    );
+    assert_eq!(
+        serde_json::from_value::<EntityFrontmatter>(entity_json).unwrap(),
+        entity
+    );
+    for (entity_type, expected) in [
+        (EntityType::Character, "character"),
+        (EntityType::Place, "place"),
+        (EntityType::Faction, "faction"),
+        (EntityType::Item, "item"),
+    ] {
+        let serialized = serde_json::to_value(entity_type).unwrap();
+        assert_eq!(serialized, Value::String(expected.into()));
+        assert_eq!(
+            serde_json::from_value::<EntityType>(serialized).unwrap(),
+            entity_type
+        );
+    }
+}
+
+#[test]
+fn word_count_does_not_validate_typed_fields() {
+    let markdown = "---\ntitle: 42\ntype: person\n---\nTwo words";
+    assert_eq!(count_words(markdown).unwrap(), 2);
+    assert!(matches!(
+        parse_chapter_frontmatter(markdown),
+        Err(ThreadmarkError::Parse(_))
+    ));
+    assert!(matches!(
+        parse_entity_frontmatter(markdown),
+        Err(ThreadmarkError::Parse(_))
+    ));
+}
+
+#[test]
+fn yaml_core_uppercase_null_is_absent_for_optional_fields() {
+    let markdown = "---\ntitle: NULL\ntype: NULL\n---\nBody";
+    assert_eq!(
+        (
+            matches!(
+                parse_chapter_frontmatter(markdown),
+                Ok(Some(ChapterFrontmatter { title: None, .. }))
+            ),
+            matches!(
+                parse_entity_frontmatter(markdown),
+                Ok(Some(EntityFrontmatter {
+                    entity_type: None,
+                    ..
+                }))
+            ),
+        ),
+        (true, true)
+    );
+}
+
+#[test]
+fn yaml_core_uppercase_boolean_is_not_a_string() {
+    let markdown = "---\ntitle: TRUE\nfirst_appearance: TRUE\n---\nBody";
+    assert_eq!(
+        (
+            matches!(
+                parse_chapter_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            matches!(
+                parse_entity_frontmatter(markdown),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            count_words(markdown).unwrap(),
+        ),
+        (true, true, 1)
+    );
+}
+
+#[test]
+fn explicit_tags_control_quoted_scalar_types() {
+    let scalar = "---\ntitle: !!int \"42\"\nfirst_appearance: !!int \"42\"\n---\nBody";
+    let list = "---\ntags: [!!bool \"false\"]\n---\nBody";
+    assert_eq!(
+        (
+            matches!(
+                parse_chapter_frontmatter(scalar),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            matches!(
+                parse_entity_frontmatter(scalar),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            matches!(
+                parse_chapter_frontmatter(list),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            matches!(
+                parse_entity_frontmatter(list),
+                Err(ThreadmarkError::Parse(_))
+            ),
+            count_words(scalar).unwrap(),
+            count_words(list).unwrap(),
+        ),
+        (true, true, true, true, 1, 1)
+    );
+}
+
+#[test]
+fn ignores_valid_explicitly_tagged_unknown_fields() {
+    let markdown = "---\nextra: {number: !!int \"42\", flag: !!bool \"false\"}\n---\nBody";
+    assert_eq!(
+        parse_chapter_frontmatter(markdown).unwrap(),
+        Some(ChapterFrontmatter::default())
+    );
+    assert_eq!(
+        parse_entity_frontmatter(markdown).unwrap(),
+        Some(EntityFrontmatter::default())
+    );
+    assert_eq!(count_words(markdown).unwrap(), 1);
 }
