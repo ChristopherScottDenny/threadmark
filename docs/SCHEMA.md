@@ -59,6 +59,10 @@ rounded to the nearest second; progress, remaining, overage and percentages
 are derived from those counts and are never stored. Vault word counts sum all
 `Chapters/*.md` files, including chapters without goals.
 
+Goal updates re-emit the affected YAML mapping, so YAML comments and formatting
+are not retained. Updates reject YAML with explicit tags rather than silently
+discarding them; reports can still read such files.
+
 Use `threadmark goal --help` for the CLI. For example:
 
 ```text

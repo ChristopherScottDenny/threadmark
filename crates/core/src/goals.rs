@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Serialize;
+use yaml_rust2::parser::{Event, EventReceiver, Parser};
 use yaml_rust2::{yaml::Hash, Yaml, YamlEmitter, YamlLoader};
 
 use crate::error::{Result, ThreadmarkError};
@@ -239,6 +240,32 @@ fn emit(map: Hash) -> Result<String> {
     Ok(output)
 }
 
+fn ensure_rewrite_safe(yaml: &str) -> Result<()> {
+    struct Tags(bool);
+    impl EventReceiver for Tags {
+        fn on_event(&mut self, event: Event) {
+            if matches!(
+                event,
+                Event::Scalar(_, _, _, Some(_))
+                    | Event::SequenceStart(_, Some(_))
+                    | Event::MappingStart(_, Some(_))
+            ) {
+                self.0 = true;
+            }
+        }
+    }
+    let mut tags = Tags(false);
+    Parser::new_from_str(yaml)
+        .load(&mut tags, true)
+        .map_err(|e| invalid(format!("invalid YAML: {e}")))?;
+    if tags.0 {
+        return Err(invalid(
+            "cannot safely rewrite YAML containing explicit tags",
+        ));
+    }
+    Ok(())
+}
+
 fn update_map(map: &mut Hash, update: &GoalUpdate, clear: &GoalClear) -> Result<()> {
     let mut goals = match map.remove(&key("writing_goals")) {
         None => Hash::new(),
@@ -298,6 +325,9 @@ pub fn change(
         if map == original {
             return Ok(());
         }
+        if let Some((yaml, _, _)) = frontmatter(&content)? {
+            ensure_rewrite_safe(yaml)?;
+        }
         let yaml = emit(map)?;
         let new_content = match frontmatter(&content)? {
             Some((_, suffix, first)) => {
@@ -323,6 +353,9 @@ pub fn change(
         update_map(&mut map, &update, &clear)?;
         if map == original {
             return Ok(());
+        }
+        if root.join("book.yaml").exists() {
+            ensure_rewrite_safe(&fs::read_to_string(root.join("book.yaml"))?)?;
         }
         let output = format!("{}\n", emit(map)?);
         fs::write(root.join("book.yaml"), output)?;

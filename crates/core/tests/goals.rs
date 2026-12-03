@@ -152,6 +152,7 @@ fn invalid_configuration_never_writes() {
         .is_err());
         assert_eq!(fs::read_to_string(&chapter).unwrap(), text);
     }
+
     fs::write(&chapter, "body").unwrap();
     fs::write(vault.0.join("book.yaml"), "writing_goals: {wpm: -1}").unwrap();
     assert!(goals::report(&vault.0).is_err());
@@ -169,6 +170,25 @@ fn invalid_configuration_never_writes() {
         fs::read_to_string(vault.0.join("book.yaml")).unwrap(),
         "writing_goals: {wpm: -1}"
     );
+}
+
+#[test]
+fn explicit_yaml_tags_are_not_discarded_by_goal_updates() {
+    let vault = TestVault::new();
+    let path = vault.0.join("Chapters/tagged.md");
+    let original = "---\ncustom: !example value\n---\nBody\n";
+    fs::write(&path, original).unwrap();
+    assert!(goals::change(
+        &vault.0,
+        Some("tagged.md".as_ref()),
+        GoalUpdate {
+            words: Some(5),
+            ..Default::default()
+        },
+        GoalClear::default()
+    )
+    .is_err());
+    assert_eq!(fs::read_to_string(path).unwrap(), original);
 }
 
 #[test]
