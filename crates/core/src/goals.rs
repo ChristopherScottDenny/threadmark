@@ -205,7 +205,16 @@ fn frontmatter(content: &str) -> Result<Option<(&str, &str, &str)>> {
 }
 
 fn read_book(root: &Path) -> Result<(Hash, bool)> {
-    match fs::read_to_string(root.join("book.yaml")) {
+    let path = root.join("book.yaml");
+    match fs::symlink_metadata(&path) {
+        Ok(metadata) if !metadata.file_type().is_file() => {
+            return Err(invalid("book.yaml must be a regular file"));
+        }
+        Ok(_) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Hash::new(), false)),
+        Err(e) => return Err(e.into()),
+    }
+    match fs::read_to_string(path) {
         Ok(text) => Ok((mapping(&text, "book.yaml")?, true)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Hash::new(), false)),
         Err(e) => Err(e.into()),

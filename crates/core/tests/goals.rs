@@ -192,3 +192,24 @@ fn absent_goals_and_invalid_paths() {
     .is_err());
     assert!(!vault.0.join("book.yaml").exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn book_symlink_is_rejected_without_writing_its_target() {
+    use std::os::unix::fs::symlink;
+    let vault = TestVault::new();
+    let target = vault.0.join("other.yaml");
+    fs::write(&target, "title: unchanged\n").unwrap();
+    symlink(&target, vault.0.join("book.yaml")).unwrap();
+    assert!(goals::change(
+        &vault.0,
+        None,
+        GoalUpdate {
+            words: Some(50),
+            ..Default::default()
+        },
+        GoalClear::default()
+    )
+    .is_err());
+    assert_eq!(fs::read_to_string(target).unwrap(), "title: unchanged\n");
+}
