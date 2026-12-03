@@ -15,6 +15,14 @@ Currently in **v0.1 (Rust Core Engine)**. See [`docs/ROADMAP.md`](docs/ROADMAP.m
 cargo test --workspace
 ```
 
+## Initialize a vault
+
+```bash
+threadmark init my-novel
+```
+
+Creates `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, `.threadmark/` and a `.gitignore` entry for the cache. Re-running is safe and preserves existing files.
+
 ## Document statistics
 
 Inspect a single UTF-8 Markdown file or pipe a document to standard input:
