@@ -3,6 +3,7 @@
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 use threadmark_core::{
@@ -10,12 +11,15 @@ use threadmark_core::{
     Vault,
 };
 
+static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+
 struct TestVault(PathBuf);
 impl TestVault {
     fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
-            "threadmark-goals-{}-{}",
+            "threadmark-goals-{}-{}-{}",
             std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
