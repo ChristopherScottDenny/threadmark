@@ -30,7 +30,42 @@ places:
 tags:
   - act-1
 summary: Elena arrives in Blackwood Harbor searching for Captain Vance.
+writing_goals:
+  words: 3000
+  reading_time_seconds: 900
 ---
+```
+
+### Manuscript goals (`book.yaml`)
+
+`book.yaml` is optional and may contain other metadata. The vault-wide goals
+and reading speed are stored in the following optional mapping:
+
+```yaml
+writing_goals:
+  words: 80000
+  reading_time_seconds: 19200
+  wpm: 240
+```
+
+`words` and `reading_time_seconds` are positive integer targets; either may be
+omitted. `wpm` is a positive, finite number and is only set in `book.yaml`.
+It defaults to **240 words per minute** for the whole vault. Chapter goals use
+the same target keys in their YAML frontmatter, and do not inherit vault
+targets. Missing goals are not zero targets.
+
+Word counts follow the rules below. Reading time is `words * 60 / wpm`,
+rounded to the nearest second; progress, remaining, overage and percentages
+are derived from those counts and are never stored. Vault word counts sum all
+`Chapters/*.md` files, including chapters without goals.
+
+Use `threadmark goal --help` for the CLI. For example:
+
+```text
+threadmark goal set my-novel --words 80000 --minutes 320 --wpm 240
+threadmark goal set my-novel --chapter 01-the-arrival.md --words 3000 --seconds 900
+threadmark goal show my-novel --json
+threadmark goal clear my-novel --chapter 01-the-arrival.md
 ```
 
 ### Entity Sheet (`StoryBible/Characters/*.md` or `StoryBible/Places/*.md`)

@@ -1,0 +1,383 @@
+//! Portable writing goals stored in book.yaml and chapter frontmatter.
+
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use serde::Serialize;
+use yaml_rust2::{yaml::Hash, Yaml, YamlEmitter, YamlLoader};
+
+use crate::error::{Result, ThreadmarkError};
+use crate::parser::count_words;
+
+/// Default reading speed in words per minute.
+pub const DEFAULT_WPM: f64 = 240.0;
+
+/// A partial update to the goal settings. Unspecified fields are unchanged.
+#[derive(Debug, Default)]
+pub struct GoalUpdate {
+    /// Word count target.
+    pub words: Option<u64>,
+    /// Reading time target in seconds.
+    pub seconds: Option<u64>,
+    /// Reading speed in words per minute, available for vault goals only.
+    pub wpm: Option<f64>,
+}
+
+/// Fields to remove from the goal settings.
+#[derive(Debug, Default)]
+pub struct GoalClear {
+    /// Remove the word count target.
+    pub words: bool,
+    /// Remove the reading time target.
+    pub seconds: bool,
+    /// Remove the reading speed override.
+    pub wpm: bool,
+}
+
+/// Progress towards a positive target.
+#[derive(Debug, Serialize)]
+pub struct Measure {
+    /// Current value, in words or seconds.
+    pub current: u64,
+    /// Target value, in the same units.
+    pub target: u64,
+    /// Amount remaining before the target.
+    pub remaining: u64,
+    /// Amount exceeding the target.
+    pub over: u64,
+    /// Percentage of the target achieved; may exceed 100.
+    pub percent: f64,
+}
+
+/// Progress for a manuscript or chapter.
+#[derive(Debug, Serialize)]
+pub struct Progress {
+    /// Current word count.
+    pub words: u64,
+    /// Estimated reading time rounded to the nearest second.
+    pub reading_seconds: u64,
+    /// Word goal progress, if configured.
+    pub word_goal: Option<Measure>,
+    /// Reading time goal progress, if configured.
+    pub reading_goal: Option<Measure>,
+}
+
+/// Chapter report.
+#[derive(Debug, Serialize)]
+pub struct ChapterReport {
+    /// Path relative to the vault.
+    pub path: String,
+    /// Chapter progress.
+    pub progress: Progress,
+}
+
+/// Complete vault report.
+#[derive(Debug, Serialize)]
+pub struct Report {
+    /// Effective reading speed in words per minute.
+    pub wpm: f64,
+    /// Aggregate manuscript progress.
+    pub vault: Progress,
+    /// Each chapter, including those without goals.
+    pub chapters: Vec<ChapterReport>,
+}
+
+#[derive(Default)]
+struct Settings {
+    words: Option<u64>,
+    seconds: Option<u64>,
+    wpm: Option<f64>,
+}
+
+fn invalid(message: impl Into<String>) -> ThreadmarkError {
+    ThreadmarkError::Parse(message.into())
+}
+
+fn key(name: &str) -> Yaml {
+    Yaml::String(name.into())
+}
+
+fn mapping(text: &str, description: &str) -> Result<Hash> {
+    if text.trim().is_empty() {
+        return Ok(Hash::new());
+    }
+    let docs = YamlLoader::load_from_str(text)
+        .map_err(|e| invalid(format!("{description}: invalid YAML: {e}")))?;
+    match docs.as_slice() {
+        [Yaml::Hash(map)] => Ok(map.clone()),
+        _ => Err(invalid(format!("{description}: expected one YAML mapping"))),
+    }
+}
+
+fn settings(map: &Hash, chapter: bool) -> Result<Settings> {
+    let Some(value) = map.get(&key("writing_goals")) else {
+        return Ok(Settings::default());
+    };
+    let Yaml::Hash(goals) = value else {
+        return Err(invalid("writing_goals must be a mapping"));
+    };
+    fn integer(map: &Hash, name: &str) -> Result<Option<u64>> {
+        match map.get(&key(name)) {
+            None => Ok(None),
+            Some(Yaml::Integer(n)) if *n > 0 => Ok(Some(*n as u64)),
+            _ => Err(invalid(format!(
+                "writing_goals.{name} must be a positive integer"
+            ))),
+        }
+    }
+    let wpm = match goals.get(&key("wpm")) {
+        None => None,
+        Some(_) if chapter => {
+            return Err(invalid("writing_goals.wpm is only allowed in book.yaml"))
+        }
+        Some(Yaml::Integer(n)) => Some(*n as f64),
+        Some(Yaml::Real(n)) => Some(
+            n.parse::<f64>()
+                .map_err(|_| invalid("invalid writing_goals.wpm"))?,
+        ),
+        _ => return Err(invalid("writing_goals.wpm must be a positive number")),
+    };
+    if wpm.is_some_and(|n| !n.is_finite() || n <= 0.0) {
+        return Err(invalid("writing_goals.wpm must be a positive number"));
+    }
+    Ok(Settings {
+        words: integer(goals, "words")?,
+        seconds: integer(goals, "reading_time_seconds")?,
+        wpm,
+    })
+}
+
+fn vault(root: &Path) -> Result<()> {
+    if !root.is_dir()
+        || !root.join("Chapters").is_dir()
+        || !root.join("StoryBible/Characters").is_dir()
+        || !root.join("StoryBible/Places").is_dir()
+    {
+        return Err(invalid(format!("{} is not a vault", root.display())));
+    }
+    Ok(())
+}
+
+fn chapter_path(root: &Path, chapter: &Path) -> Result<PathBuf> {
+    let name = match chapter.components().collect::<Vec<_>>().as_slice() {
+        [Component::Normal(name)] => *name,
+        [Component::Normal(dir), Component::Normal(name)] if *dir == "Chapters" => *name,
+        _ => return Err(invalid("chapter must be a file in Chapters/")),
+    };
+    let path = root.join("Chapters").join(name);
+    if path.extension().and_then(|s| s.to_str()) != Some("md") || !path.is_file() {
+        return Err(invalid(format!("chapter not found: {}", chapter.display())));
+    }
+    let parent = fs::canonicalize(root.join("Chapters"))?;
+    let canonical = fs::canonicalize(&path)?;
+    if canonical.parent() != Some(parent.as_path()) {
+        return Err(invalid("chapter must be a file in Chapters/"));
+    }
+    Ok(path)
+}
+
+fn line_content(line: &str) -> &str {
+    line.strip_suffix('\n')
+        .unwrap_or(line)
+        .strip_suffix('\r')
+        .unwrap_or(line.strip_suffix('\n').unwrap_or(line))
+}
+
+// Returns YAML and the unmodified suffix beginning with the closing delimiter.
+fn frontmatter(content: &str) -> Result<Option<(&str, &str, &str)>> {
+    let mut lines = content.split_inclusive('\n');
+    let first = lines.next().unwrap_or("");
+    if line_content(first) != "---" {
+        return Ok(None);
+    }
+    let mut offset = first.len();
+    for line in lines {
+        if matches!(line_content(line), "---" | "...") {
+            return Ok(Some((
+                &content[first.len()..offset],
+                &content[offset..],
+                first,
+            )));
+        }
+        offset += line.len();
+    }
+    Err(invalid("frontmatter is missing a closing delimiter"))
+}
+
+fn read_book(root: &Path) -> Result<(Hash, bool)> {
+    match fs::read_to_string(root.join("book.yaml")) {
+        Ok(text) => Ok((mapping(&text, "book.yaml")?, true)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Hash::new(), false)),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn read_chapter(path: &Path) -> Result<(String, Hash)> {
+    let content = fs::read_to_string(path)?;
+    count_words(&content)?;
+    let map = match frontmatter(&content)? {
+        Some((yaml, _, _)) => mapping(yaml, "chapter frontmatter")?,
+        None => Hash::new(),
+    };
+    Ok((content, map))
+}
+
+fn emit(map: Hash) -> Result<String> {
+    let mut output = String::new();
+    YamlEmitter::new(&mut output)
+        .dump(&Yaml::Hash(map))
+        .map_err(|e| invalid(format!("cannot encode YAML: {e}")))?;
+    Ok(output)
+}
+
+fn update_map(map: &mut Hash, update: &GoalUpdate, clear: &GoalClear) -> Result<()> {
+    let mut goals = match map.remove(&key("writing_goals")) {
+        None => Hash::new(),
+        Some(Yaml::Hash(goals)) => goals,
+        Some(_) => return Err(invalid("writing_goals must be a mapping")),
+    };
+    for (name, value, remove) in [
+        ("words", update.words, clear.words),
+        ("reading_time_seconds", update.seconds, clear.seconds),
+    ] {
+        if remove {
+            goals.remove(&key(name));
+        }
+        if let Some(value) = value {
+            let value =
+                i64::try_from(value).map_err(|_| invalid(format!("{name} is too large")))?;
+            if value <= 0 {
+                return Err(invalid(format!("{name} must be positive")));
+            }
+            goals.insert(key(name), Yaml::Integer(value));
+        }
+    }
+    if clear.wpm {
+        goals.remove(&key("wpm"));
+    }
+    if let Some(wpm) = update.wpm {
+        if !wpm.is_finite() || wpm <= 0.0 {
+            return Err(invalid("wpm must be a positive number"));
+        }
+        goals.insert(key("wpm"), Yaml::Real(wpm.to_string()));
+    }
+    if !goals.is_empty() {
+        map.insert(key("writing_goals"), Yaml::Hash(goals));
+    }
+    Ok(())
+}
+
+/// Set or clear fields in a vault or chapter goal, preserving other metadata and chapter prose.
+pub fn change(
+    root: &Path,
+    chapter: Option<&Path>,
+    update: GoalUpdate,
+    clear: GoalClear,
+) -> Result<()> {
+    vault(root)?;
+    if chapter.is_some() && (update.wpm.is_some() || clear.wpm) {
+        return Err(invalid("wpm can only be configured for the vault"));
+    }
+    let (book, _) = read_book(root)?;
+    settings(&book, false)?;
+    if let Some(chapter) = chapter {
+        let path = chapter_path(root, chapter)?;
+        let (content, mut map) = read_chapter(&path)?;
+        settings(&map, true)?;
+        let original = map.clone();
+        update_map(&mut map, &update, &clear)?;
+        if map == original {
+            return Ok(());
+        }
+        let yaml = emit(map)?;
+        let new_content = match frontmatter(&content)? {
+            Some((_, suffix, first)) => {
+                let newline = if first.ends_with("\r\n") {
+                    "\r\n"
+                } else {
+                    "\n"
+                };
+                let emitted = yaml
+                    .strip_prefix("---\n")
+                    .unwrap_or(&yaml)
+                    .replace('\n', newline);
+                format!("{first}{emitted}{newline}{suffix}")
+            }
+            None => format!("{yaml}\n---\n{content}"),
+        };
+        if new_content != content {
+            fs::write(path, new_content)?;
+        }
+    } else {
+        let mut map = book;
+        let original = map.clone();
+        update_map(&mut map, &update, &clear)?;
+        if map == original {
+            return Ok(());
+        }
+        let output = format!("{}\n", emit(map)?);
+        fs::write(root.join("book.yaml"), output)?;
+    }
+    Ok(())
+}
+
+fn progress(words: u64, goals: &Settings, wpm: f64) -> Result<Progress> {
+    let seconds = (words as f64 * 60.0 / wpm).round();
+    if !seconds.is_finite() || seconds >= u64::MAX as f64 {
+        return Err(invalid("estimated reading time is too large"));
+    }
+    let seconds = seconds as u64;
+    fn measure(current: u64, target: u64) -> Measure {
+        Measure {
+            current,
+            target,
+            remaining: target.saturating_sub(current),
+            over: current.saturating_sub(target),
+            percent: current as f64 * 100.0 / target as f64,
+        }
+    }
+    Ok(Progress {
+        words,
+        reading_seconds: seconds,
+        word_goal: goals.words.map(|target| measure(words, target)),
+        reading_goal: goals.seconds.map(|target| measure(seconds, target)),
+    })
+}
+
+/// Compute manuscript and chapter progress without modifying the vault.
+pub fn report(root: &Path) -> Result<Report> {
+    vault(root)?;
+    let (book, _) = read_book(root)?;
+    let goals = settings(&book, false)?;
+    let wpm = goals.wpm.unwrap_or(DEFAULT_WPM);
+    let mut paths = Vec::new();
+    for entry in fs::read_dir(root.join("Chapters"))? {
+        let entry = entry?;
+        if entry.path().extension().and_then(|s| s.to_str()) == Some("md") {
+            paths.push(chapter_path(root, Path::new(&entry.file_name()))?);
+        }
+    }
+    paths.sort();
+    let mut words = 0u64;
+    let mut chapters = Vec::new();
+    for path in paths {
+        let (content, map) = read_chapter(&path)?;
+        let chapter_goals = settings(&map, true)?;
+        let count = count_words(&content)? as u64;
+        words = words
+            .checked_add(count)
+            .ok_or_else(|| invalid("word count is too large"))?;
+        let name = path
+            .file_name()
+            .ok_or_else(|| invalid("invalid chapter path"))?;
+        chapters.push(ChapterReport {
+            path: format!("Chapters/{}", name.to_string_lossy()),
+            progress: progress(count, &chapter_goals, wpm)?,
+        });
+    }
+    Ok(Report {
+        wpm,
+        vault: progress(words, &goals, wpm)?,
+        chapters,
+    })
+}
