@@ -10,6 +10,7 @@ use std::{
 
 const HELP: &str = "\
 Usage: threadmark stats [--json] [<file>|-]
+       threadmark goal <show|set|clear> <vault> [options]
 
 Inspect one Markdown document. Use - for stdin, or omit the file when piping
 input to stdin. Use -- before a file name that starts with a dash.
@@ -20,6 +21,15 @@ Options:
 
 Output keys: words, wikilinks, unique_wikilinks, has_frontmatter
 Exit codes: 0 success, 1 I/O or parse error, 2 invalid usage";
+
+const GOAL_HELP: &str = "\
+Usage: threadmark goal show <vault> [--chapter <file>] [--json]
+       threadmark goal set <vault> [--chapter <file>] [--words <count>] [--minutes <minutes> | --seconds <seconds>] [--wpm <rate>]
+       threadmark goal clear <vault> [--chapter <file>] [--words] [--time] [--wpm]
+
+Chapter names are relative to Chapters/. Reading speed is vault-wide and defaults
+to 240 words per minute. Times are rounded to the nearest second. Clear without
+field options removes all goals (and the reading speed override for a vault).";
 
 fn main() -> ExitCode {
     match run() {
@@ -42,7 +52,183 @@ fn run() -> Result<(), (u8, String)> {
             print_output(HELP)
         }
         Some(command) if command == "stats" => stats(args),
+        Some(command) if command == "goal" => goal(args),
         Some(command) => Err((2, format!("unknown command {:?}; use --help", command))),
+    }
+}
+
+fn goal(args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
+    use threadmark_core::goals::{self, GoalClear, GoalUpdate, Progress};
+
+    fn number(value: OsString, name: &str) -> Result<f64, (u8, String)> {
+        let n = value
+            .to_str()
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|n| n.is_finite() && *n > 0.0)
+            .ok_or_else(|| (2, format!("{name} must be a positive number")))?;
+        Ok(n)
+    }
+
+    fn integer(value: OsString, name: &str) -> Result<u64, (u8, String)> {
+        value
+            .to_str()
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|n| *n > 0 && *n <= i64::MAX as u64)
+            .ok_or_else(|| (2, format!("{name} must be a positive integer")))
+    }
+
+    fn human(label: &str, p: &Progress) -> String {
+        fn measure(name: &str, goal: &Option<goals::Measure>) -> String {
+            match goal {
+                None => format!("{name}: no goal set"),
+                Some(g) => {
+                    let difference = if g.over > 0 {
+                        format!("over by {}", g.over)
+                    } else {
+                        format!("remaining {}", g.remaining)
+                    };
+                    format!(
+                        "{name}: {} / {} ({:.2}%, {difference})",
+                        g.current, g.target, g.percent
+                    )
+                }
+            }
+        }
+        format!(
+            "{label}\n  words: {}\n  reading time: {} seconds\n  {}\n  {}",
+            p.words,
+            p.reading_seconds,
+            measure("word goal", &p.word_goal),
+            measure("reading goal (seconds)", &p.reading_goal)
+        )
+    }
+
+    let mut args = args.peekable();
+    let Some(action) = args.next() else {
+        return Err((2, "expected goal action; use goal --help".into()));
+    };
+    if action == "--help" || action == "-h" {
+        return print_output(GOAL_HELP);
+    }
+    if action != "show" && action != "set" && action != "clear" {
+        return Err((2, "expected goal show, set, or clear".into()));
+    }
+    let mut root = None;
+    let mut chapter = None;
+    let mut json = false;
+    let mut update = GoalUpdate::default();
+    let mut clear = GoalClear::default();
+    while let Some(arg) = args.next() {
+        if arg == "--help" || arg == "-h" {
+            return print_output(GOAL_HELP);
+        }
+        if arg == "--chapter" {
+            if chapter.is_some() {
+                return Err((2, "duplicate --chapter".into()));
+            }
+            chapter = Some(
+                args.next()
+                    .ok_or_else(|| (2, "--chapter requires a file".into()))?,
+            );
+        } else if arg == "--json" && action == "show" && !json {
+            json = true;
+        } else if arg == "--words" && action == "set" && update.words.is_none() {
+            update.words = Some(integer(
+                args.next()
+                    .ok_or_else(|| (2, "--words requires a value".into()))?,
+                "words",
+            )?);
+        } else if (arg == "--seconds" || arg == "--minutes")
+            && action == "set"
+            && update.seconds.is_none()
+        {
+            let value = args
+                .next()
+                .ok_or_else(|| (2, "reading time requires a value".into()))?;
+            update.seconds = Some(if arg == "--seconds" {
+                integer(value, "seconds")?
+            } else {
+                let seconds = (number(value, "minutes")? * 60.0).round();
+                if seconds < 1.0 || seconds >= i64::MAX as f64 {
+                    return Err((
+                        2,
+                        "minutes must represent a positive number of seconds".into(),
+                    ));
+                }
+                seconds as u64
+            });
+        } else if arg == "--wpm" && action == "set" && update.wpm.is_none() {
+            update.wpm = Some(number(
+                args.next()
+                    .ok_or_else(|| (2, "--wpm requires a value".into()))?,
+                "wpm",
+            )?);
+        } else if arg == "--words" && action == "clear" && !clear.words {
+            clear.words = true;
+        } else if arg == "--time" && action == "clear" && !clear.seconds {
+            clear.seconds = true;
+        } else if arg == "--wpm" && action == "clear" && !clear.wpm {
+            clear.wpm = true;
+        } else if arg.to_string_lossy().starts_with('-') {
+            return Err((
+                2,
+                format!("invalid or duplicate option {:?}; use goal --help", arg),
+            ));
+        } else if root.replace(arg).is_some() {
+            return Err((2, "expected one vault path".into()));
+        }
+    }
+    let root = root.ok_or_else(|| (2, "expected a vault path".into()))?;
+    let root = Path::new(&root);
+    let chapter = chapter.as_deref().map(Path::new);
+    if action == "show" {
+        let report = goals::report(root).map_err(|e| (1, e.to_string()))?;
+        if let Some(chapter) = chapter {
+            let name = chapter.strip_prefix("Chapters").unwrap_or(chapter);
+            let found = report
+                .chapters
+                .iter()
+                .find(|c| Path::new(&c.path).strip_prefix("Chapters").ok() == Some(name))
+                .ok_or_else(|| (1, format!("chapter not found: {}", chapter.display())))?;
+            if json {
+                print_output(&serde_json::json!({"wpm": report.wpm, "chapter": found}).to_string())
+            } else {
+                print_output(&format!(
+                    "reading speed: {} wpm\n{}",
+                    report.wpm,
+                    human(&found.path, &found.progress)
+                ))
+            }
+        } else if json {
+            print_output(&serde_json::to_string(&report).map_err(|e| (1, e.to_string()))?)
+        } else {
+            let mut output = format!(
+                "reading speed: {} wpm\n{}",
+                report.wpm,
+                human("vault", &report.vault)
+            );
+            for chapter in &report.chapters {
+                output.push_str(&format!("\n{}", human(&chapter.path, &chapter.progress)));
+            }
+            print_output(&output)
+        }
+    } else {
+        if action == "set"
+            && update.words.is_none()
+            && update.seconds.is_none()
+            && update.wpm.is_none()
+        {
+            return Err((
+                2,
+                "set requires --words, --minutes, --seconds, or --wpm".into(),
+            ));
+        }
+        if action == "clear" && !clear.words && !clear.seconds && !clear.wpm {
+            clear.words = true;
+            clear.seconds = true;
+            clear.wpm = chapter.is_none();
+        }
+        goals::change(root, chapter, update, clear).map_err(|e| (1, e.to_string()))
     }
 }
 

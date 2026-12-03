@@ -77,6 +77,9 @@ pub mod error {
 /// Markdown parsing and analysis utilities.
 pub mod parser;
 
+/// Portable writing goals and derived progress.
+pub mod goals;
+
 /// A vault is a local directory containing Threadmark story files and metadata.
 ///
 /// Initialize a vault with [`Vault::init`] to create the standard directory structure
