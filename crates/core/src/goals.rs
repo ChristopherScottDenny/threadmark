@@ -1,7 +1,10 @@
 //! Portable writing goals stored in book.yaml and chapter frontmatter.
 
-use std::fs;
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Serialize;
 use yaml_rust2::parser::{Event, EventReceiver, Parser};
@@ -9,6 +12,8 @@ use yaml_rust2::{yaml::Hash, Yaml, YamlEmitter, YamlLoader};
 
 use crate::error::{Result, ThreadmarkError};
 use crate::parser::count_words;
+
+static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Default reading speed in words per minute.
 pub const DEFAULT_WPM: f64 = 240.0;
@@ -224,7 +229,6 @@ fn read_book(root: &Path) -> Result<(Hash, bool)> {
 
 fn read_chapter(path: &Path) -> Result<(String, Hash)> {
     let content = fs::read_to_string(path)?;
-    count_words(&content)?;
     let map = match frontmatter(&content)? {
         Some((yaml, _, _)) => mapping(yaml, "chapter frontmatter")?,
         None => Hash::new(),
@@ -238,6 +242,55 @@ fn emit(map: Hash) -> Result<String> {
         .dump(&Yaml::Hash(map))
         .map_err(|e| invalid(format!("cannot encode YAML: {e}")))?;
     Ok(output)
+}
+
+fn write_atomic(path: &Path, content: &[u8]) -> Result<()> {
+    let parent = path
+        .parent()
+        .ok_or_else(|| invalid("cannot write a file without a parent directory"))?;
+    let name = path
+        .file_name()
+        .ok_or_else(|| invalid("cannot write a file without a name"))?;
+    let permissions = match fs::metadata(path) {
+        Ok(metadata) => Some(metadata.permissions()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+        Err(error) => return Err(error.into()),
+    };
+
+    let (temp_path, mut file) = loop {
+        let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let mut temp_name = OsString::from(".");
+        temp_name.push(name);
+        temp_name.push(format!(".{}.{}.tmp", std::process::id(), sequence));
+        let temp_path = parent.join(temp_name);
+        match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp_path)
+        {
+            Ok(file) => break (temp_path, file),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error.into()),
+        }
+    };
+
+    let result = file
+        .write_all(content)
+        .and_then(|()| file.sync_all())
+        .and_then(|()| match permissions {
+            Some(permissions) => file.set_permissions(permissions),
+            None => Ok(()),
+        });
+    drop(file);
+    if let Err(error) = result {
+        let _ = fs::remove_file(&temp_path);
+        return Err(error.into());
+    }
+    if let Err(error) = fs::rename(&temp_path, path) {
+        let _ = fs::remove_file(&temp_path);
+        return Err(error.into());
+    }
+    Ok(())
 }
 
 fn ensure_rewrite_safe(yaml: &str) -> Result<()> {
@@ -345,7 +398,7 @@ pub fn change(
             None => format!("{yaml}\n---\n{content}"),
         };
         if new_content != content {
-            fs::write(path, new_content)?;
+            write_atomic(&fs::canonicalize(&path)?, new_content.as_bytes())?;
         }
     } else {
         let mut map = book;
@@ -358,7 +411,7 @@ pub fn change(
             ensure_rewrite_safe(&fs::read_to_string(root.join("book.yaml"))?)?;
         }
         let output = format!("{}\n", emit(map)?);
-        fs::write(root.join("book.yaml"), output)?;
+        write_atomic(&root.join("book.yaml"), output.as_bytes())?;
     }
     Ok(())
 }

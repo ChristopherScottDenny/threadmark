@@ -233,3 +233,47 @@ fn book_symlink_is_rejected_without_writing_its_target() {
     .is_err());
     assert_eq!(fs::read_to_string(target).unwrap(), "title: unchanged\n");
 }
+
+#[cfg(unix)]
+#[test]
+fn goal_updates_preserve_file_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let vault = TestVault::new();
+    let chapter = vault.0.join("Chapters/one.md");
+    let book = vault.0.join("book.yaml");
+    fs::write(&chapter, "chapter body").unwrap();
+    fs::write(&book, "title: Novel\n").unwrap();
+    fs::set_permissions(&chapter, fs::Permissions::from_mode(0o640)).unwrap();
+    fs::set_permissions(&book, fs::Permissions::from_mode(0o600)).unwrap();
+
+    goals::change(
+        &vault.0,
+        Some("one.md".as_ref()),
+        GoalUpdate {
+            words: Some(10),
+            ..Default::default()
+        },
+        GoalClear::default(),
+    )
+    .unwrap();
+    goals::change(
+        &vault.0,
+        None,
+        GoalUpdate {
+            words: Some(100),
+            ..Default::default()
+        },
+        GoalClear::default(),
+    )
+    .unwrap();
+
+    assert_eq!(
+        fs::metadata(chapter).unwrap().permissions().mode() & 0o777,
+        0o640
+    );
+    assert_eq!(
+        fs::metadata(book).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+}
