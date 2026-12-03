@@ -4,15 +4,19 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
+    sync::atomic::{AtomicUsize, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
+
+static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
 struct TestVault(PathBuf);
 impl TestVault {
     fn new() -> Self {
         let path = std::env::temp_dir().join(format!(
-            "threadmark-cli-goals-{}-{}",
+            "threadmark-cli-goals-{}-{}-{}",
             std::process::id(),
+            NEXT_ID.fetch_add(1, Ordering::Relaxed),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap()
