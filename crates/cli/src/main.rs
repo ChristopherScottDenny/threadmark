@@ -9,8 +9,12 @@ use std::{
 };
 
 const HELP: &str = "\
-Usage: threadmark stats [--json] [<file>|-]
+Usage: threadmark init <path>
+       threadmark stats [--json] [<file>|-]
        threadmark goal <show|set|clear> <vault> [options]
+
+Initialize a vault (Chapters, StoryBible, .threadmark cache, .gitignore) at <path>.
+Existing files are preserved.
 
 Inspect one Markdown document. Use - for stdin, or omit the file when piping
 input to stdin. Use -- before a file name that starts with a dash.
@@ -53,8 +57,27 @@ fn run() -> Result<(), (u8, String)> {
         }
         Some(command) if command == "stats" => stats(args),
         Some(command) if command == "goal" => goal(args),
+        Some(command) if command == "init" => init(args),
         Some(command) => Err((2, format!("unknown command {:?}; use --help", command))),
     }
+}
+
+fn init(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
+    let Some(path) = args.next() else {
+        return Err((2, "init requires a vault path".into()));
+    };
+    if path == "--help" || path == "-h" {
+        return print_output(HELP);
+    }
+    if args.next().is_some() {
+        return Err((2, "unexpected argument after vault path".into()));
+    }
+    if path.to_str().is_some_and(|p| p.starts_with('-')) && path != "-" {
+        return Err((2, format!("unknown option {path:?}")));
+    }
+    let vault = threadmark_core::Vault::init(&path)
+        .map_err(|error| (1, format!("cannot initialize vault: {error}")))?;
+    print_output(&vault.root().display().to_string())
 }
 
 fn goal(args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
