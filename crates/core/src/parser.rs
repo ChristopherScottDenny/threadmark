@@ -5,6 +5,7 @@ use yaml_rust2::parser::{Event as YamlEvent, EventReceiver, Parser as YamlParser
 use yaml_rust2::scanner::TScalarStyle;
 use yaml_rust2::Yaml;
 
+use crate::entity::EntityKind;
 use crate::error::{Result, ThreadmarkError};
 
 /// Counts words in a Markdown document, excluding optional YAML frontmatter.
@@ -86,7 +87,7 @@ fn without_frontmatter(markdown: &str) -> Result<&str> {
     Ok(split_frontmatter(markdown)?.1)
 }
 
-fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> {
+pub(crate) fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> {
     let mut lines = markdown.split_inclusive('\n');
     let first = lines.next().unwrap_or("");
     if line_content(first) != "---" {
@@ -592,26 +593,12 @@ pub struct ChapterFrontmatter {
     pub summary: Option<String>,
 }
 
-/// Supported Story Bible entity types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum EntityType {
-    /// A character.
-    Character,
-    /// A place.
-    Place,
-    /// A faction.
-    Faction,
-    /// An item.
-    Item,
-}
-
 /// Entity sheet metadata. Missing or null fields are represented by `None`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EntityFrontmatter {
     /// The kind of entity, stored as `type` in YAML.
     #[serde(rename = "type")]
-    pub entity_type: Option<EntityType>,
+    pub entity_type: Option<EntityKind>,
     /// Alternative names.
     pub aliases: Option<Vec<String>>,
     /// Reference to the first appearance.
@@ -653,11 +640,10 @@ pub fn parse_entity_frontmatter(markdown: &str) -> Result<Option<EntityFrontmatt
         .map(|yaml| {
             let entity_type = match optional_string(&yaml, "type")?.as_deref() {
                 None => None,
-                Some("character") => Some(EntityType::Character),
-                Some("place") => Some(EntityType::Place),
-                Some("faction") => Some(EntityType::Faction),
-                Some("item") => Some(EntityType::Item),
-                Some(_) => return Err(ThreadmarkError::Parse("invalid entity type".into())),
+                Some(id) => Some(
+                    EntityKind::from_id(id)
+                        .ok_or_else(|| ThreadmarkError::Parse("invalid entity type".into()))?,
+                ),
             };
             Ok(EntityFrontmatter {
                 entity_type,
@@ -669,7 +655,7 @@ pub fn parse_entity_frontmatter(markdown: &str) -> Result<Option<EntityFrontmatt
         .transpose()
 }
 
-fn optional_string(yaml: &Yaml, field: &str) -> Result<Option<String>> {
+pub(crate) fn optional_string(yaml: &Yaml, field: &str) -> Result<Option<String>> {
     match frontmatter_field(yaml, field) {
         None | Some(Yaml::Null) => Ok(None),
         Some(Yaml::String(value)) => Ok(Some(value.clone())),
@@ -679,7 +665,7 @@ fn optional_string(yaml: &Yaml, field: &str) -> Result<Option<String>> {
     }
 }
 
-fn optional_strings(yaml: &Yaml, field: &str) -> Result<Option<Vec<String>>> {
+pub(crate) fn optional_strings(yaml: &Yaml, field: &str) -> Result<Option<Vec<String>>> {
     match frontmatter_field(yaml, field) {
         None | Some(Yaml::Null) => Ok(None),
         Some(Yaml::Array(values)) => values
@@ -698,7 +684,7 @@ fn optional_strings(yaml: &Yaml, field: &str) -> Result<Option<Vec<String>>> {
     }
 }
 
-fn frontmatter_field<'a>(yaml: &'a Yaml, field: &str) -> Option<&'a Yaml> {
+pub(crate) fn frontmatter_field<'a>(yaml: &'a Yaml, field: &str) -> Option<&'a Yaml> {
     match yaml {
         Yaml::Hash(mapping) => mapping.get(&Yaml::String(field.to_owned())),
         _ => None,
@@ -842,6 +828,163 @@ pub fn extract_wikilinks(body: &str) -> Vec<String> {
             _ => None,
         })
         .collect()
+}
+
+/// Where an extracted link was found.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LinkOrigin {
+    /// A wikilink in the Markdown body.
+    Body,
+    /// A `[[wikilink]]` inside a top-level frontmatter field.
+    Frontmatter {
+        /// The top-level frontmatter key containing the link.
+        field: String,
+    },
+}
+
+/// A link target with its original text and location.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtractedLink {
+    /// Link target as written (trimmed; display text and fragments removed).
+    pub target: String,
+    /// Where the link was found.
+    pub origin: LinkOrigin,
+    /// 1-based line in the original document for body links.
+    pub line: Option<usize>,
+}
+
+/// Extracts frontmatter links (in key order) followed by body links.
+///
+/// Body links follow [`extract_wikilinks`]. Frontmatter links are `[[target]]`
+/// occurrences in string values, found recursively under each top-level key;
+/// the `entities` correction block is not treated as links. Invalid frontmatter
+/// is a parse error.
+pub fn extract_links(content: &str) -> Result<Vec<ExtractedLink>> {
+    let (metadata, _) = split_frontmatter(content)?;
+    let mut links = Vec::new();
+    if let Some(Yaml::Hash(mapping)) = &metadata {
+        for (key, value) in mapping {
+            if let Yaml::String(field) = key {
+                if field != "entities" {
+                    collect_frontmatter_links(value, field, &mut links);
+                }
+            }
+        }
+    }
+
+    let body = body_without_frontmatter(content);
+    let first_line = 1 + content[..content.len() - body.len()].matches('\n').count();
+    let mut line = first_line;
+    let mut consumed = 0;
+    for (event, range) in Parser::new_ext(body, Options::ENABLE_WIKILINKS).into_offset_iter() {
+        if let Event::Start(
+            Tag::Link {
+                link_type: LinkType::WikiLink { .. },
+                dest_url,
+                ..
+            }
+            | Tag::Image {
+                link_type: LinkType::WikiLink { .. },
+                dest_url,
+                ..
+            },
+        ) = event
+        {
+            let target = dest_url.split('#').next().unwrap_or("").trim();
+            if !target.is_empty() {
+                line += body[consumed..range.start].matches('\n').count();
+                consumed = range.start;
+                links.push(ExtractedLink {
+                    target: target.to_owned(),
+                    origin: LinkOrigin::Body,
+                    line: Some(line),
+                });
+            }
+        }
+    }
+    Ok(links)
+}
+
+fn collect_frontmatter_links(value: &Yaml, field: &str, links: &mut Vec<ExtractedLink>) {
+    match value {
+        Yaml::String(text) => {
+            for target in bracketed_targets(text) {
+                links.push(ExtractedLink {
+                    target,
+                    origin: LinkOrigin::Frontmatter {
+                        field: field.to_owned(),
+                    },
+                    line: None,
+                });
+            }
+        }
+        Yaml::Array(values) => values
+            .iter()
+            .for_each(|value| collect_frontmatter_links(value, field, links)),
+        Yaml::Hash(mapping) => mapping
+            .values()
+            .for_each(|value| collect_frontmatter_links(value, field, links)),
+        _ => {}
+    }
+}
+
+fn bracketed_targets(text: &str) -> Vec<String> {
+    let mut targets = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("[[") {
+        let after = &rest[start + 2..];
+        let Some(end) = after.find("]]") else { break };
+        if let Some(target) = link_target(&after[..end]) {
+            targets.push(target);
+        }
+        rest = &after[end + 2..];
+    }
+    targets
+}
+
+/// Reduces wikilink inner text (`target#heading|display`) to its target.
+fn link_target(inner: &str) -> Option<String> {
+    let target = inner.split('|').next().unwrap_or("");
+    let target = target.split('#').next().unwrap_or("").trim();
+    (!target.is_empty()).then(|| target.to_owned())
+}
+
+/// Extracts a name written as `[[Name]]` or plain `Name`.
+pub(crate) fn name_from_reference(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    match trimmed
+        .strip_prefix("[[")
+        .and_then(|t| t.strip_suffix("]]"))
+    {
+        Some(inner) => link_target(inner),
+        None => (!trimmed.is_empty()).then(|| trimmed.to_owned()),
+    }
+}
+
+#[cfg(test)]
+mod link_extraction_tests {
+    use super::{extract_links, LinkOrigin};
+
+    #[test]
+    fn extracts_frontmatter_and_body_links_with_lines() {
+        let doc = "---\ntitle: T\npov: \"[[Elena Rostova|Elena]]\"\ncharacters:\n  - \"[[A]]\"\n  - \"[[B#x]] and [[C]]\"\nentities:\n  - name: \"[[Skipped]]\"\n---\nLine one\n\nSee [[Harbor]].\n";
+        let links = extract_links(doc).unwrap();
+        let summary: Vec<_> = links
+            .iter()
+            .map(|l| (l.target.as_str(), l.origin.clone(), l.line))
+            .collect();
+        let fm = |f: &str| LinkOrigin::Frontmatter { field: f.into() };
+        assert_eq!(
+            summary,
+            [
+                ("Elena Rostova", fm("pov"), None),
+                ("A", fm("characters"), None),
+                ("B", fm("characters"), None),
+                ("C", fm("characters"), None),
+                ("Harbor", LinkOrigin::Body, Some(12)),
+            ]
+        );
+    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,61 @@
+//! Cache layout and version constants. Bumping any version forces a full rebuild.
+
+pub use crate::normalize::NORMALIZATION_VERSION;
+
+/// Physical schema version of `index.sqlite`.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// Version of link/frontmatter/correction extraction semantics.
+pub const PARSER_VERSION: u32 = 1;
+
+/// Threadmark version recorded as the indexer version.
+pub fn indexer_version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
+
+pub(super) const DDL: &str = "
+CREATE TABLE meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+CREATE TABLE documents (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL UNIQUE,
+    title TEXT,
+    frontmatter_json TEXT,
+    fingerprint TEXT NOT NULL
+);
+CREATE TABLE entities (
+    id INTEGER PRIMARY KEY,
+    canonical_name TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    kind_source TEXT NOT NULL CHECK (kind_source IN ('discovered', 'correction'))
+);
+CREATE TABLE entity_aliases (
+    alias_key TEXT PRIMARY KEY,
+    entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    alias_display TEXT NOT NULL
+);
+CREATE TABLE links (
+    id INTEGER PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    original_text TEXT NOT NULL,
+    origin TEXT NOT NULL,
+    line INTEGER
+);
+CREATE INDEX links_entity ON links(entity_id);
+CREATE INDEX links_document ON links(document_id);
+CREATE TABLE tags (
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (document_id, tag)
+);
+CREATE TABLE conflicts (
+    entity_key TEXT NOT NULL,
+    field TEXT NOT NULL,
+    document_path TEXT NOT NULL,
+    value TEXT NOT NULL
+);
+";

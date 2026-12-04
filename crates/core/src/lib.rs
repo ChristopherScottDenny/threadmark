@@ -68,6 +68,17 @@ pub mod error {
         /// Markdown or YAML parsing error
         #[error("Parse error: {0}")]
         Parse(String),
+        /// I/O error with the affected path
+        #[error("IO error at {}: {source}", path.display())]
+        IoAt {
+            /// Path that could not be read, written, or traversed
+            path: std::path::PathBuf,
+            /// Underlying error
+            source: std::io::Error,
+        },
+        /// The cache is unusable and must be rebuilt from Markdown
+        #[error("Cache error: {0}")]
+        Cache(String),
     }
 
     /// Result type for Threadmark operations.
@@ -79,6 +90,18 @@ pub mod parser;
 
 /// Portable writing goals and derived progress.
 pub mod goals;
+
+/// Deterministic link normalization.
+pub mod normalize;
+
+/// Entity kinds, registry, and resolution.
+pub mod entity;
+
+/// User corrections stored in Markdown frontmatter.
+pub mod corrections;
+
+/// Disposable SQLite index rebuilt from Markdown.
+pub mod index;
 
 /// A vault is a local directory containing Threadmark story files and metadata.
 ///
@@ -124,7 +147,7 @@ impl Vault {
     }
 }
 
-fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
+pub(crate) fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
     use std::{
         fs::{self, OpenOptions},
         io::Write,
