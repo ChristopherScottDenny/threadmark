@@ -1,13 +1,13 @@
 //! Disposable SQLite index (`.threadmark/index.sqlite`) derived from Markdown.
 //!
-//! - [`rebuild`] scans the vault, extracts links and corrections, resolves
+//! - [`rebuild`](crate::index::rebuild) scans the vault, extracts links and corrections, resolves
 //!   entities, and atomically replaces the cache. Markdown is only read.
-//! - [`status`] classifies the existing cache without modifying it.
-//! - [`ensure`] reuses a valid cache or rebuilds a missing, empty, corrupt, or
+//! - [`status`](crate::index::status) classifies the existing cache without modifying it.
+//! - [`ensure`](crate::index::ensure) reuses a valid cache or rebuilds a missing, empty, corrupt, or
 //!   version-incompatible one. Permission and locking failures are returned as
 //!   errors and never cause the cache to be deleted.
 //!
-//! SQLite access lives in [`store`] and only sees an [`IndexSnapshot`] of
+//! SQLite access lives in `store` and only sees an [`IndexSnapshot`](crate::index::IndexSnapshot) of
 //! plain data; parsing and resolution know nothing about SQLite.
 
 mod rebuild;
