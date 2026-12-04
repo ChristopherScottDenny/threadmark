@@ -1,10 +1,11 @@
 #![allow(missing_docs)]
 
 use serde_json::{json, Value};
+use threadmark_core::entity::EntityKind as EntityType;
 use threadmark_core::error::ThreadmarkError;
 use threadmark_core::parser::{
     count_words, parse_chapter_frontmatter, parse_entity_frontmatter, ChapterFrontmatter,
-    EntityFrontmatter, EntityType,
+    EntityFrontmatter,
 };
 
 #[test]
@@ -32,23 +33,26 @@ fn parses_documented_chapter() {
 #[test]
 fn parses_documented_entity_and_all_types() {
     let markdown = concat!(
-        "---\ntype: character\naliases:\n  - Elena\n  - Rostova\n",
+        "---\ntype: person\naliases:\n  - Elena\n  - Rostova\n",
         "first_appearance: \"[[01-the-arrival]]\"\ntags:\n  - protagonist\n---\nBody"
     );
     assert_eq!(
         parse_entity_frontmatter(markdown).unwrap(),
         Some(EntityFrontmatter {
-            entity_type: Some(EntityType::Character),
+            entity_type: Some(EntityType::Person),
             aliases: Some(vec!["Elena".into(), "Rostova".into()]),
             first_appearance: Some("[[01-the-arrival]]".into()),
             tags: Some(vec!["protagonist".into()]),
         })
     );
     for (name, expected) in [
-        ("character", EntityType::Character),
+        ("person", EntityType::Person),
         ("place", EntityType::Place),
-        ("faction", EntityType::Faction),
-        ("item", EntityType::Item),
+        ("organization", EntityType::Organization),
+        ("event", EntityType::Event),
+        ("object", EntityType::Object),
+        ("concept", EntityType::Concept),
+        ("unknown", EntityType::Unknown),
     ] {
         let markdown = format!("---\r\ntype: {name}\r\n...\r\n");
         assert_eq!(
@@ -128,7 +132,7 @@ fn rejects_malformed_and_invalid_frontmatter() {
         );
     }
     for markdown in [
-        "---\ntype: person\n---",
+        "---\ntype: character\n---",
         "---\ntype: [place]\n---",
         "---\naliases: Elena\n---",
         "---\nfirst_appearance: 1\n---",
@@ -279,7 +283,7 @@ fn each_field_rejects_wrong_types_and_invalid_list_elements() {
             );
         }
     }
-    for value in ["Character", "PLACE", "person", "\"\""] {
+    for value in ["Person", "PLACE", "character", "\"\""] {
         let markdown = format!("---\ntype: {value}\n---");
         assert!(
             matches!(
@@ -394,7 +398,7 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
         "characters: [\"[[Élena]]\", \"[[Élena]]\", \"42\"]\n",
         "places: []\ntags: [\"true\", \"false\"]\n",
         "summary: |\n  First line\n  第二行\n",
-        "type: character\naliases: [\"42\", \"42\", \"真\"]\n",
+        "type: person\naliases: [\"42\", \"42\", \"真\"]\n",
         "first_appearance: \"[[01]]\"\n",
         "extra: {nested: [1, true, {key: value}]}\n---\nBody"
     );
@@ -415,7 +419,7 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
     assert_eq!(
         entity,
         EntityFrontmatter {
-            entity_type: Some(EntityType::Character),
+            entity_type: Some(EntityType::Person),
             aliases: Some(vec!["42".into(), "42".into(), "真".into()]),
             first_appearance: Some("[[01]]".into()),
             tags: Some(vec!["true".into(), "false".into()]),
@@ -424,7 +428,7 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
 
     let chapter_json = serde_json::to_value(&chapter).unwrap();
     let entity_json = serde_json::to_value(&entity).unwrap();
-    assert_eq!(entity_json["type"], "character");
+    assert_eq!(entity_json["type"], "person");
     assert_eq!(entity_json.get("entity_type"), None);
     assert_eq!(
         serde_json::from_value::<ChapterFrontmatter>(chapter_json).unwrap(),
@@ -435,10 +439,13 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
         entity
     );
     for (entity_type, expected) in [
-        (EntityType::Character, "character"),
+        (EntityType::Person, "person"),
         (EntityType::Place, "place"),
-        (EntityType::Faction, "faction"),
-        (EntityType::Item, "item"),
+        (EntityType::Organization, "organization"),
+        (EntityType::Event, "event"),
+        (EntityType::Object, "object"),
+        (EntityType::Concept, "concept"),
+        (EntityType::Unknown, "unknown"),
     ] {
         let serialized = serde_json::to_value(entity_type).unwrap();
         assert_eq!(serialized, Value::String(expected.into()));
@@ -451,7 +458,7 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
 
 #[test]
 fn word_count_does_not_validate_typed_fields() {
-    let markdown = "---\ntitle: 42\ntype: person\n---\nTwo words";
+    let markdown = "---\ntitle: 42\ntype: character\n---\nTwo words";
     assert_eq!(count_words(markdown).unwrap(), 2);
     assert!(matches!(
         parse_chapter_frontmatter(markdown),

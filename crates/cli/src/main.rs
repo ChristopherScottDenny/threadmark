@@ -12,6 +12,11 @@ const HELP: &str = "\
 Usage: threadmark init <path>
        threadmark stats [--json] [<file>|-]
        threadmark goal <show|set|clear> <vault> [options]
+       threadmark index <rebuild|status> <vault> [--json]
+
+Rebuild or inspect the disposable cache (.threadmark/index.sqlite). Rebuilding
+only reads Markdown; correction conflicts and unparsable documents are reported
+and exit with code 3 after the cache is written.
 
 Initialize a vault (Chapters, StoryBible, .threadmark cache, .gitignore) at <path>.
 Existing files are preserved.
@@ -24,7 +29,7 @@ Options:
   -h, --help    Show this help
 
 Output keys: words, wikilinks, unique_wikilinks, has_frontmatter
-Exit codes: 0 success, 1 I/O or parse error, 2 invalid usage";
+Exit codes: 0 success, 1 I/O or parse error, 2 invalid usage, 3 index written with problems";
 
 const GOAL_HELP: &str = "\
 Usage: threadmark goal show <vault> [--chapter <file>] [--json]
@@ -58,6 +63,7 @@ fn run() -> Result<(), (u8, String)> {
         Some(command) if command == "stats" => stats(args),
         Some(command) if command == "goal" => goal(args),
         Some(command) if command == "init" => init(args),
+        Some(command) if command == "index" => index(args),
         Some(command) => Err((2, format!("unknown command {:?}; use --help", command))),
     }
 }
@@ -78,6 +84,91 @@ fn init(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
     let vault = threadmark_core::Vault::init(&path)
         .map_err(|error| (1, format!("cannot initialize vault: {error}")))?;
     print_output(&vault.root().display().to_string())
+}
+
+fn index(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
+    use threadmark_core::index::{self, CacheStatus};
+
+    let action = args.next().and_then(|a| a.into_string().ok());
+    let (Some(action), Some(vault)) = (action, args.next()) else {
+        return Err((
+            2,
+            "usage: threadmark index <rebuild|status> <vault> [--json]".into(),
+        ));
+    };
+    let json = match args.next() {
+        None => false,
+        Some(flag) if flag == "--json" => true,
+        Some(other) => return Err((2, format!("unexpected argument {other:?}"))),
+    };
+    if args.next().is_some() {
+        return Err((2, "unexpected extra argument".into()));
+    }
+    match action.as_str() {
+        "rebuild" => {
+            let report = index::rebuild(&vault)
+                .map_err(|error| (1, format!("cannot rebuild index: {error}")))?;
+            let problems = !report.conflicts.is_empty() || !report.document_errors.is_empty();
+            let out = if json {
+                serde_json::to_string_pretty(&report).map_err(|e| (1, e.to_string()))?
+            } else {
+                let mut lines = vec![format!(
+                    "indexed {} documents, {} entities, {} links",
+                    report.documents, report.entities, report.links
+                )];
+                for conflict in &report.conflicts {
+                    let sources: Vec<_> = conflict
+                        .claims
+                        .iter()
+                        .map(|claim| format!("{}={:?}", claim.path, claim.value))
+                        .collect();
+                    lines.push(format!(
+                        "conflict: {} {}: {}",
+                        conflict.entity,
+                        conflict.field.as_str(),
+                        sources.join(", ")
+                    ));
+                }
+                for error in &report.document_errors {
+                    lines.push(format!("parse error: {}: {}", error.path, error.message));
+                }
+                lines.join("\n")
+            };
+            if problems {
+                print_output(&out)?;
+                return Err((
+                    3,
+                    "index written with entity-resolution or parse problems".into(),
+                ));
+            }
+            print_output(&out)
+        }
+        "status" => {
+            let status = index::status(&vault)
+                .map_err(|error| (1, format!("cannot read index status: {error}")))?;
+            let (state, detail) = match &status {
+                CacheStatus::Missing => ("missing", String::new()),
+                CacheStatus::Empty => ("empty", String::new()),
+                CacheStatus::Corrupt(reason) => ("corrupt", reason.clone()),
+                CacheStatus::Incompatible(reason) => ("incompatible", reason.clone()),
+                CacheStatus::Valid(meta) => (
+                    "valid",
+                    format!(
+                        "schema {}, indexer {}, last rebuild {}",
+                        meta.schema_version, meta.indexer_version, meta.last_rebuild_unix
+                    ),
+                ),
+            };
+            if json {
+                print_output(&serde_json::json!({ "state": state, "detail": detail }).to_string())
+            } else if detail.is_empty() {
+                print_output(state)
+            } else {
+                print_output(&format!("{state}: {detail}"))
+            }
+        }
+        _ => Err((2, format!("unknown index action {action:?}"))),
+    }
 }
 
 fn goal(args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {

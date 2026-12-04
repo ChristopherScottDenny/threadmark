@@ -1,0 +1,212 @@
+//! Vault scan and orchestration: scan → parse → resolve → write → swap.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use walkdir::WalkDir;
+use yaml_rust2::Yaml;
+
+use super::{
+    store, CacheStatus, DocumentError, DocumentRecord, Ensured, IndexSnapshot, RebuildReport,
+    CACHE_PATH,
+};
+use crate::corrections::parse_corrections;
+use crate::entity::{resolve, DocumentInput};
+use crate::error::{Result, ThreadmarkError};
+use crate::parser::{extract_links, optional_string, optional_strings, split_frontmatter};
+
+/// Reuses a valid cache, or rebuilds it if missing, empty, corrupt, or incompatible.
+///
+/// Filesystem permission and database locking errors are returned unchanged.
+pub fn ensure(root: impl AsRef<Path>) -> Result<Ensured> {
+    let root = root.as_ref();
+    match store::read_status(&root.join(CACHE_PATH))? {
+        CacheStatus::Valid(meta) => Ok(Ensured::Reused(meta)),
+        reason => Ok(Ensured::Rebuilt {
+            report: rebuild(root)?,
+            reason,
+        }),
+    }
+}
+
+/// Rebuilds `.threadmark/index.sqlite` from the vault's Markdown files.
+///
+/// Markdown is never modified. The new database is written and validated beside
+/// the old one and then swapped in, so an interrupted rebuild leaves the
+/// previous cache (or none) in place. Correction conflicts and unparsable
+/// documents are reported without aborting the rebuild; I/O and database
+/// failures abort it.
+pub fn rebuild(root: impl AsRef<Path>) -> Result<RebuildReport> {
+    let root = root.as_ref();
+    let cache_dir = root.join(".threadmark");
+    fs::create_dir_all(&cache_dir).map_err(|source| ThreadmarkError::IoAt {
+        path: cache_dir.clone(),
+        source,
+    })?;
+    crate::ensure_cache_is_ignored(root)?;
+
+    let mut snapshot = IndexSnapshot::default();
+    let mut inputs = Vec::new();
+    let mut document_errors = Vec::new();
+    for (relative, absolute) in scan(root)? {
+        let bytes = fs::read(&absolute).map_err(|source| ThreadmarkError::IoAt {
+            path: absolute.clone(),
+            source,
+        })?;
+        let fingerprint = fingerprint(&bytes);
+        let parsed = String::from_utf8(bytes)
+            .map_err(|_| ThreadmarkError::Parse("file is not valid UTF-8".into()))
+            .and_then(|content| parse_document(&relative, &content, fingerprint));
+        match parsed {
+            Ok((record, input, tags)) => {
+                snapshot
+                    .tags
+                    .extend(tags.into_iter().map(|tag| (relative.clone(), tag)));
+                snapshot.documents.push(record);
+                inputs.push(input);
+            }
+            Err(ThreadmarkError::Parse(message)) => document_errors.push(DocumentError {
+                path: relative,
+                message,
+            }),
+            Err(error) => return Err(error),
+        }
+    }
+
+    let resolution = resolve(&inputs);
+    snapshot.entities = resolution.entities;
+    snapshot.links = resolution.links;
+    snapshot.conflicts = resolution.conflicts;
+
+    let target = cache_dir.join("index.sqlite");
+    let temporary = cache_dir.join("index.sqlite.tmp");
+    remove_if_exists(&temporary)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    if let Err(error) = store::write_new(&temporary, &snapshot, now) {
+        let _ = fs::remove_file(&temporary);
+        return Err(error);
+    }
+    // Stale sidecars from the old database must not be applied to the new one.
+    for suffix in ["-journal", "-wal", "-shm"] {
+        remove_if_exists(&cache_dir.join(format!("index.sqlite{suffix}")))?;
+    }
+    fs::rename(&temporary, &target).map_err(|source| ThreadmarkError::IoAt {
+        path: target.clone(),
+        source,
+    })?;
+
+    Ok(RebuildReport {
+        documents: snapshot.documents.len(),
+        entities: snapshot.entities.len(),
+        links: snapshot.links.len(),
+        conflicts: snapshot.conflicts,
+        document_errors,
+    })
+}
+
+fn remove_if_exists(path: &Path) -> Result<()> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(ThreadmarkError::IoAt {
+            path: path.to_path_buf(),
+            source: error,
+        }),
+        _ => Ok(()),
+    }
+}
+
+/// Markdown files as `(relative path with '/', absolute path)`, sorted by relative path.
+/// Hidden directories (such as `.threadmark` and `.git`) are skipped.
+fn scan(root: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let mut found = BTreeSet::new();
+    let walker = WalkDir::new(root)
+        .follow_links(false)
+        .into_iter()
+        .filter_entry(|entry| {
+            entry.depth() == 0 || !entry.file_name().to_string_lossy().starts_with('.')
+        });
+    for entry in walker {
+        let entry = entry.map_err(|error| ThreadmarkError::IoAt {
+            path: error.path().unwrap_or(root).to_path_buf(),
+            source: error.into(),
+        })?;
+        let is_markdown = entry.file_type().is_file()
+            && entry
+                .path()
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
+        if is_markdown {
+            let relative = entry
+                .path()
+                .strip_prefix(root)
+                .unwrap_or(entry.path())
+                .components()
+                .map(|part| part.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
+            found.insert((relative, entry.path().to_path_buf()));
+        }
+    }
+    Ok(found.into_iter().collect())
+}
+
+type Parsed = (DocumentRecord, DocumentInput, Vec<String>);
+
+fn parse_document(path: &str, content: &str, fingerprint: String) -> Result<Parsed> {
+    let (metadata, _) = split_frontmatter(content)?;
+    let (title, tags, frontmatter_json) = match &metadata {
+        Some(yaml) => (
+            optional_string(yaml, "title")?,
+            optional_strings(yaml, "tags")?.unwrap_or_default(),
+            Some(yaml_to_json(yaml).to_string()),
+        ),
+        None => (None, Vec::new(), None),
+    };
+    let input = DocumentInput {
+        path: path.to_owned(),
+        links: extract_links(content)?,
+        corrections: parse_corrections(content)?,
+    };
+    let record = DocumentRecord {
+        path: path.to_owned(),
+        title,
+        frontmatter_json,
+        fingerprint,
+    };
+    Ok((record, input, tags))
+}
+
+fn yaml_to_json(yaml: &Yaml) -> serde_json::Value {
+    use serde_json::Value;
+    match yaml {
+        Yaml::Real(text) => text
+            .parse::<f64>()
+            .ok()
+            .and_then(serde_json::Number::from_f64)
+            .map_or_else(|| Value::String(text.clone()), Value::Number),
+        Yaml::Integer(number) => Value::from(*number),
+        Yaml::String(text) => Value::String(text.clone()),
+        Yaml::Boolean(flag) => Value::Bool(*flag),
+        Yaml::Array(values) => Value::Array(values.iter().map(yaml_to_json).collect()),
+        Yaml::Hash(mapping) => Value::Object(
+            mapping
+                .iter()
+                .filter_map(|(key, value)| match key {
+                    Yaml::String(key) => Some((key.clone(), yaml_to_json(value))),
+                    _ => None,
+                })
+                .collect(),
+        ),
+        _ => Value::Null,
+    }
+}
+
+/// FNV-1a 64-bit digest as 16 hex digits; for change detection, not security.
+fn fingerprint(bytes: &[u8]) -> String {
+    let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    format!("{hash:016x}")
+}

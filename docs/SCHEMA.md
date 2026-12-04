@@ -75,7 +75,7 @@ threadmark goal clear my-novel --chapter 01-the-arrival.md
 ### Entity Sheet (`StoryBible/Characters/*.md` or `StoryBible/Places/*.md`)
 ```yaml
 ---
-type: character # character | place | faction | item
+type: person # person | place | organization | event | object | concept | unknown
 aliases:
   - Elena
   - Rostova
@@ -84,6 +84,9 @@ tags:
   - protagonist
 ---
 ```
+
+`type` and `aliases` in a sheet are parsed metadata only; user corrections that
+affect entity resolution live in the `entities:` block (section 3).
 
 ### Typed frontmatter parsing
 
@@ -96,8 +99,10 @@ ignored after validating the whole YAML document, including nested values and
 explicit scalar tags. YAML 1.2 core nulls and booleans are not strings;
 quoted scalars are strings unless an explicit tag specifies otherwise. Use
 `!!str` to explicitly mark a scalar as a string. Documented text fields and
-list elements must be strings, and entity `type` must be `character`, `place`,
-`faction`, or `item`. Invalid fields or frontmatter return a core parse error.
+list elements must be strings, and entity `type` must be one of
+`person`, `place`, `organization`, `event`, `object`, `concept`, or `unknown`
+(the former `character`/`faction`/`item` values are no longer accepted).
+Invalid fields or frontmatter return a core parse error.
 Mapping key comparison respects custom tags and ignores the order of entries
 within mapping keys. Recursive keys use anchor identity, so equivalent cycles
 with different anchors are not necessarily detected as duplicates. For
@@ -146,38 +151,107 @@ not links, while `![[embed]]` is included. Duplicate targets are retained,
 surrounding target whitespace is trimmed, empty targets are skipped, and display
 text and heading or block fragments are excluded from the target.
 
-## 3. Disposable SQLite Cache (`.threadmark/index.sqlite`)
-Rebuilt automatically from `.md` files if missing or corrupted.
+### Frontmatter links
+
+`threadmark_core::parser::extract_links` returns frontmatter links followed by
+body links as `ExtractedLink { target, origin, line }`. Frontmatter links are
+`[[target]]` occurrences in string values under each top-level key (recursively,
+in key order); the `entities` correction block is skipped. Display text (`|`)
+and fragments (`#`) are dropped. Body links follow the rules above and carry
+the 1-based line in the original document. `parse_markdown` is unchanged.
+
+## 3. Link Normalization and Entity Resolution
+
+**Normalization (version 1)** — `threadmark_core::normalize::normalize_link`
+produces the canonical lookup key (`LinkKey`): Unicode NFC, full Unicode
+lowercase, NFC again, then every run of Unicode whitespace becomes one space
+and the ends are trimmed. There is no fuzzy matching, stemming, or punctuation
+stripping. The original link text is always kept separately for display and
+diagnostics (`Elena Rostova` and `elena  rostova` share the key `elena rostova`).
+
+**Entities** are created automatically for every link whose key is new; links
+with the same key resolve to one entity. The display name is the first original
+text seen (documents in relative-path order). Discovered entities have kind
+`unknown`.
+
+**Built-in kinds:** `person`, `place`, `organization`, `event`, `object`,
+`concept`, `unknown`. The set is closed (no user-defined kinds) but the Rust
+enum is `#[non_exhaustive]` so future versions can add built-ins.
+
+### User corrections (authoritative, in Markdown)
+
+Any document may contain an `entities:` list. Threadmark never writes it.
+
+```yaml
+entities:
+  - name: "[[Elena Rostova]]"   # required; matched by normalized key
+    type: person                # optional built-in kind
+    display_name: Elena Rostova # optional
+    canonical_name: Elena Vance # optional; renames the key (old key becomes an alias)
+    aliases: [Elena, Rostova]   # optional; links to an alias resolve to this entity
+```
+
+Corrections apply to the whole vault and override discovered data. They are
+re-read on every rebuild, so rebuilding always preserves them. Conflicts are
+never resolved silently and never depend on traversal order:
+
+- Different `type`, `display_name`, or `canonical_name` values for one entity
+  across documents: the conflicting field is left at its discovered value.
+- An alias claimed by several entities, or equal to another declared entity's
+  name: the alias is not applied.
+- A `canonical_name` equal to another existing name: the rename is not applied.
+
+Each conflict is reported (entity, field, and every claiming document, sorted)
+and stored in the `conflicts` table; indexing of everything else continues.
+Equal values in several documents are not conflicts. An invalid `entities:`
+block (bad type, missing name) is a parse error for that document, which is
+reported and skipped.
+
+## 4. Disposable SQLite Cache (`.threadmark/index.sqlite`)
+
+Derived data, Git-ignored, safe to delete at any time. Source Markdown is only
+read. Entity and document ids are assigned in sorted canonical-name / path order
+so identical sources give identical content (only `last_rebuild_unix` differs).
 
 ```sql
-CREATE TABLE IF NOT EXISTS files (
-    path TEXT PRIMARY KEY,
-    content_hash TEXT NOT NULL,
-    word_count INTEGER NOT NULL DEFAULT 0,
-    chapter_order INTEGER
-);
-
-CREATE TABLE IF NOT EXISTS entities (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    canonical_name TEXT NOT NULL UNIQUE,
-    entity_type TEXT NOT NULL,
-    file_path TEXT NOT NULL,
-    aliases_json TEXT NOT NULL DEFAULT '[]'
-);
-
-CREATE TABLE IF NOT EXISTS mentions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
-    chapter_path TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
-    line_number INTEGER NOT NULL,
-    char_start INTEGER NOT NULL,
-    char_end INTEGER NOT NULL,
-    is_linked INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS daily_stats (
-    date TEXT PRIMARY KEY,
-    words_added INTEGER NOT NULL DEFAULT 0,
-    words_deleted INTEGER NOT NULL DEFAULT 0
-);
+meta(key PRIMARY KEY, value)   -- schema_version, indexer_version, parser_version,
+                               -- normalization_version, last_rebuild_unix
+documents(id PRIMARY KEY, path UNIQUE, title, frontmatter_json, fingerprint)
+entities(id PRIMARY KEY, canonical_name UNIQUE, display_name, kind,
+         kind_source CHECK IN ('discovered','correction'))
+entity_aliases(alias_key PRIMARY KEY, entity_id -> entities, alias_display)
+links(id PRIMARY KEY, document_id -> documents, entity_id -> entities,
+      original_text, origin, line)      -- origin: 'body' | 'frontmatter:<field>'
+tags(document_id -> documents, tag, PRIMARY KEY(document_id, tag))
+conflicts(entity_key, field, document_path, value)
 ```
+
+`fingerprint` is an FNV-1a 64-bit hex digest of the file bytes (change
+detection only). `frontmatter_json` is the frontmatter as JSON with sorted keys.
+The full DDL is in `crates/core/src/index/schema.rs`.
+
+### Rebuild
+
+`threadmark_core::index::rebuild` scans `*.md` files (skipping hidden
+directories such as `.git` and `.threadmark`) in relative-path order, parses
+frontmatter and bodies, extracts and normalizes links, registers entities,
+applies corrections, detects conflicts, writes `index.sqlite.tmp` in one
+transaction, validates it (integrity check, foreign keys, row counts), and then
+swaps it over `index.sqlite`. An interrupted rebuild leaves the previous cache
+(or none). Parser, resolution, and SQLite code are separate modules
+(`parser`, `normalize`, `entity`/`corrections`, `index`).
+
+### Lifecycle and errors
+
+`index::ensure` reuses a valid cache and rebuilds when the file is missing,
+empty, not a database or corrupt, or when `schema_version`, `indexer_version`,
+`parser_version`, or `normalization_version` differ from the running build.
+There are no in-place migrations: any version change means a full rebuild.
+Permission and database locking errors are returned as errors and never treated
+as corruption. Error kinds stay distinguishable: `ThreadmarkError::Parse`
+(per-document parser errors, reported in `RebuildReport::document_errors`),
+entity-resolution conflicts (`RebuildReport::conflicts`), `Db`, and `Io`/`IoAt`
+(filesystem) errors.
+
+CLI: `threadmark index rebuild <vault> [--json]` (exit code 3 if conflicts or
+parse errors were reported) and `threadmark index status <vault> [--json]`.
