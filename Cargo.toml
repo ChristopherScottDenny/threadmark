@@ -20,4 +20,4 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 git2 = "0.21"
 walkdir = "2.5"
 pulldown-cmark = "0.13.6"
-yaml-rust2 = "0.8"
+yaml-rust2 = "0.13"
