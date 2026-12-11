@@ -141,6 +141,7 @@ fn invalid_configuration_never_writes() {
         "---\nwriting_goals: {words: 0}\n---\nbody",
         "---\nwriting_goals: {words: nope}\n---\nbody",
         "---\nwriting_goals: [\n---\nbody",
+        "---\ntitle: missing closing delimiter\nbody",
     ] {
         fs::write(&chapter, text).unwrap();
         assert!(goals::report(&vault.0).is_err());
@@ -174,6 +175,233 @@ fn invalid_configuration_never_writes() {
         fs::read_to_string(vault.0.join("book.yaml")).unwrap(),
         "writing_goals: {wpm: -1}"
     );
+}
+
+#[test]
+fn rejects_invalid_goal_shapes_and_values() {
+    let vault = TestVault::new();
+    let book = vault.0.join("book.yaml");
+    for text in [
+        "title: Novel\n---\nother: document\n",
+        "writing_goals: []\n",
+        "writing_goals: {words: 1.5}\n",
+        "writing_goals: {wpm: fast}\n",
+        "writing_goals: {wpm: .nan}\n",
+    ] {
+        fs::write(&book, text).unwrap();
+        assert!(goals::report(&vault.0).is_err(), "accepted {text:?}");
+        assert!(goals::change(
+            &vault.0,
+            None,
+            GoalUpdate {
+                words: Some(100),
+                ..Default::default()
+            },
+            GoalClear::default()
+        )
+        .is_err());
+        assert_eq!(fs::read_to_string(&book).unwrap(), text);
+    }
+
+    fs::remove_file(&book).unwrap();
+    let chapter = vault.0.join("Chapters/one.md");
+    for text in [
+        "---\nwriting_goals: {wpm: 150}\n---\nbody\n",
+        "---\nwriting_goals: true\n---\nbody\n",
+    ] {
+        fs::write(&chapter, text).unwrap();
+        assert!(goals::report(&vault.0).is_err(), "accepted {text:?}");
+        assert!(goals::change(
+            &vault.0,
+            Some("one.md".as_ref()),
+            GoalUpdate {
+                words: Some(9),
+                ..Default::default()
+            },
+            GoalClear::default()
+        )
+        .is_err());
+        assert_eq!(fs::read_to_string(&chapter).unwrap(), text);
+    }
+}
+
+#[test]
+fn rejects_invalid_updates_and_wpm_on_chapters_without_writing() {
+    let vault = TestVault::new();
+    let book = vault.0.join("book.yaml");
+    fs::write(&book, "title: Novel\n").unwrap();
+
+    let invalid_updates = [
+        GoalUpdate {
+            words: Some(0),
+            ..Default::default()
+        },
+        GoalUpdate {
+            words: Some(u64::MAX),
+            ..Default::default()
+        },
+        GoalUpdate {
+            seconds: Some(0),
+            ..Default::default()
+        },
+        GoalUpdate {
+            wpm: Some(0.0),
+            ..Default::default()
+        },
+        GoalUpdate {
+            wpm: Some(f64::NAN),
+            ..Default::default()
+        },
+        GoalUpdate {
+            wpm: Some(f64::INFINITY),
+            ..Default::default()
+        },
+    ];
+    for update in invalid_updates {
+        assert!(goals::change(&vault.0, None, update, GoalClear::default()).is_err());
+        assert_eq!(fs::read_to_string(&book).unwrap(), "title: Novel\n");
+    }
+
+    let chapter = vault.0.join("Chapters/one.md");
+    fs::write(&chapter, "chapter body\n").unwrap();
+    assert!(goals::change(
+        &vault.0,
+        Some("one.md".as_ref()),
+        GoalUpdate {
+            wpm: Some(120.0),
+            ..Default::default()
+        },
+        GoalClear::default()
+    )
+    .is_err());
+    assert!(goals::change(
+        &vault.0,
+        Some("one.md".as_ref()),
+        GoalUpdate::default(),
+        GoalClear {
+            wpm: true,
+            ..Default::default()
+        }
+    )
+    .is_err());
+    assert_eq!(fs::read_to_string(chapter).unwrap(), "chapter body\n");
+}
+
+#[test]
+fn chapter_updates_add_frontmatter_preserve_body_and_skip_noop_writes() {
+    let vault = TestVault::new();
+    let chapter = vault.0.join("Chapters/one.md");
+    let body = "A chapter without frontmatter.\r\n";
+    fs::write(&chapter, body).unwrap();
+
+    let update = GoalUpdate {
+        words: Some(100),
+        seconds: Some(30),
+        ..Default::default()
+    };
+    goals::change(
+        &vault.0,
+        Some("one.md".as_ref()),
+        update,
+        GoalClear::default(),
+    )
+    .unwrap();
+    let updated = fs::read_to_string(&chapter).unwrap();
+    assert!(updated.starts_with("---\nwriting_goals:"));
+    assert!(updated.ends_with(body));
+
+    goals::change(
+        &vault.0,
+        Some("one.md".as_ref()),
+        GoalUpdate {
+            words: Some(100),
+            seconds: Some(30),
+            ..Default::default()
+        },
+        GoalClear::default(),
+    )
+    .unwrap();
+    assert_eq!(fs::read_to_string(&chapter).unwrap(), updated);
+
+    goals::change(
+        &vault.0,
+        Some("one.md".as_ref()),
+        GoalUpdate::default(),
+        GoalClear {
+            words: true,
+            seconds: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        fs::read_to_string(chapter).unwrap(),
+        format!("---\n{{}}\n---\n{body}")
+    );
+}
+
+#[test]
+fn clearing_vault_wpm_removes_the_override_and_empty_updates_do_not_create_a_book() {
+    let vault = TestVault::new();
+    let book = vault.0.join("book.yaml");
+    fs::write(&book, "writing_goals: {wpm: 120}\n").unwrap();
+    assert_eq!(goals::report(&vault.0).unwrap().wpm, 120.0);
+
+    goals::change(
+        &vault.0,
+        None,
+        GoalUpdate::default(),
+        GoalClear {
+            wpm: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(!fs::read_to_string(&book).unwrap().contains("writing_goals"));
+    assert_eq!(goals::report(&vault.0).unwrap().wpm, goals::DEFAULT_WPM);
+
+    fs::remove_file(book).unwrap();
+    goals::change(&vault.0, None, GoalUpdate::default(), GoalClear::default()).unwrap();
+    assert!(!vault.0.join("book.yaml").exists());
+}
+
+#[test]
+fn report_ignores_non_markdown_files_and_requires_existing_chapter_files() {
+    let vault = TestVault::new();
+    fs::write(vault.0.join("book.yaml"), "  \n").unwrap();
+    fs::write(vault.0.join("Chapters/one.md"), "one two three").unwrap();
+    fs::write(vault.0.join("Chapters/notes.txt"), "ignored words").unwrap();
+    fs::create_dir(vault.0.join("Chapters/subdirectory")).unwrap();
+
+    let report = goals::report(&vault.0).unwrap();
+    assert_eq!(report.chapters.len(), 1);
+    assert_eq!(report.chapters[0].path, "Chapters/one.md");
+    assert_eq!(report.vault.words, 3);
+
+    goals::change(
+        &vault.0,
+        Some(PathBuf::from("Chapters/one.md").as_path()),
+        GoalUpdate::default(),
+        GoalClear::default(),
+    )
+    .unwrap();
+
+    for invalid_path in [
+        PathBuf::from("one.txt"),
+        PathBuf::from("missing.md"),
+        PathBuf::from("Chapters/subdirectory/one.md"),
+    ] {
+        assert!(goals::change(
+            &vault.0,
+            Some(&invalid_path),
+            GoalUpdate {
+                words: Some(5),
+                ..Default::default()
+            },
+            GoalClear::default()
+        )
+        .is_err());
+    }
 }
 
 #[test]
@@ -236,6 +464,30 @@ fn book_symlink_is_rejected_without_writing_its_target() {
     )
     .is_err());
     assert_eq!(fs::read_to_string(target).unwrap(), "title: unchanged\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn chapter_symlink_outside_vault_is_rejected() {
+    use std::os::unix::fs::symlink;
+
+    let vault = TestVault::new();
+    let target = vault.0.join("outside.md");
+    fs::write(&target, "do not modify").unwrap();
+    symlink(&target, vault.0.join("Chapters/linked.md")).unwrap();
+
+    assert!(goals::change(
+        &vault.0,
+        Some("linked.md".as_ref()),
+        GoalUpdate {
+            words: Some(50),
+            ..Default::default()
+        },
+        GoalClear::default()
+    )
+    .is_err());
+    assert!(goals::report(&vault.0).is_err());
+    assert_eq!(fs::read_to_string(target).unwrap(), "do not modify");
 }
 
 #[cfg(unix)]

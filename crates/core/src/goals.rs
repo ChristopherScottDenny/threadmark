@@ -476,3 +476,43 @@ pub fn report(root: &Path) -> Result<Report> {
         chapters,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_reports_reading_time_overflow() {
+        let result = progress(u64::MAX, &Settings::default(), 1.0);
+
+        assert!(matches!(result, Err(ThreadmarkError::Parse(_))));
+    }
+
+    #[test]
+    fn update_map_rejects_non_mapping_existing_goals() {
+        let mut map = mapping("writing_goals: true", "test").expect("parse test mapping");
+
+        let result = update_map(
+            &mut map,
+            &GoalUpdate {
+                words: Some(10),
+                ..Default::default()
+            },
+            &GoalClear::default(),
+        );
+
+        assert!(matches!(result, Err(ThreadmarkError::Parse(_))));
+    }
+
+    #[test]
+    fn write_atomic_rejects_paths_without_a_parent_or_file_name() {
+        assert!(matches!(
+            write_atomic(Path::new(""), b"content"),
+            Err(ThreadmarkError::Parse(_))
+        ));
+        assert!(matches!(
+            write_atomic(Path::new("./"), b"content"),
+            Err(ThreadmarkError::Parse(_))
+        ));
+    }
+}
