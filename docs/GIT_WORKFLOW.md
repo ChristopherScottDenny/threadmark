@@ -35,7 +35,7 @@ Use lowercase kebab-case descriptions, such as `feature/vault-init` or `hotfix/c
 - Do issue work on a dedicated feature branch; do not commit feature work directly to `main` or `develop`.
 - Open pull requests for review and CI before merging. Feature pull requests target `develop`.
 - Hotfix pull requests target `main`; afterwards open a back-merge pull request from `main` into `develop` so the branches stay in sync.
-- Keep each branch focused on one issue. Reference the related issue (`Closes`/`Fixes`/`Refs #N`) in the pull request. Release pull requests (`develop` → `main`) are exempt from the issue reference.
+- Keep each branch focused on one issue. Reference the related issue (`Closes`/`Fixes`/`Refs #N`) in the pull request. Release pull requests (`develop` → `main`) and Dependabot pull requests (`dependabot/*` → `develop`, same repository only) are exempt from the issue reference.
 - Delete short-lived branches after merge when repository permissions allow.
 
 ## Branch protection

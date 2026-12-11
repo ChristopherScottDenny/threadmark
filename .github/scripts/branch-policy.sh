@@ -13,6 +13,10 @@ if [[ "$HEAD_REF" =~ $feature_re ]]; then
   [[ "$BASE_REF" == "develop" ]] || err "feature/* branches must target develop (got '$BASE_REF')."
 elif [[ "$HEAD_REF" =~ $hotfix_re ]]; then
   [[ "$BASE_REF" == "main" ]] || err "hotfix/* branches must target main (got '$BASE_REF')."
+elif [[ "$HEAD_REF" == dependabot/* ]]; then
+  [[ "$BASE_REF" == "develop" ]] || err "dependabot/* branches must target develop (got '$BASE_REF')."
+  [[ -n "${HEAD_REPO:-}" && "$HEAD_REPO" == "${BASE_REPO:-}" ]] || err "dependabot/* branches must originate from the base repository."
+  needs_issue=0
 elif [[ "$HEAD_REF" == "develop" ]]; then
   [[ "$BASE_REF" == "main" ]] || err "develop may only be merged into main as a release (got '$BASE_REF')."
   if [[ -n "${HEAD_REPO:-}" && "$HEAD_REPO" == "${BASE_REPO:-}" ]]; then
@@ -24,7 +28,7 @@ elif [[ "$HEAD_REF" == "main" ]]; then
   [[ "$BASE_REF" == "develop" ]] || err "main may only be merged back into develop (got '$BASE_REF')."
   [[ -n "${HEAD_REPO:-}" && "$HEAD_REPO" == "${BASE_REPO:-}" ]] || err "main back-merges must originate from the base repository."
 else
-  err "Branch '$HEAD_REF' must be feature/<kebab-case>, hotfix/<kebab-case>, develop (release into main), or main (back-merge into develop); see docs/GIT_WORKFLOW.md."
+  err "Branch '$HEAD_REF' must be feature/<kebab-case>, hotfix/<kebab-case>, dependabot/* (dependency updates into develop), develop (release into main), or main (back-merge into develop); see docs/GIT_WORKFLOW.md."
 fi
 
 if [[ "$BASE_REF" == "main" && "$HEAD_REF" != "develop" && ! "$HEAD_REF" =~ $hotfix_re ]]; then

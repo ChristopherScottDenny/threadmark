@@ -35,4 +35,7 @@ check fail feature/x-y main "Closes #1"
 check fail random develop "Closes #1"
 check pass feature/vault-init develop "Closes #1" fork/repo owner/repo
 check pass hotfix/crash-on-open main "Fixes #2" fork/repo owner/repo
+check pass dependabot/cargo/develop/rusqlite-0.43.0 develop ""
+check fail dependabot/cargo/develop/rusqlite-0.43.0 main ""
+check fail dependabot/cargo/develop/rusqlite-0.43.0 develop "" fork/repo owner/repo
 exit "$failed"
