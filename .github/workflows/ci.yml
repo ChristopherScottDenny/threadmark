@@ -55,6 +55,20 @@ jobs:
       - name: Run Rust unit & integration tests
         run: cargo test --workspace --locked
 
+  rust-audit:
+    name: Rust Dependency Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
+      - name: Audit Rust dependencies
+        run: cargo audit
+
   frontend-check:
     name: TypeScript & Frontend Check
     runs-on: ubuntu-latest
@@ -99,7 +113,7 @@ jobs:
   ci-success:
     name: ci-success
     if: always()
-    needs: [rust-core, frontend-check]
+    needs: [rust-core, rust-audit, frontend-check]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all jobs succeeded
