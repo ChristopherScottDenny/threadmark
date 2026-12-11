@@ -210,3 +210,52 @@ fn fingerprint(bytes: &[u8]) -> String {
     });
     format!("{hash:016x}")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_reports_io_errors_with_the_failing_path() {
+        let missing = std::env::temp_dir().join(format!(
+            "threadmark-missing-scan-root-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&missing);
+
+        let result = scan(&missing);
+
+        assert!(matches!(
+            result,
+            Err(ThreadmarkError::IoAt { path, .. }) if path == missing
+        ));
+    }
+
+    #[test]
+    fn yaml_to_json_converts_supported_values_and_ignores_non_string_keys() {
+        let mut mapping = yaml_rust2::yaml::Hash::new();
+        mapping.insert(Yaml::String("integer".into()), Yaml::Integer(3));
+        mapping.insert(Yaml::String("real".into()), Yaml::Real("1.5".into()));
+        mapping.insert(Yaml::String("non_finite".into()), Yaml::Real(".nan".into()));
+        mapping.insert(Yaml::String("string".into()), Yaml::String("text".into()));
+        mapping.insert(Yaml::String("boolean".into()), Yaml::Boolean(true));
+        mapping.insert(
+            Yaml::String("array".into()),
+            Yaml::Array(vec![Yaml::Integer(1), Yaml::Null]),
+        );
+        mapping.insert(Yaml::Integer(9), Yaml::Boolean(false));
+
+        assert_eq!(
+            yaml_to_json(&Yaml::Hash(mapping)),
+            serde_json::json!({
+                "integer": 3,
+                "real": 1.5,
+                "non_finite": ".nan",
+                "string": "text",
+                "boolean": true,
+                "array": [1, null]
+            })
+        );
+        assert_eq!(yaml_to_json(&Yaml::BadValue), serde_json::Value::Null);
+    }
+}

@@ -223,10 +223,94 @@ fn conflicts_are_reported_while_other_entities_are_indexed() {
 fn cache_is_git_ignored_and_hidden_dirs_are_skipped() {
     let dir = TestDir::new();
     write(&dir.0, "note.md", "[[A]]");
+    write(&dir.0, "notes.txt", "[[Ignored]]");
+    write(&dir.0, "upper.MD", "[[Uppercase extension]]");
     write(&dir.0, ".hidden/x.md", "[[Hidden]]");
     let report = index::rebuild(&dir.0).unwrap();
-    assert_eq!(report.documents, 1);
-    assert_eq!(report.entities, 1);
+    assert_eq!(report.documents, 2);
+    assert_eq!(report.entities, 2);
     let gitignore = fs::read_to_string(dir.0.join(".gitignore")).unwrap();
     assert!(gitignore.contains("/.threadmark/"));
+}
+
+#[test]
+fn rebuild_reports_invalid_utf8_without_dropping_valid_documents() {
+    let dir = sample_vault();
+    fs::write(dir.0.join("Chapters/invalid.md"), [0xff, 0xfe]).unwrap();
+
+    let report = index::rebuild(&dir.0).unwrap();
+
+    assert_eq!(report.documents, 2);
+    assert_eq!(report.document_errors.len(), 1);
+    assert_eq!(report.document_errors[0].path, "Chapters/invalid.md");
+    assert_eq!(report.document_errors[0].message, "file is not valid UTF-8");
+}
+
+#[test]
+fn rebuild_returns_path_aware_error_when_cache_directory_cannot_be_created() {
+    let dir = TestDir::new();
+    let cache_dir = dir.0.join(".threadmark");
+    fs::write(&cache_dir, "blocks cache directory").unwrap();
+
+    let result = index::rebuild(&dir.0);
+
+    assert!(matches!(
+        result,
+        Err(ThreadmarkError::IoAt { path, .. }) if path == cache_dir
+    ));
+}
+
+#[test]
+fn rebuild_removes_stale_sqlite_sidecars() {
+    let dir = sample_vault();
+    index::rebuild(&dir.0).unwrap();
+    fs::remove_file(dir.0.join(".threadmark/index.sqlite")).unwrap();
+    for suffix in ["-journal", "-wal", "-shm"] {
+        fs::write(
+            dir.0.join(format!(".threadmark/index.sqlite{suffix}")),
+            "stale sidecar",
+        )
+        .unwrap();
+    }
+
+    index::rebuild(&dir.0).unwrap();
+
+    for suffix in ["-journal", "-wal", "-shm"] {
+        assert!(!dir
+            .0
+            .join(format!(".threadmark/index.sqlite{suffix}"))
+            .exists());
+    }
+    assert!(matches!(
+        index::status(&dir.0).unwrap(),
+        CacheStatus::Valid(_)
+    ));
+}
+
+#[test]
+fn rebuild_returns_path_aware_error_for_an_invalid_temporary_cache() {
+    let dir = sample_vault();
+    let temporary = dir.0.join(".threadmark/index.sqlite.tmp");
+    fs::create_dir(&temporary).unwrap();
+
+    let result = index::rebuild(&dir.0);
+
+    assert!(matches!(
+        result,
+        Err(ThreadmarkError::IoAt { path, .. }) if path == temporary
+    ));
+}
+
+#[test]
+fn rebuild_reports_cache_swap_failure_with_target_path() {
+    let dir = sample_vault();
+    let target = dir.0.join(".threadmark/index.sqlite");
+    fs::create_dir(&target).unwrap();
+
+    let result = index::rebuild(&dir.0);
+
+    assert!(matches!(
+        result,
+        Err(ThreadmarkError::IoAt { path, .. }) if path == target
+    ));
 }
