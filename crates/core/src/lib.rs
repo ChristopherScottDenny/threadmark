@@ -212,9 +212,85 @@ pub fn version() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{
+        fs,
+        path::PathBuf,
+        sync::atomic::{AtomicU64, Ordering},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    static NEXT_TEMP_DIR: AtomicU64 = AtomicU64::new(0);
+
+    struct TestDir(PathBuf);
+
+    impl TestDir {
+        fn new() -> Self {
+            let timestamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
+            let sequence = NEXT_TEMP_DIR.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "threadmark-core-lib-{}-{timestamp}-{sequence}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&path).expect("create test directory");
+            Self(path)
+        }
+
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
     #[test]
     fn test_version_is_set() {
         assert!(!version().is_empty());
+    }
+
+    #[test]
+    fn vault_root_returns_initialized_path() {
+        let temp_dir = TestDir::new();
+        let vault_path = temp_dir.path().join("vault");
+
+        let vault = Vault::init(&vault_path).expect("initialize vault");
+
+        assert_eq!(vault.root(), vault_path);
+    }
+
+    #[test]
+    fn init_returns_an_error_when_gitignore_cannot_be_read() {
+        let temp_dir = TestDir::new();
+        fs::create_dir(temp_dir.path().join(".gitignore")).expect("create .gitignore directory");
+
+        let result = Vault::init(temp_dir.path());
+
+        assert!(matches!(result, Err(error::ThreadmarkError::Io(_))));
+    }
+
+    #[test]
+    fn init_separates_existing_gitignore_content_without_a_trailing_newline() {
+        let temp_dir = TestDir::new();
+        let gitignore = temp_dir.path().join(".gitignore");
+        fs::write(&gitignore, b"*.tmp").expect("write existing .gitignore");
+
+        Vault::init(temp_dir.path()).expect("initialize vault");
+
+        assert_eq!(
+            fs::read(gitignore).expect("read updated .gitignore"),
+            b"*.tmp\n/.threadmark/\n"
+        );
+    }
+
+    #[test]
+    fn cache_ignore_rule_trimming_handles_trailing_whitespace_and_crlf() {
+        assert!(has_cache_ignore_rule(b"# cache\r\n/.threadmark/ \t\r\n"));
+        assert!(!has_cache_ignore_rule(b"/.threadmark/\n!/.threadmark/\n"));
     }
 }
