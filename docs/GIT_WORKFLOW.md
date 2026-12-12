@@ -61,3 +61,13 @@ Required status checks (identical for `develop` and `main`):
 Require `ci-success` rather than individual matrix jobs so the matrix can change without editing protection rules. `Cargo.lock` is committed and CI builds with `--locked`.
 
 The initial `develop` branch must be created in GitHub separately; workflows validate branch names and targets, but only branch protection enforces them.
+
+## Branch cleanup policy
+
+- Enable GitHub's **Automatically delete head branches** repository setting so merged pull request branches are removed automatically.
+- Keep `main` and `develop`; feature and hotfix branches are temporary.
+- Delete temporary branches after their pull request is merged. For a closed, unmerged pull request, confirm the work is no longer needed before deleting its branch.
+- Review temporary branches without open pull requests regularly. Delete branches whose work has been merged or abandoned, and check with the owner before deleting unmerged work.
+- Do not delete a branch while an open pull request depends on it.
+
+The automatic deletion setting is managed in GitHub under **Settings → General → Pull Requests → Automatically delete head branches**.

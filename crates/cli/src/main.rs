@@ -9,10 +9,11 @@ use std::{
 };
 
 const HELP: &str = "\
-Usage: threadmark init <path>
+Usage: threadmark init <path> [--with-example-scene]
        threadmark stats [--json] [<file>|-]
        threadmark goal <show|set|clear> <vault> [options]
        threadmark index <rebuild|status> <vault> [--json]
+       threadmark history <status|diff|snapshot> [--vault <path>] [-m <message>]
 
 Rebuild or inspect the disposable cache (.threadmark/index.sqlite). Rebuilding
 only reads Markdown; correction conflicts and unparsable documents are reported
@@ -64,6 +65,7 @@ fn run() -> Result<(), (u8, String)> {
         Some(command) if command == "goal" => goal(args),
         Some(command) if command == "init" => init(args),
         Some(command) if command == "index" => index(args),
+        Some(command) if command == "history" => history(args),
         Some(command) => Err((2, format!("unknown command {:?}; use --help", command))),
     }
 }
@@ -75,15 +77,138 @@ fn init(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
     if path == "--help" || path == "-h" {
         return print_output(HELP);
     }
-    if args.next().is_some() {
-        return Err((2, "unexpected argument after vault path".into()));
-    }
     if path.to_str().is_some_and(|p| p.starts_with('-')) && path != "-" {
         return Err((2, format!("unknown option {path:?}")));
     }
-    let vault = threadmark_core::Vault::init(&path)
-        .map_err(|error| (1, format!("cannot initialize vault: {error}")))?;
+    let with_example_scene = match args.next() {
+        None => false,
+        Some(flag) if flag == "--with-example-scene" => true,
+        Some(other) => return Err((2, format!("unexpected argument {other:?}"))),
+    };
+    if args.next().is_some() {
+        return Err((2, "unexpected extra argument".into()));
+    }
+    let vault = if with_example_scene {
+        threadmark_core::Vault::init_with_example_scene(&path)
+    } else {
+        threadmark_core::Vault::init(&path)
+    }
+    .map_err(|error| (1, format!("cannot initialize vault: {error}")))?;
     print_output(&vault.root().display().to_string())
+}
+
+fn history(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
+    use threadmark_core::git_store::{FileChangeKind, GitStore};
+
+    let Some(action) = args.next().and_then(|value| value.into_string().ok()) else {
+        return Err((
+            2,
+            "usage: threadmark history <status|diff|snapshot> [--vault <path>] [-m <message>]"
+                .into(),
+        ));
+    };
+    if action == "--help" || action == "-h" {
+        return print_output(
+            "Usage: threadmark history <status|diff|snapshot> [--vault <path>] [-m <message>]",
+        );
+    }
+    if !matches!(action.as_str(), "status" | "diff" | "snapshot") {
+        return Err((2, format!("unknown history action {action:?}")));
+    }
+
+    let mut root = std::env::current_dir().map_err(|error| (1, error.to_string()))?;
+    let mut message = None;
+    let mut saw_vault = false;
+    while let Some(argument) = args.next() {
+        if argument == "--vault" {
+            if saw_vault {
+                return Err((2, "duplicate --vault".into()));
+            }
+            root = args
+                .next()
+                .map(std::path::PathBuf::from)
+                .ok_or_else(|| (2, "--vault requires a path".into()))?;
+            saw_vault = true;
+        } else if argument == "-m" || argument == "--message" {
+            if message.is_some() {
+                return Err((2, "duplicate -m/--message".into()));
+            }
+            message = Some(
+                args.next()
+                    .ok_or_else(|| (2, "-m/--message requires a message".into()))?,
+            );
+        } else {
+            return Err((2, format!("unexpected history option {argument:?}")));
+        }
+    }
+    if message.is_some() && action != "snapshot" {
+        return Err((2, "-m/--message is only valid with history snapshot".into()));
+    }
+
+    let store =
+        GitStore::open(&root).map_err(|error| (1, format!("cannot open history: {error}")))?;
+    match action.as_str() {
+        "status" => {
+            let files = store
+                .status()
+                .map_err(|error| (1, format!("cannot read history status: {error}")))?;
+            if files.is_empty() {
+                return print_output("No changes");
+            }
+            let lines = files
+                .into_iter()
+                .map(|file| {
+                    let kind = match file.kind {
+                        FileChangeKind::Added => "Added",
+                        FileChangeKind::Modified => "Modified",
+                        FileChangeKind::Deleted => "Deleted",
+                        FileChangeKind::Renamed => "Renamed",
+                        FileChangeKind::TypeChanged => "Type changed",
+                        FileChangeKind::Conflicted => "Conflicted",
+                    };
+                    format!("{kind}\t{}", file.path)
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            print_output(&lines)
+        }
+        "diff" => {
+            let diffs = store
+                .word_diffs()
+                .map_err(|error| (1, format!("cannot read history diff: {error}")))?;
+            if diffs.is_empty() {
+                return print_output("No Markdown word-count changes");
+            }
+            let lines = diffs
+                .into_iter()
+                .map(|diff| {
+                    format!(
+                        "+{} -{} words\t{}",
+                        diff.added_words, diff.deleted_words, diff.path
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            print_output(&lines)
+        }
+        "snapshot" => {
+            let message = message
+                .and_then(|value| value.into_string().ok())
+                .ok_or_else(|| (2, "snapshot requires -m/--message <message>".into()))?;
+            if store
+                .status()
+                .map_err(|error| (1, format!("cannot read history status: {error}")))?
+                .is_empty()
+            {
+                return Err((2, "no changes to snapshot".into()));
+            }
+            let commit = store
+                .snapshot(&message)
+                .map_err(|error| (1, format!("cannot create snapshot: {error}")))?;
+            print_output(&format!("Created snapshot {commit}"))
+        }
+        _ => unreachable!("history action validated above"),
+    }
 }
 
 fn index(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
