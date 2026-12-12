@@ -11,6 +11,30 @@
 ## Development Status
 Currently in **v0.1 (Rust Core Engine)**. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`AGENTS.md`](AGENTS.md) for architecture details.
 
+Initialize a project with the standard folder layout, or include a sample
+chapter and a scene with populated beat metadata:
+
+```bash
+threadmark init ./my-novel
+threadmark init ./my-novel --with-example-scene
+```
+
+## Install the CLI
+
+Once a version is published to crates.io, install it with Rust's Cargo:
+
+```bash
+cargo install threadmark-cli
+```
+
+Release builds for macOS, Windows, and Linux are attached to each version tag
+on the [GitHub Releases page](https://github.com/ChristopherScottDenny/threadmark/releases).
+For a new version, publish `threadmark-core` first and then `threadmark-cli`
+with `cargo publish -p threadmark-core` and `cargo publish -p threadmark-cli`.
+
+The example option creates `Chapters/chapter-001.md` and
+`Scenes/scene-001.md` when those files do not already exist.
+
 ```bash
 cargo test --workspace
 ```

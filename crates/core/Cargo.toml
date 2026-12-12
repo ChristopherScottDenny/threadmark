@@ -3,6 +3,12 @@ name = "threadmark-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Core library for the Threadmark local-first Markdown writing studio"
+repository.workspace = true
+readme = "README.md"
+keywords = ["markdown", "writing", "novel", "story", "git"]
+categories = ["text-editors", "command-line-utilities"]
+build = "build.rs"
 
 [dependencies]
 anyhow.workspace = true
