@@ -13,10 +13,7 @@
 ## Testing
 
 - [ ] Tests added or updated as appropriate
-- [ ] `cargo fmt --all -- --check`
-- [ ] `cargo clippy --workspace --all-targets`
-- [ ] `cargo test --workspace`
-- [ ] Frontend checks run when applicable
+- [ ] `scripts/pr-checklist.sh` (runs the applicable local CI checks)
 
 Test results:
 
