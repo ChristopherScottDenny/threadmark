@@ -5,7 +5,9 @@
 my-novel/
 ├── book.yaml                  # Optional chapter ordering & export metadata
 ├── Chapters/
-│   └── 01-the-arrival.md
+│   └── chapter-001.md
+├── Scenes/
+│   └── scene-001.md
 ├── StoryBible/
 │   ├── Characters/
 │   │   └── elena-rostova.md
@@ -20,7 +22,9 @@ my-novel/
 ### Chapter (`Chapters/*.md`)
 ```yaml
 ---
+id: chapter-001
 title: The Arrival
+position: 1
 pov: "[[Elena Rostova]]"
 location: "[[Blackwood Harbor]]"
 characters:
@@ -35,6 +39,38 @@ writing_goals:
   reading_time_seconds: 900
 ---
 ```
+
+Chapters are metadata records. Their stable `id` determines their identity;
+`position` determines their order. Scenes refer to chapters by ID.
+
+### Scene (`Scenes/*.md`)
+```yaml
+---
+id: scene-001
+title: The Arrival
+chapter_id: chapter-001
+position: 1
+synopsis: Nolan arrives at the station and notices something unusual.
+beats:
+  - id: beat-001
+    title: Establish the setting
+    description: Introduce the station and atmosphere.
+    position: 1
+    status: revised
+  - id: beat-002
+    title: The missed calls
+    description: Nolan discovers three calls from Adrian.
+    position: 2
+    status: drafted
+---
+
+The station was nearly empty when Nolan stepped through the doors.
+```
+
+Scene `position` orders scenes within their chapter. Beat `position` orders
+beats within their scene. Suggested beat statuses are `planned`, `drafted`, and
+`revised`; status remains plain text so projects can use their own labels. Beat
+IDs are unique within a scene. The scene body remains ordinary Markdown prose.
 
 ### Manuscript goals (`book.yaml`)
 
@@ -79,7 +115,7 @@ type: person # person | place | organization | event | object | concept | unknow
 aliases:
   - Elena
   - Rostova
-first_appearance: "[[01-the-arrival]]"
+first_appearance: "[[scene-001]]"
 tags:
   - protagonist
 ---

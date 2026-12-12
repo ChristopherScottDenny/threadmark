@@ -103,6 +103,9 @@ pub mod corrections;
 /// Disposable SQLite index rebuilt from Markdown.
 pub mod index;
 
+/// Local Git snapshots and prose word-count diffs.
+pub mod git_store;
+
 /// A vault is a local directory containing Threadmark story files and metadata.
 ///
 /// Initialize a vault with [`Vault::init`] to create the standard directory structure
@@ -116,17 +119,26 @@ pub struct Vault {
 impl Vault {
     /// Initialize a new vault at the specified path.
     ///
-    /// Creates standard directories (Chapters, StoryBible/Characters, StoryBible/Places, .threadmark)
+    /// Creates standard directories (Chapters, Scenes, StoryBible, .threadmark)
     /// and adds `.threadmark/` to `.gitignore` to exclude cache files from version control.
     ///
     /// Returns an error if directories cannot be created or `.gitignore` cannot be updated.
     pub fn init(path: impl AsRef<std::path::Path>) -> error::Result<Self> {
+        Self::init_with_options(path.as_ref(), false)
+    }
+
+    /// Initializes a vault and adds a sample chapter and scene when missing.
+    pub fn init_with_example_scene(path: impl AsRef<std::path::Path>) -> error::Result<Self> {
+        Self::init_with_options(path.as_ref(), true)
+    }
+
+    fn init_with_options(root: &std::path::Path, with_example_scene: bool) -> error::Result<Self> {
         use std::fs;
 
-        let root = path.as_ref();
         fs::create_dir_all(root)?;
         for directory in [
             "Chapters",
+            "Scenes",
             "StoryBible/Characters",
             "StoryBible/Places",
             ".threadmark",
@@ -135,6 +147,10 @@ impl Vault {
         }
 
         ensure_cache_is_ignored(root)?;
+
+        if with_example_scene {
+            create_example_scene(root)?;
+        }
 
         Ok(Self {
             root: root.to_path_buf(),
@@ -145,6 +161,27 @@ impl Vault {
     pub fn root(&self) -> &std::path::Path {
         &self.root
     }
+}
+
+fn create_example_scene(root: &std::path::Path) -> error::Result<()> {
+    const CONTENT: &str = "---\nid: scene-001\ntitle: The Arrival\nchapter_id: chapter-001\nposition: 1\nsynopsis: Nolan arrives at the station and notices something unusual.\nbeats:\n  - id: beat-001\n    title: Establish the setting\n    description: Introduce the station and atmosphere.\n    position: 1\n    status: revised\n  - id: beat-002\n    title: The missed calls\n    description: Nolan discovers three calls from Adrian.\n    position: 2\n    status: drafted\n---\n\nThe station was nearly empty when Nolan stepped through the doors.\n\nRain collected against the glass, blurring the lights of the city beyond.\n";
+    let chapter_path = root.join("Chapters/chapter-001.md");
+    let chapter = "---\nid: chapter-001\ntitle: The Arrival\nposition: 1\nsynopsis: Nolan reaches the city and begins his search.\n---\n";
+    create_file_if_missing(&chapter_path, chapter.as_bytes())?;
+    create_file_if_missing(&root.join("Scenes/scene-001.md"), CONTENT.as_bytes())?;
+    Ok(())
+}
+
+fn create_file_if_missing(path: &std::path::Path, contents: &[u8]) -> error::Result<()> {
+    use std::{fs::OpenOptions, io::Write};
+
+    let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    file.write_all(contents)?;
+    Ok(())
 }
 
 pub(crate) fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
@@ -206,7 +243,12 @@ fn trim_ascii_end(mut bytes: &[u8]) -> &[u8] {
 
 /// Returns the Threadmark Core version.
 pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+    concat!(
+        env!("CARGO_PKG_VERSION"),
+        " (",
+        env!("THREADMARK_GIT_HASH"),
+        ")"
+    )
 }
 
 #[cfg(test)]
