@@ -18,6 +18,14 @@ Create each branch from the indicated base and merge it back through a pull requ
 
 Use lowercase kebab-case descriptions, such as `feature/vault-init` or `hotfix/crash-on-open`.
 
+Before creating a feature branch, fetch the current remote `develop` and branch
+from `origin/develop`, rather than a potentially stale local `develop`:
+
+```bash
+git fetch origin develop
+git switch --create feature/<short-description> origin/develop
+```
+
 ## Releases
 
 1. Make sure `develop` is green and contains everything for the release.
@@ -36,6 +44,7 @@ Use lowercase kebab-case descriptions, such as `feature/vault-init` or `hotfix/c
 - Open pull requests for review and CI before merging. Feature pull requests target `develop`.
 - Hotfix pull requests target `main`; afterwards open a back-merge pull request from `main` into `develop` so the branches stay in sync.
 - Keep each branch focused on one issue. Reference the related issue (`Closes`/`Fixes`/`Refs #N`) in the pull request. Release pull requests (`develop` → `main`) and Dependabot pull requests (`dependabot/*` → `develop`, same repository only) are exempt from the issue reference.
+- Before opening a pull request, fetch the target branch and run `scripts/pr-checklist.sh --base-ref origin/develop` for feature work or `scripts/pr-checklist.sh --base-ref origin/main` for a hotfix. Resolve failures and install required tools before opening the PR.
 - Delete short-lived branches after merge when repository permissions allow.
 
 ## Branch protection
