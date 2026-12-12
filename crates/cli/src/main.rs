@@ -7,10 +7,16 @@ use std::{
     path::Path,
     process::ExitCode,
 };
+use tracing_appender::{
+    non_blocking::WorkerGuard,
+    rolling::{RollingFileAppender, Rotation},
+};
+use tracing_subscriber::EnvFilter;
 
 const HELP: &str = "\
 Usage: threadmark init <path> [--with-example-scene]
        threadmark stats [--json] [<file>|-]
+       threadmark logs
        threadmark goal <show|set|clear> <vault> [options]
        threadmark index <rebuild|status> <vault> [--json]
        threadmark history <status|diff|snapshot> [--vault <path>] [-m <message>]
@@ -42,18 +48,92 @@ to 240 words per minute. Times are rounded to the nearest second. Clear without
 field options removes all goals (and the reading speed override for a vault).";
 
 fn main() -> ExitCode {
+    let _log_guard = init_logging();
+    let command = std::env::args_os()
+        .nth(1)
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "version".into());
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err((code, message)) => {
+            tracing::error!(command = %command, exit_code = code, error = %message, "command failed");
             eprintln!("threadmark: {message}");
             ExitCode::from(code)
         }
     }
 }
 
+fn init_logging() -> Option<WorkerGuard> {
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let Some(log_dir) = log_dir() else {
+        let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+        return None;
+    };
+    let appender = match RollingFileAppender::builder()
+        .rotation(Rotation::DAILY)
+        .max_log_files(7)
+        .filename_prefix("threadmark")
+        .build(&log_dir)
+    {
+        Ok(appender) => appender,
+        Err(error) => {
+            let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+            eprintln!(
+                "threadmark: cannot open log files in {}: {error}",
+                log_dir.display()
+            );
+            return None;
+        }
+    };
+    let (writer, guard) = tracing_appender::non_blocking(appender);
+    if tracing_subscriber::fmt()
+        .json()
+        .with_env_filter(filter)
+        .with_writer(writer)
+        .try_init()
+        .is_err()
+    {
+        return None;
+    }
+    Some(guard)
+}
+
+fn log_dir() -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+
+    #[cfg(target_os = "macos")]
+    let preferred = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .map(|home| home.join("Library/Logs/Threadmark"));
+    #[cfg(target_os = "windows")]
+    let preferred = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .map(|local| local.join("Threadmark/Logs"));
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let preferred = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .map(|home| home.join(".local/state"))
+        })
+        .map(|state| state.join("threadmark/logs"));
+    #[cfg(not(any(unix, target_os = "windows")))]
+    let preferred: Option<PathBuf> = None;
+
+    preferred
+        .filter(|path| fs::create_dir_all(path).is_ok())
+        .or_else(|| {
+            let path = std::env::temp_dir().join("threadmark").join("logs");
+            fs::create_dir_all(&path).ok().map(|()| path)
+        })
+}
+
 fn run() -> Result<(), (u8, String)> {
     let mut args = std::env::args_os().skip(1);
-    match args.next() {
+    let command = args.next();
+    tracing::debug!(command = ?command, "dispatching CLI command");
+    match command {
         None => print_output(&format!("Threadmark CLI v{}", threadmark_core::version())),
         Some(command) if command == "--help" || command == "-h" => {
             if args.next().is_some() {
@@ -66,6 +146,15 @@ fn run() -> Result<(), (u8, String)> {
         Some(command) if command == "init" => init(args),
         Some(command) if command == "index" => index(args),
         Some(command) if command == "history" => history(args),
+        Some(command) if command == "logs" => {
+            if args.next().is_some() {
+                return Err((2, "logs does not accept arguments".into()));
+            }
+            match log_dir() {
+                Some(path) => print_output(&path.display().to_string()),
+                None => Err((1, "cannot determine the application log directory".into())),
+            }
+        }
         Some(command) => Err((2, format!("unknown command {:?}; use --help", command))),
     }
 }
