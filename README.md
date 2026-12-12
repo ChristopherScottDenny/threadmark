@@ -80,3 +80,16 @@ described in [`docs/SCHEMA.md`](docs/SCHEMA.md).
 Statistics and help are printed to stdout; errors go to stderr. Exit codes are
 0 for success, 1 for I/O or parse errors, and 2 for invalid usage. This command
 does not modify the input or create a vault or cache.
+
+## Logs
+
+The CLI writes structured JSON logs to the operating system's per-user log
+directory; `threadmark logs` prints the exact path. It keeps the seven most
+recent daily log files. Set `RUST_LOG=debug`
+(or another tracing filter) to increase detail. If the application data log
+directory is unavailable, Threadmark uses a `threadmark/logs` directory under
+the system temporary directory.
+Logs include operation names, vault and document paths, and error context; they
+do not include manuscript text or Git snapshot messages. If neither location
+can be opened, diagnostics fall back to stderr. Search the JSON files with tools
+such as `rg`.

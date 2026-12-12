@@ -162,6 +162,9 @@ impl GitStore {
 
     /// Stages vault changes and creates a snapshot commit, returning its object ID.
     pub fn snapshot(&self, message: &str) -> Result<Oid> {
+        let span = tracing::info_span!("history.snapshot", vault = %self.root.display());
+        let _entered = span.enter();
+        tracing::info!("creating Git snapshot");
         let mut index = self.repository.index()?;
         index.add_all(["*"].iter(), IndexAddOption::DEFAULT, None)?;
 
@@ -188,14 +191,16 @@ impl GitStore {
             Err(error) => return Err(error.into()),
         };
         let parents: Vec<&git2::Commit<'_>> = parent.iter().collect();
-        Ok(self.repository.commit(
+        let oid = self.repository.commit(
             Some("HEAD"),
             &signature,
             &signature,
             message,
             &tree,
             &parents,
-        )?)
+        )?;
+        tracing::info!(commit = %oid, "Git snapshot created");
+        Ok(oid)
     }
 
     fn delta_content(&self, oid: Oid, path: Option<&Path>) -> Result<Option<String>> {

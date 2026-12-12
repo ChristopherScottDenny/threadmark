@@ -38,6 +38,9 @@ pub fn ensure(root: impl AsRef<Path>) -> Result<Ensured> {
 /// failures abort it.
 pub fn rebuild(root: impl AsRef<Path>) -> Result<RebuildReport> {
     let root = root.as_ref();
+    let span = tracing::info_span!("index.rebuild", vault = %root.display());
+    let _entered = span.enter();
+    tracing::info!("starting index rebuild");
     let cache_dir = root.join(".threadmark");
     fs::create_dir_all(&cache_dir).map_err(|source| ThreadmarkError::IoAt {
         path: cache_dir.clone(),
@@ -98,13 +101,25 @@ pub fn rebuild(root: impl AsRef<Path>) -> Result<RebuildReport> {
         source,
     })?;
 
-    Ok(RebuildReport {
+    let report = RebuildReport {
         documents: snapshot.documents.len(),
         entities: snapshot.entities.len(),
         links: snapshot.links.len(),
         conflicts: snapshot.conflicts,
         document_errors,
-    })
+    };
+    tracing::info!(
+        documents = report.documents,
+        entities = report.entities,
+        links = report.links,
+        conflicts = report.conflicts.len(),
+        skipped = report.document_errors.len(),
+        "index rebuild finished"
+    );
+    for error in &report.document_errors {
+        tracing::warn!(document = %error.path, "document skipped during indexing");
+    }
+    Ok(report)
 }
 
 fn remove_if_exists(path: &Path) -> Result<()> {
