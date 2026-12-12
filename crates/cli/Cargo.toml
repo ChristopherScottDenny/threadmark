@@ -3,6 +3,11 @@ name = "threadmark-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Local-first Markdown writing studio CLI"
+repository.workspace = true
+readme = "README.md"
+keywords = ["markdown", "writing", "novel", "story", "cli"]
+categories = ["command-line-utilities", "text-editors"]
 
 [[bin]]
 name = "threadmark"
@@ -11,4 +16,4 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 serde_json.workspace = true
-threadmark-core = { path = "../core" }
+threadmark-core = { version = "0.1.0", path = "../core" }
