@@ -116,6 +116,7 @@ fn word_diffs_use_markdown_word_counts_and_ignore_frontmatter_and_cache() {
         "---\ntitle: Different hidden metadata\n---\nThe new scene begins now.",
     )
     .expect("update chapter");
+    fs::create_dir_all(root.join(".threadmark")).expect("create cache directory");
     fs::write(root.join(".threadmark/index.md"), "ignored cache prose").expect("write cache");
 
     let diffs = store.word_diffs().expect("calculate word diffs");
