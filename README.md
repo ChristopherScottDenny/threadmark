@@ -39,6 +39,19 @@ The example option creates `Chapters/chapter-001.md` and
 cargo test --workspace
 ```
 
+## Pull request checks
+
+Run the local CI checklist before opening or updating a pull request:
+
+```bash
+scripts/pr-checklist.sh
+```
+
+The script scans changes against `origin/develop` by default. Use
+`--base-ref origin/main` for hotfix pull requests. It requires `cargo-llvm-cov`,
+`cargo-deny`, and `gitleaks`; frontend checks run automatically when a
+`package.json` is present.
+
 ## Initialize a vault
 
 ```bash
