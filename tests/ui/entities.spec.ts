@@ -1,0 +1,102 @@
+import { expect, test } from './fixture'
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    let installed = false
+    const requests: string[] = []
+    Object.assign(window, { requests, isTauri: true, __TAURI_INTERNALS__: {
+      metadata: { currentWindow: { label: 'main' } },
+      transformCallback: () => 1,
+      async invoke(command: string, args: { index: number, text: string }) {
+        if (command === 'plugin:event|listen') return 1
+        if (command === 'open_vault') return { name: 'Novel', files: [
+          { path:'Chapters/a.md', navigation:{ title:'Arrival' }, words: 2, frontmatter:'title: Arrival', body:'**Ada** arrived.' },
+          { path:'Chapters/b.md', navigation:{ title:'Departure' }, words: 0, frontmatter:'', body:'' },
+        ] }
+        if (command === 'model_status') return {runtime:true, installed}
+        if (command === 'install_model') return {runtime:true, installed: installed = true}
+        if (command === 'analyze_chapter') {
+          requests.push(args.text)
+          return { gliner: installed, warning:null, findings: args.index === 0 ? [
+            { name:'Ada Lovelace', kind:'person', count:2, known:true },
+            { name:'London', kind:'place', count:1, known:true },
+            { name:'Alan Turing', kind:installed ? 'person' : 'unknown', count:1, known:false },
+          ] : [] }
+        }
+        throw 'Unexpected command: ' + command
+      },
+    } })
+  })
+  await page.goto('/')
+  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+Backslash')
+  await page.keyboard.press('ControlOrMeta+o')
+  await page.locator('#explorer').getByText('Arrival').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+})
+
+test('manual analysis uses unsaved prose, keeps stale results and never auto-runs', async ({page}) => {
+  const requests = () => page.evaluate(() => Reflect.get(window, 'requests'))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Ada met Alan Turing in London. Ada smiled.')
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', {name:'Entities', exact:true}).click()
+  await expect(page.locator('#entities')).toBeVisible()
+  expect(await requests()).toEqual([])
+  await page.getByText('Analyze chapter', {exact:true}).click()
+  await expect(page.locator('#entities')).toContainText('Dictionary only')
+  await expect(page.locator('#entities')).toContainText('Ada Lovelace')
+  await expect(page.locator('#entities')).toContainText('New discoveries')
+  await page.locator('#preview .ProseMirror').click()
+  await page.keyboard.type('More')
+  await expect(page.locator('#entities')).toContainText('Changes since last analysis')
+  expect(await requests()).toEqual(['Ada met Alan Turing in London. Ada smiled.'])
+  await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
+  await page.getByRole('button', {name:'Properties', exact:true}).click()
+  await expect(page.getByLabel('Title', {exact:true})).toHaveValue('Arrival')
+})
+
+test('model settings and command palette analyze only the selected chapter', async ({page}) => {
+  await page.locator('#more').click()
+  await page.locator('#model').click()
+  await page.getByText('Download GLiNER', {exact:false}).click()
+  await expect(page.locator('#model-settings')).toContainText('GLiNER installed')
+  await page.getByRole('button', {name:'Close',exact:true}).click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.keyboard.type('analyze')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#entities')).toContainText('GLiNER + dictionary')
+  expect(await page.evaluate(() => Reflect.get(window, 'requests'))).toEqual(['Ada arrived.'])
+  await page.locator('#explorer').getByText('Departure').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  await expect(page.locator('#entities')).not.toContainText('Ada Lovelace')
+  await page.locator('#entities').getByText('Analyze chapter', {exact:true}).click()
+  await expect(page.locator('#entities')).toContainText('No entities found')
+})
+
+test('download can continue with settings closed and failures allow retry', async ({page}) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = (command: string, args: unknown) => {
+      if (command !== 'install_model') return original(command, args)
+      return new Promise((_,reject) => {
+        Reflect.set(window, 'failDownload', () => reject('Could not verify model'))
+      })
+    }
+  })
+  await page.locator('#more').click()
+  await page.locator('#model').click()
+  const settings = page.locator('#model-settings')
+  await settings.getByText('Download GLiNER', {exact:false}).click()
+  await expect(settings).toContainText('Downloading and verifying')
+  await settings.getByRole('button',{name:'Close'}).click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  await page.keyboard.type('Writing')
+  await page.locator('#more').click()
+  await page.locator('#model').click()
+  await expect(settings).toContainText('Downloading and verifying')
+  await page.evaluate(() => Reflect.get(window, 'failDownload')())
+  await expect(settings.getByRole('alert')).toContainText('Could not verify model')
+  await expect(settings.getByText('Download GLiNER', {exact:false})).toBeEnabled()
+})

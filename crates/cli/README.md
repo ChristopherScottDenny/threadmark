@@ -18,7 +18,7 @@ Prebuilt binaries for macOS, Windows, and Linux are available from the
 ## Usage
 
 ```text
-threadmark init <path> [--with-example-scene]
+threadmark init <path> [--with-example-chapter]
 threadmark history <status|diff|snapshot> [--vault <path>] [-m <message>]
 ```
 

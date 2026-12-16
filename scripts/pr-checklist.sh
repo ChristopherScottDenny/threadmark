@@ -82,6 +82,8 @@ if ! git rev-parse --verify "${base_ref}^{commit}" >/dev/null 2>&1; then
 fi
 merge_base="$(git merge-base "$base_ref" HEAD)"
 
+require_command node
+run_check 'CLI and desktop version parity' node scripts/release-version.mjs
 run_check 'Rust formatting' cargo fmt --all -- --check
 run_check 'Rust lint' cargo clippy --workspace --all-targets --locked -- -D warnings -D missing_docs
 run_check 'Rust documentation' env RUSTDOCFLAGS=-D\ warnings cargo doc --workspace --no-deps --locked
@@ -121,12 +123,19 @@ run_check 'Secret scan' gitleaks git --redact --verbose --log-opts="${merge_base
 run_check 'Core package contents' cargo package --allow-dirty --list -p threadmark-core
 run_check 'CLI package contents' cargo package --allow-dirty --list -p threadmark-cli
 
+run_check 'Tauri desktop tests and coverage (85% minimum)' scripts/desktop-coverage.sh
+
 if [[ -f package.json ]]; then
     require_command pnpm
-    require_command node
     run_check 'Install frontend dependencies' pnpm install --frozen-lockfile
     run_check 'Frontend type check' pnpm tsc --noEmit
-    run_check 'Frontend build' pnpm build
+    # Tauri runs pnpm build through beforeBuildCommand.
+    run_check 'Frontend and desktop release build' env CI=true pnpm build:desktop --no-bundle
+    # PW_CHANNEL=chrome uses an existing Chrome installation.
+    if [[ -z "${PW_CHANNEL:-}" ]]; then
+        run_check 'Install Playwright Chromium' pnpm exec playwright install chromium
+    fi
+    run_check 'Browser UI tests and coverage (85% minimum)' pnpm coverage:ui
 else
     printf '\n==> Frontend checks skipped (no package.json)\n'
 fi

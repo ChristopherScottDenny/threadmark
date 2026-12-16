@@ -153,3 +153,88 @@ fn snapshot_commits_vault_content_without_cache_files() {
         Status::WT_NEW
     );
 }
+
+#[test]
+fn file_history_skips_unrelated_snapshots_and_reads_exact_versions(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TestDir::new();
+    let root = tmp.path();
+    let path = Path::new("scene.md");
+    assert!(GitStore::open_existing(root).is_err());
+    assert!(!root.join(".git").exists());
+    let git = GitStore::open(root)?;
+    configure_identity(root);
+    assert!(git.file_history(path)?.is_empty());
+    fs::write(root.join("other.md"), "Other")?;
+    let before = git.snapshot("Before")?;
+    fs::write(root.join(path), "First")?;
+    let first = git.snapshot("First")?;
+    fs::write(root.join(path), "Second")?;
+    git.snapshot("Second")?;
+    fs::write(root.join("other.md"), "Changed")?;
+    let latest = git.snapshot("Latest")?;
+    let store = GitStore::open_existing(root)?;
+    assert_eq!(
+        store.file_history(path)?,
+        vec![
+            (latest.to_string(), "Latest".into()),
+            (first.to_string(), "First".into())
+        ]
+    );
+    assert_eq!(store.historical_file(path, &first.to_string())?, "First");
+    assert_eq!(store.historical_file(path, &latest.to_string())?, "Second");
+    assert!(store.historical_file(path, &before.to_string()).is_err());
+    Ok(())
+}
+
+#[test]
+fn writer_revisions_are_local_scoped_and_checked() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TestDir::new();
+    let root = tmp.path();
+    let git = GitStore::open(root)?;
+    configure_identity(root);
+    fs::create_dir(root.join("Chapters"))?;
+    fs::create_dir(root.join(".threadmark"))?;
+    fs::write(root.join(".threadmark/index.sqlite"), "cache")?;
+    fs::write(root.join("private.txt"), "private")?;
+    let path = Path::new("Chapters/arrival.md");
+    fs::write(root.join(path), "Before")?;
+    let first = git.preview_revision()?;
+    assert_eq!(first.files.len(), 1);
+    let blob = git2::Oid::hash_object(git2::ObjectType::Blob, b"Before")?;
+    assert!(!Repository::open(root)?.odb()?.exists(blob));
+    assert_eq!(first.files[0].change, "New");
+    assert!(git.save_revision(&first.token, " ").is_err());
+    assert!(Repository::open(root)?.index()?.is_empty());
+    let id = git.save_revision(&first.token, "First draft")?;
+    assert_eq!(git.historical_file(path, &id.to_string())?, "Before");
+    assert!(git
+        .historical_file(Path::new("private.txt"), &id.to_string())
+        .is_err());
+    let empty = git.preview_revision()?;
+    assert!(empty.files.is_empty());
+    assert!(git.save_revision(&empty.token, "Empty").is_err());
+    fs::write(root.join(path), "After")?;
+    let edit = git.preview_revision()?;
+    assert_eq!(edit.files[0].change, "Edited");
+    fs::write(root.join(path), "After again")?;
+    assert!(git.save_revision(&edit.token, "Stale").is_err());
+    let id = git.save_revision(
+        &git.preview_revision()?.token,
+        "Rewrote the opening\n\nAdded tension.",
+    )?;
+    let repo = Repository::open(root)?;
+    assert_eq!(
+        repo.find_commit(id)?.message()?,
+        "Rewrote the opening\n\nAdded tension."
+    );
+    fs::remove_file(root.join(path))?;
+    let removed = git.preview_revision()?;
+    assert_eq!(removed.files[0].change, "Removed");
+    git.save_revision(&removed.token, "Cut the opening")?;
+    let mut index = repo.index()?;
+    index.add_path(Path::new("private.txt"))?;
+    index.write()?;
+    assert!(git.preview_revision().is_err());
+    Ok(())
+}

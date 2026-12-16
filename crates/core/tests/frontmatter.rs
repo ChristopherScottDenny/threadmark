@@ -25,6 +25,8 @@ fn parses_documented_chapter() {
             characters: Some(vec!["[[Elena Rostova]]".into()]),
             places: Some(vec!["[[Blackwood Harbor]]".into()]),
             tags: Some(vec!["act-1".into()]),
+            beats: None,
+            writing_goals: None,
             summary: Some("Elena arrives in Blackwood Harbor searching for Captain Vance.".into()),
         })
     );
@@ -413,6 +415,8 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
             characters: Some(vec!["[[Élena]]".into(), "[[Élena]]".into(), "42".into()]),
             places: Some(vec![]),
             tags: Some(vec!["true".into(), "false".into()]),
+            beats: None,
+            writing_goals: None,
             summary: Some("First line\n第二行\n".into()),
         }
     );
@@ -847,4 +851,50 @@ fn differently_tagged_collection_keys_are_distinct() {
         Some(EntityFrontmatter::default())
     );
     assert_eq!(count_words(markdown).unwrap(), 1);
+}
+
+#[test]
+fn chapter_beats_are_ordered_independently_of_prose() {
+    let markdown = "---
+beats:
+  - {id: b, title: Leave, description: Close the door, position: 2, status: planned}
+  - {id: a, title: Enter, description: Open the door, position: 1, status: revised}
+---
+One.
+
+---
+
+Two.";
+    let beats = parse_chapter_frontmatter(markdown)
+        .unwrap()
+        .unwrap()
+        .beats
+        .unwrap();
+    assert_eq!(beats[0].id, "a");
+    assert_eq!(beats[0].status, "revised");
+    assert_eq!(beats[1].description, "Close the door");
+    assert_eq!(count_words(markdown).unwrap(), 2);
+    for malformed in [
+        markdown.replace("id: b", "id: a"),
+        markdown.replace("position: 2", "position: two"),
+        "---\nbeats: text\n---".into(),
+    ] {
+        assert!(parse_chapter_frontmatter(&malformed).is_err());
+    }
+}
+
+#[test]
+fn chapter_goals_share_cli_validation_and_exclude_metadata_from_counts() {
+    let markdown = "---\nwriting_goals: {words: 1200}\n---\nFirst\n\n---\n\nSecond";
+    let goals = parse_chapter_frontmatter(markdown)
+        .unwrap()
+        .unwrap()
+        .writing_goals
+        .unwrap();
+    assert_eq!(goals.words, Some(1200));
+    assert_eq!(goals.reading_time_seconds, None);
+    assert_eq!(count_words(markdown).unwrap(), 2);
+    for invalid in ["words: 0", "reading_time_seconds: -1", "wpm: 240"] {
+        assert!(parse_chapter_frontmatter(&markdown.replace("words: 1200", invalid)).is_err());
+    }
 }

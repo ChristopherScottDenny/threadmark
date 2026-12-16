@@ -115,6 +115,29 @@ fn mapping(text: &str, description: &str) -> Result<Hash> {
     }
 }
 
+/// Chapter targets stored under `writing_goals` in Markdown frontmatter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct ChapterGoals {
+    /// Target prose word count.
+    pub words: Option<u64>,
+    /// Target reading duration in seconds.
+    pub reading_time_seconds: Option<u64>,
+}
+
+pub(crate) fn chapter_goals(yaml: &Yaml) -> Result<Option<ChapterGoals>> {
+    let Some(map) = yaml.as_hash() else {
+        return Ok(None);
+    };
+    if !map.contains_key(&key("writing_goals")) {
+        return Ok(None);
+    }
+    let targets = settings(map, true)?;
+    Ok(Some(ChapterGoals {
+        words: targets.words,
+        reading_time_seconds: targets.seconds,
+    }))
+}
+
 fn settings(map: &Hash, chapter: bool) -> Result<Settings> {
     let Some(value) = map.get(&key("writing_goals")) else {
         return Ok(Settings::default());
@@ -225,6 +248,12 @@ fn read_book(root: &Path) -> Result<(Hash, bool)> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Hash::new(), false)),
         Err(e) => Err(e.into()),
     }
+}
+
+/// Read the vault's preferred reading speed without scanning chapter files.
+pub fn reading_speed(root: &Path) -> Result<f64> {
+    let (book, _) = read_book(root)?;
+    Ok(settings(&book, false)?.wpm.unwrap_or(DEFAULT_WPM))
 }
 
 fn read_chapter(path: &Path) -> Result<(String, Hash)> {

@@ -47,6 +47,24 @@ pub struct FileWordDiff {
     pub deleted_words: usize,
 }
 
+/// The manuscript changes to be included in one local revision.
+#[derive(serde::Serialize)]
+pub struct RevisionPreview {
+    /// Identifies the parent and proposed tree for stale-preview detection.
+    pub token: String,
+    /// Changed vault files.
+    pub files: Vec<RevisionFile>,
+}
+
+/// One change included in a manuscript revision.
+#[derive(serde::Serialize)]
+pub struct RevisionFile {
+    /// Relative vault path.
+    pub path: String,
+    /// New, edited or removed.
+    pub change: String,
+}
+
 impl GitStore {
     /// Opens the repository at `root`, initializing one if the vault has none.
     /// Existing Git repositories are opened in place and never reinitialized.
@@ -58,6 +76,15 @@ impl GitStore {
             Err(error) if error.code() == git2::ErrorCode::NotFound => Repository::init(root)?,
             Err(error) => return Err(error.into()),
         };
+        Self::from_repository(root, repository)
+    }
+
+    /// Open a vault for history review without initializing a repository.
+    pub fn open_existing(root: &Path) -> Result<Self> {
+        Self::from_repository(root, Repository::open(root)?)
+    }
+
+    fn from_repository(root: &Path, repository: Repository) -> Result<Self> {
         let workdir = repository.workdir().ok_or_else(|| {
             git2::Error::from_str("Threadmark vault Git repository must have a working directory")
         })?;
@@ -69,6 +96,52 @@ impl GitStore {
             .into());
         }
         Ok(Self { repository, root })
+    }
+
+    /// Newest first, one entry per distinct consecutive file version on the
+    /// first-parent history. Keep HEAD as the default comparison.
+    pub fn file_history(&self, path: &Path) -> Result<Vec<(String, String)>> {
+        let mut walk = self.repository.revwalk()?;
+        if matches!(self.repository.head(), Err(e) if e.code() == git2::ErrorCode::UnbornBranch) {
+            return Ok(Vec::new());
+        }
+        walk.push_head()?;
+        walk.simplify_first_parent()?;
+        let mut versions = Vec::new();
+        let mut previous = None;
+        for id in walk {
+            let commit = self.repository.find_commit(id?)?;
+            let entry = match commit.tree()?.get_path(path) {
+                Ok(entry) => entry,
+                Err(e) if e.code() == git2::ErrorCode::NotFound => {
+                    previous = None;
+                    continue;
+                }
+                Err(e) => return Err(e.into()),
+            };
+            if entry.kind() == Some(git2::ObjectType::Blob) && previous != Some(entry.id()) {
+                versions.push((
+                    commit.id().to_string(),
+                    commit.summary()?.unwrap_or_default().to_owned(),
+                ));
+                previous = Some(entry.id());
+            }
+        }
+        Ok(versions)
+    }
+
+    /// Read a committed file on the current branch without checking it out.
+    pub fn historical_file(&self, path: &Path, revision: &str) -> Result<String> {
+        let id = Oid::from_str(revision)?;
+        let head = self.repository.head()?.peel_to_commit()?.id();
+        if head != id && !self.repository.graph_descendant_of(head, id)? {
+            return Err(git2::Error::from_str("Revision is outside current history").into());
+        }
+        let entry = self.repository.find_commit(id)?.tree()?.get_path(path)?;
+        let blob = self.repository.find_blob(entry.id())?;
+        Ok(std::str::from_utf8(blob.content())
+            .map_err(|_| git2::Error::from_str("Historical Markdown is not UTF-8"))?
+            .to_owned())
     }
 
     /// Returns the canonical vault root path.
@@ -158,6 +231,149 @@ impl GitStore {
         }
         result.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(result)
+    }
+
+    /// Prepare an exact snapshot of the manuscript without writing the Git index.
+    pub fn preview_revision(&self) -> Result<RevisionPreview> {
+        self.prepare_revision(None).map(|(preview, _)| preview)
+    }
+
+    /// Commit only if the manuscript and parent still match the preview.
+    pub fn save_revision(&self, token: &str, message: &str) -> Result<Oid> {
+        if message.trim().is_empty() {
+            return Err(git2::Error::from_str("Describe what changed before saving.").into());
+        }
+        self.prepare_revision(Some((token, message.trim())))?
+            .1
+            .ok_or_else(|| git2::Error::from_str("No revision was created.").into())
+    }
+
+    fn prepare_revision(
+        &self,
+        save: Option<(&str, &str)>,
+    ) -> Result<(RevisionPreview, Option<Oid>)> {
+        // Use a private repository handle so cancelling a preview cannot leave
+        // in-memory index changes in the caller's repository.
+        let repo = Repository::open(&self.root)?;
+        // add_path and write_tree normally persist objects even without a commit.
+        // Keep preview objects in memory until this private handle is dropped.
+        if save.is_none() {
+            repo.odb()?.add_new_mempack_backend(1000)?;
+        }
+        if repo.state() != git2::RepositoryState::Clean || repo.head_detached()? {
+            return Err(git2::Error::from_str(
+                "Finish the current Git operation and switch to a branch first.",
+            )
+            .into());
+        }
+        let parent = match repo.head() {
+            Ok(head) => Some(head.peel_to_commit()?),
+            Err(e) if e.code() == git2::ErrorCode::UnbornBranch => None,
+            Err(e) => return Err(e.into()),
+        };
+        let mut index = repo.index()?;
+        if index.has_conflicts()
+            || repo
+                .diff_tree_to_index(
+                    parent
+                        .as_ref()
+                        .map(|commit| commit.tree())
+                        .transpose()?
+                        .as_ref(),
+                    Some(&index),
+                    None,
+                )?
+                .deltas()
+                .len()
+                != 0
+        {
+            return Err(git2::Error::from_str(
+                "Resolve conflicts or finish your staged Git changes first.",
+            )
+            .into());
+        }
+        let mut options = StatusOptions::new();
+        options
+            .include_untracked(true)
+            .recurse_untracked_dirs(true)
+            .include_ignored(false)
+            .renames_index_to_workdir(false);
+        let mut files = Vec::new();
+        for entry in repo.statuses(Some(&mut options))?.iter() {
+            let path = entry.path()?;
+            let relative = Path::new(path);
+            let markdown = relative
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+                && matches!(
+                    path.rsplit_once('/'),
+                    Some((
+                        "Chapters" | "StoryBible/Characters" | "StoryBible/Places",
+                        _
+                    ))
+                );
+            if !markdown && path != "book.yaml" {
+                continue;
+            }
+            let flags = entry.status();
+            let change = if flags.contains(Status::WT_DELETED) {
+                index.remove_path(relative)?;
+                "Removed"
+            } else {
+                let full = self.root.join(relative);
+                if !full.is_file() || full.canonicalize()? != full {
+                    continue;
+                }
+                index.add_path(relative)?;
+                if flags.contains(Status::WT_NEW) {
+                    "New"
+                } else {
+                    "Edited"
+                }
+            };
+            files.push(RevisionFile {
+                path: path.to_owned(),
+                change: change.to_owned(),
+            });
+        }
+        let tree_id = index.write_tree()?;
+        let token = format!(
+            "{}:{}",
+            parent.as_ref().map_or(Oid::ZERO_SHA1, |c| c.id()),
+            tree_id
+        );
+        let preview = RevisionPreview { token, files };
+        let Some((expected, message)) = save else {
+            return Ok((preview, None));
+        };
+        if preview.token != expected {
+            return Err(git2::Error::from_str(
+                "The vault changed. Refresh the list before saving.",
+            )
+            .into());
+        }
+        if preview.files.is_empty() || parent.as_ref().is_some_and(|c| c.tree_id() == tree_id) {
+            return Err(git2::Error::from_str("No manuscript changes to save.").into());
+        }
+        let signature = repo
+            .signature()
+            .or_else(|_| git2::Signature::now("Threadmark Writer", "writer@threadmark.local"))?;
+        let tree = repo.find_tree(tree_id)?;
+        let parents: Vec<_> = parent.iter().collect();
+        let id = repo.commit(
+            Some("HEAD"),
+            &signature,
+            &signature,
+            message,
+            &tree,
+            &parents,
+        )?;
+        index.write().map_err(|_| {
+            git2::Error::from_str(
+                "Revision saved, but Git could not update the index. Check Git status.",
+            )
+        })?;
+        Ok((preview, Some(id)))
     }
 
     /// Stages vault changes and creates a snapshot commit, returning its object ID.

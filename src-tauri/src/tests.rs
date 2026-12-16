@@ -1,0 +1,396 @@
+use super::*;
+
+#[test]
+fn counts_only_manuscript_bodies() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    for name in ["Chapters", "Scenes", "StoryBible"] {
+        fs::create_dir(root.join(name))?;
+    }
+    let chapter = "---\ntitle: Hidden words\n---\n";
+    fs::write(root.join("Chapters/a.md"), chapter)?;
+    fs::write(
+        root.join("Chapters/b.md"),
+        format!("{chapter}Two **words**"),
+    )?;
+    fs::write(root.join("StoryBible/notes.md"), "Ignored")?;
+    fs::write(root.join("Scenes/ignored.md"), "---\nunclosed")?;
+    fs::write(root.join("Chapters/notes.txt"), "Ignored")?;
+    fs::write(root.join("book.yaml"), "writing_goals: {wpm: 185}")?;
+    let counts = read_vault(root).expect("valid vault");
+    assert_eq!(counts.wpm, 185.0);
+    assert_eq!(
+        counts.files.iter().map(|f| f.words).collect::<Vec<_>>(),
+        [0, 2]
+    );
+    assert_eq!(counts.files[0].body, "");
+    assert_eq!(counts.files[1].body, "Two **words**");
+    assert_eq!(fs::read_to_string(root.join("Chapters/a.md"))?, chapter);
+    Ok(())
+}
+
+#[test]
+fn distinguishes_empty_invalid_and_malformed_vaults() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    assert!(read_vault(root).is_err());
+    fs::create_dir(root.join("Chapters"))?;
+    assert!(read_vault(root).expect("empty vault").files.is_empty());
+    fs::write(root.join("Chapters/bad.md"), "---\nunclosed")?;
+    assert!(read_vault(root)
+        .err()
+        .is_some_and(|e| e.contains("Chapters/bad.md")));
+    Ok(())
+}
+
+#[test]
+fn edits_preserve_yaml_and_refuse_stale_writes() -> Result<(), String> {
+    let tmp = tempfile::tempdir().expect("temp vault");
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir).expect("chapters");
+    let path = dir.join("chapter.md");
+    let prefix = "\u{feff}---\r\ntitle: Test # keep\r\nbeats: [one, two]\r\n...\r\n";
+    fs::write(&path, format!("{prefix}Before")).expect("fixture");
+    let mut vault = read_vault(tmp.path())?;
+    let file = &mut vault.files[0];
+    assert_eq!(file.save("New **words**\n")?, 2);
+    assert_eq!(
+        fs::read_to_string(&path).expect("saved"),
+        format!("{prefix}New **words**\r\n")
+    );
+    assert_eq!(file.save("")?, 0);
+    assert_eq!(fs::read_to_string(&path).expect("empty"), prefix);
+    fs::write(&path, "External").expect("external edit");
+    assert!(file.save("Conflict").is_err());
+    assert_eq!(fs::read_to_string(&path).expect("unchanged"), "External");
+    fs::remove_file(&path).expect("remove fixture");
+    assert!(file.save("Missing").is_err());
+    assert!(!path.exists());
+    Ok(())
+}
+
+#[test]
+fn switching_vaults_and_saving_only_the_selected_file() -> Result<(), String> {
+    let state = VaultState::default();
+    assert!(save_selected(&state, 0, "no vault").is_err());
+    let tmp = tempfile::tempdir().expect("temp vault");
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir).expect("chapters");
+    fs::write(dir.join("a.md"), "Original").expect("plain");
+    fs::write(dir.join("b.md"), "---\nid: b\n---").expect("metadata");
+    let vault = select_vault(&state, Some(tmp.path()))?.expect("opened");
+    assert_eq!(vault.files[0].path, "Chapters/a.md");
+    assert!(select_vault(&state, None)?.is_none());
+    assert!(save_selected(&state, 2, "invalid").is_err());
+    assert!(save_selected(&state, 0, "---\nid: unexpected\n---\nProse").is_err());
+    assert_eq!(save_selected(&state, 1, "New prose")?, 2);
+    assert_eq!(
+        fs::read_to_string(dir.join("b.md")).expect("saved"),
+        "---\nid: b\n---\nNew prose"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("a.md")).expect("other"),
+        "Original"
+    );
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn rejects_linked_manuscript_directories() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    std::os::unix::fs::symlink(tmp.path(), tmp.path().join("Chapters"))?;
+    assert!(read_vault(tmp.path())
+        .err()
+        .is_some_and(|e| e.contains("linked")));
+    Ok(())
+}
+
+#[test]
+fn save_ipc_checks_selection_and_returns_body_count() {
+    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    let tmp = tempfile::tempdir().expect("vault");
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir).expect("chapters");
+    fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("fixture");
+    let selection = Mutex::new(Some(rfd::FileHandle::from(tmp.path().to_owned())));
+    let app = analysis::tests::mock_download(configure(mock_builder()), tmp.path())
+        .manage(FolderPicker(Box::new(move |_| {
+            Box::pin(std::future::ready(selection.lock().expect("picker").take()))
+        })))
+        .build(mock_context(noop_assets()))
+        .expect("mock app");
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .expect("window");
+    let invoke = |cmd: &str, body| {
+        get_ipc_response(
+            &window,
+            tauri::webview::InvokeRequest {
+                cmd: cmd.into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().expect("local url"),
+                body: tauri::ipc::InvokeBody::Json(body),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.into(),
+            },
+        )
+    };
+    let save = || {
+        invoke(
+            "save_file",
+            serde_json::json!({"index":0,"body":"New words"}),
+        )
+    };
+    let open = || {
+        invoke("open_vault", serde_json::json!({}))
+            .expect("open")
+            .deserialize::<serde_json::Value>()
+            .expect("vault JSON")
+    };
+    assert!(save().is_err());
+    assert!(invoke("file_history", serde_json::json!({"index":0})).is_err());
+    let snapshot = open();
+    let status = invoke("model_status", serde_json::json!({}))
+        .expect("status")
+        .deserialize::<serde_json::Value>()
+        .expect("status fields");
+    assert_eq!(status["installed"], false);
+    assert_eq!(status["runtime"], false);
+    assert!(invoke("install_model", serde_json::json!({})).is_err());
+    fs::write(tmp.path().join("mock-runtime"), "test").expect("mock runtime");
+    let failed = invoke("install_model", serde_json::json!({})).expect_err("corrupt download");
+    assert!(failed.to_string().contains("verification"));
+    assert!(!tmp.path().join("models/tokenizer.json").exists());
+    assert!(invoke(
+        "analyze_chapter",
+        serde_json::json!({"index":9,"text":"Text"})
+    )
+    .is_err());
+    let analysis = invoke("analyze_chapter", serde_json::json!({"index":0,"text":""}))
+        .expect("empty analysis")
+        .deserialize::<serde_json::Value>()
+        .expect("results");
+    assert_eq!(analysis["findings"], serde_json::json!([]));
+
+    assert!(invoke("file_history", serde_json::json!({"index":1})).is_err());
+    assert_eq!(
+        invoke("file_history", serde_json::json!({"index":0}))
+            .expect("history")
+            .deserialize::<serde_json::Value>()
+            .expect("JSON"),
+        serde_json::json!([])
+    );
+    assert!(invoke(
+        "revision_body",
+        serde_json::json!({"index":0,"revision":"abc"})
+    )
+    .is_err());
+    assert_eq!(
+        snapshot["files"][0],
+        serde_json::json!({"frontmatter":"title: Hidden\n","path":"Chapters/a.md","words":1,"body":"Old","navigation":{"title":"Hidden","id":null,"position":null}})
+    );
+    let preview = |initialize: bool| {
+        invoke(
+            "preview_revision",
+            serde_json::json!({"initialize":initialize}),
+        )
+        .expect("preview")
+        .deserialize::<serde_json::Value>()
+        .expect("revision preview")
+    };
+    assert!(preview(false).is_null());
+    assert!(!tmp.path().join(".git").exists());
+    let initial = preview(true);
+    assert_eq!(initial["files"][0]["path"], "Chapters/a.md");
+    invoke(
+        "save_revision",
+        serde_json::json!({"token":initial["token"],"message":"First draft"}),
+    )
+    .expect("revision");
+    assert_eq!(preview(false)["files"], serde_json::json!([]));
+    let history = invoke("file_history", serde_json::json!({"index":0}))
+        .expect("revisions")
+        .deserialize::<serde_json::Value>()
+        .expect("history");
+    assert_eq!(history[0]["summary"], "First draft");
+    let update = |yaml: &str| {
+        invoke(
+            "save_properties",
+            serde_json::json!({"index":0,"body":null,"frontmatter":yaml}),
+        )
+    };
+    assert!(update("writing_goals: {words: -1}").is_err());
+    assert!(update("title: Bad\n---\nInjected").is_err());
+    let saved = update("title: Revised\nposition: 2")
+        .expect("properties")
+        .deserialize::<serde_json::Value>()
+        .expect("file");
+    assert_eq!(saved["navigation"]["title"], "Revised");
+    assert_eq!(saved["navigation"]["position"], 2);
+    assert_eq!(saved["body"], "Old");
+    assert_eq!(saved["words"], 1);
+    assert!(open().is_null(), "cancel keeps the selected vault");
+    assert_eq!(
+        save().expect("save").deserialize::<usize>().expect("count"),
+        2
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("a.md")).expect("reread"),
+        "---\ntitle: Revised\nposition: 2\n---\nNew words"
+    );
+}
+
+#[test]
+fn refuses_readonly_files() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir)?;
+    let path = dir.join("protected.md");
+    fs::write(&path, "Original")?;
+    let mut vault = read_vault(tmp.path()).expect("readable vault");
+    let original = fs::metadata(&path)?.permissions();
+    let mut readonly = original.clone();
+    readonly.set_readonly(true);
+    fs::set_permissions(&path, readonly)?;
+    let result = vault.files[0].save("Replace");
+    fs::set_permissions(&path, original)?;
+    assert_eq!(result, Err("File is read-only".into()));
+    assert_eq!(fs::read_to_string(path)?, "Original");
+    Ok(())
+}
+
+#[test]
+fn explorer_uses_metadata_and_reads_existing_story_sheets() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    for dir in ["Chapters", "StoryBible/Characters", "StoryBible/Places"] {
+        fs::create_dir_all(root.join(dir))?;
+    }
+    fs::write(
+        root.join("Chapters/c.md"),
+        "---\nid: c\ntitle: Arrival\nposition: 2\n---",
+    )?;
+    fs::write(
+        root.join("StoryBible/Characters/ada.md"),
+        "---\ntitle: Ada\n---\nOne person",
+    )?;
+    fs::write(root.join("StoryBible/Places/port.md"), "A port")?;
+    let vault = read_vault(root).expect("valid");
+    assert_eq!(vault.files.len(), 3);
+    let [chapter, person, place] = vault.files.as_slice() else {
+        panic!("missing files")
+    };
+    assert_eq!(chapter.navigation.title.as_deref(), Some("Arrival"));
+    assert_eq!(chapter.navigation.id.as_deref(), Some("c"));
+    assert_eq!(chapter.navigation.position, Some(2));
+    assert_eq!(person.words, 2);
+    assert_eq!(place.body, "A port");
+    assert!(place.navigation.title.is_none());
+    Ok(())
+}
+
+#[test]
+fn review_reads_committed_bodies_without_touching_the_worktree(
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::process::Command;
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let path = Path::new("Chapters/test.md");
+    fs::create_dir(root.join("Chapters"))?;
+    assert!(review_history(root, path)?.is_empty());
+    assert!(!root.join(".git").exists());
+    let git = threadmark_core::git_store::GitStore::open(root)?;
+    assert!(review_history(root, path)?.is_empty());
+    for (key, value) in [
+        ("user.name", "Writer"),
+        ("user.email", "writer@example.org"),
+    ] {
+        assert!(Command::new("git")
+            .current_dir(root)
+            .args(["config", "--local", key, value])
+            .status()?
+            .success());
+    }
+    fs::write(root.join(path), "---\ntitle: Hidden\n---\nOld")?;
+    let first = git.snapshot("First")?;
+    fs::write(root.join(path), "New")?;
+    git.snapshot("Second")?;
+    fs::write(root.join(path), "Working copy")?;
+    let history = review_history(root, path)?;
+    assert_eq!(history.len(), 2);
+    assert_eq!(history[0].summary, "Second");
+    assert_eq!(history[1].id, first.to_string());
+    assert_eq!(review_body(root, path, &history[1].id)?, "Old");
+    assert!(review_body(root, path, "invalid").is_err());
+    assert_eq!(fs::read_to_string(root.join(path))?, "Working copy");
+    Ok(())
+}
+
+#[test]
+fn inline_scenes_share_one_chapter_and_preserve_metadata() -> Result<(), Box<dyn std::error::Error>>
+{
+    let tmp = tempfile::tempdir()?;
+    threadmark_core::Vault::init_with_example_chapter(tmp.path())?;
+    let mut vault = read_vault(tmp.path())?;
+    assert_eq!(vault.files.len(), 1);
+    let chapter = &mut vault.files[0];
+    assert_eq!(chapter.path, "Chapters/chapter-001.md");
+    let header = chapter
+        .original
+        .strip_suffix(&chapter.body)
+        .expect("header")
+        .to_owned();
+    assert!(header.contains("\nbeats:\n  - id: beat-001"));
+    assert!(header.contains("  - id: beat-002"));
+    let metadata = threadmark_core::parser::parse_chapter_frontmatter(&chapter.original)?
+        .expect("chapter metadata");
+    let goals = metadata.writing_goals.expect("example chapter goals");
+    assert_eq!(goals.words, Some(3000));
+    assert_eq!(goals.reading_time_seconds, Some(900));
+    assert!(!chapter.body.contains("writing_goals:"));
+    assert!(!chapter.body.contains("beats:"));
+    let body = "One scene.\n\n---\n\nAnother **scene**.\n\n---\n\nEnd.";
+    assert_eq!(chapter.save(body)?, 5);
+    let reopened = read_vault(tmp.path())?;
+    assert_eq!(reopened.files.len(), 1);
+    assert_eq!(reopened.files[0].original, format!("{header}{body}"));
+    assert_eq!(reopened.files[0].body, body);
+    assert_eq!(reopened.files[0].words, 5);
+    assert!(!tmp.path().join("Scenes").exists());
+    Ok(())
+}
+
+#[test]
+fn properties_and_prose_save_atomically() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    fs::create_dir(tmp.path().join("Chapters"))?;
+    let path = tmp.path().join("Chapters/test.md");
+    fs::write(&path, "\u{feff}First\r\n\r\n---\r\n\r\nSecond")?;
+    let mut vault = read_vault(tmp.path())?;
+    let file = &mut vault.files[0];
+    assert!(file.frontmatter.is_empty());
+    let yaml = "title: New # note\nwriting_goals:\n  words: 2400\ncustom: yes\n";
+    let body = "New **first**\n\n---\n\nSecond";
+    assert_eq!(file.write_document(body, Some(yaml))?, 3);
+    let disk = fs::read_to_string(&path)?;
+    assert_eq!(
+        disk,
+        format!(
+            "\u{feff}---\r\n{}---\r\n{}",
+            yaml.replace('\n', "\r\n"),
+            body.replace('\n', "\r\n")
+        )
+    );
+    let reopened = read_vault(tmp.path())?;
+    assert_eq!(reopened.files[0].frontmatter, yaml);
+    assert!(file
+        .write_document("Changed", Some("beats: invalid"))
+        .is_err());
+    assert_eq!(fs::read_to_string(&path)?, disk);
+    fs::write(&path, "External")?;
+    assert!(file.write_document("Changed", Some(yaml)).is_err());
+    assert_eq!(fs::read_to_string(path)?, "External");
+    Ok(())
+}

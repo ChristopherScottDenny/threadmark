@@ -74,21 +74,23 @@ fn init_usage_and_io_errors() {
 }
 
 #[test]
-fn example_scene_preserves_edits_on_reinitialization() {
+fn example_chapter_preserves_edits_on_reinitialization() {
     let root = temp("example");
     let args = [
         "init".as_ref(),
         root.as_os_str(),
-        "--with-example-scene".as_ref(),
+        "--with-example-chapter".as_ref(),
     ];
     assert!(run(&args).status.success());
-    let scene = root.join("Scenes/scene-001.md");
-    assert!(fs::read_to_string(&scene)
-        .unwrap()
-        .contains("chapter_id: chapter-001"));
-    assert!(root.join("Chapters/chapter-001.md").is_file());
-    fs::write(&scene, "My edits").unwrap();
+    let chapter = root.join("Chapters/chapter-001.md");
+    let content = fs::read_to_string(&chapter).unwrap();
+    assert!(content.contains("id: chapter-001"));
+    assert!(content.contains("\nbeats:\n  - id: beat-001"));
+    assert!(content.contains("  - id: beat-002"));
+    assert!(content.contains("doors.\n\n---\n\nRain"));
+    assert!(!root.join("Scenes").exists());
+    fs::write(&chapter, "My edits").unwrap();
     assert!(run(&args).status.success());
-    assert_eq!(fs::read_to_string(scene).unwrap(), "My edits");
+    assert_eq!(fs::read_to_string(chapter).unwrap(), "My edits");
     fs::remove_dir_all(root).unwrap();
 }
