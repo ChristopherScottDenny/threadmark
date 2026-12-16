@@ -40,7 +40,49 @@ use crate::error::{Result, ThreadmarkError};
 /// assert_eq!(count_words("can't 東京42").unwrap(), 3);
 /// ```
 pub fn count_words(markdown: &str) -> Result<usize> {
+    body_and_word_count(markdown).map(|(_, words)| words)
+}
+
+/// Return the Markdown body and its word count, excluding leading YAML from both.
+pub fn body_and_word_count(markdown: &str) -> Result<(&str, usize)> {
     let body = without_frontmatter(markdown)?;
+    Ok((body, count_body_words(body)))
+}
+
+/// Optional navigation fields from an existing vault document.
+#[derive(Clone, Default, Serialize)]
+pub struct Navigation {
+    /// Display name, falling back to the file name in the client.
+    pub title: Option<String>,
+    /// Stable document identifier.
+    pub id: Option<String>,
+    /// Sort order within the parent.
+    pub position: Option<i64>,
+}
+
+/// Read navigation fields and prose together so YAML is parsed only once.
+pub fn navigation_document(markdown: &str) -> Result<(Navigation, &str, usize)> {
+    let (meta, body) = split_frontmatter(markdown)?;
+    let navigation = meta
+        .map(|yaml| {
+            let field = |key: &str| {
+                yaml[key]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(str::to_owned)
+            };
+            Navigation {
+                title: field("title"),
+                id: field("id"),
+                position: yaml["position"].as_i64(),
+            }
+        })
+        .unwrap_or_default();
+    Ok((navigation, body, count_body_words(body)))
+}
+
+fn count_body_words(body: &str) -> usize {
     let mut count = 0;
     let mut in_word = false;
 
@@ -73,7 +115,7 @@ pub fn count_words(markdown: &str) -> Result<usize> {
         }
     }
 
-    Ok(count)
+    count
 }
 
 fn is_inline(tag: TagEnd) -> bool {
@@ -591,6 +633,59 @@ pub struct ChapterFrontmatter {
     pub tags: Option<Vec<String>>,
     /// Chapter summary.
     pub summary: Option<String>,
+    /// Chapter-wide story beats in position order.
+    pub beats: Option<Vec<Beat>>,
+    /// Optional word and reading-time targets for this chapter.
+    pub writing_goals: Option<crate::goals::ChapterGoals>,
+}
+
+/// A story beat within a chapter, independent of scene dividers.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Beat {
+    /// Stable identifier unique within this chapter.
+    pub id: String,
+    /// Short display title.
+    pub title: String,
+    /// Narrative intent.
+    pub description: String,
+    /// Chapter-wide ordering key.
+    pub position: i64,
+    /// Author-defined progress label.
+    pub status: String,
+}
+
+fn chapter_beats(yaml: &Yaml) -> Result<Option<Vec<Beat>>> {
+    let items = match frontmatter_field(yaml, "beats") {
+        None | Some(Yaml::Null) => return Ok(None),
+        Some(Yaml::Array(items)) => items,
+        _ => return Err(ThreadmarkError::Parse("beats must be a list".into())),
+    };
+    let mut beats = Vec::with_capacity(items.len());
+    let mut ids = HashSet::new();
+    for (index, item) in items.iter().enumerate() {
+        let required = |field: &str| {
+            optional_string(item, field)?.ok_or_else(|| {
+                ThreadmarkError::Parse(format!("beats[{index}].{field} must be a string"))
+            })
+        };
+        let id = required("id")?;
+        if id.trim().is_empty() || !ids.insert(id.clone()) {
+            return Err(ThreadmarkError::Parse(format!(
+                "Invalid or duplicate beat ID at beats[{index}]"
+            )));
+        }
+        beats.push(Beat {
+            id,
+            title: required("title")?,
+            description: required("description")?,
+            position: item["position"].as_i64().ok_or_else(|| {
+                ThreadmarkError::Parse(format!("beats[{index}].position must be an integer"))
+            })?,
+            status: required("status")?,
+        });
+    }
+    beats.sort_by_key(|beat| beat.position);
+    Ok(Some(beats))
 }
 
 /// Entity sheet metadata. Missing or null fields are represented by `None`.
@@ -624,6 +719,8 @@ pub fn parse_chapter_frontmatter(markdown: &str) -> Result<Option<ChapterFrontma
                 places: optional_strings(&yaml, "places")?,
                 tags: optional_strings(&yaml, "tags")?,
                 summary: optional_string(&yaml, "summary")?,
+                beats: chapter_beats(&yaml)?,
+                writing_goals: crate::goals::chapter_goals(&yaml)?,
             })
         })
         .transpose()

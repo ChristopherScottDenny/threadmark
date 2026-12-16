@@ -1,0 +1,28 @@
+{
+  "productName": "Threadmark",
+  "identifier": "com.christopherscottdenny.threadmark",
+  "build": {
+    "beforeDevCommand": "node scripts/onnx-runtime.mjs --prepare-runtime && pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "dmg", "msi", "nsis", "deb", "appimage"],
+    "category": "Productivity",
+    "shortDescription": "A local-first Markdown writing studio",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "app": {
+    "windows": [
+      { "title": "Threadmark", "width": 1000, "height": 760, "minWidth": 420 }
+    ]
+  }
+}

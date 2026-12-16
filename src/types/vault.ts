@@ -1,0 +1,50 @@
+export interface VaultSnapshot {
+  name: string
+  files: VaultFile[]
+  wpm: number
+}
+
+export interface VaultFile {
+  navigation: {
+    title: string | null
+    id: string | null
+    position: number | null
+  }
+  path: string
+  words: number
+  frontmatter: string
+  body: string
+}
+
+export interface Revision {
+  id: string
+  summary: string
+}
+
+export interface RevisionFile {
+  path: string
+  change: string
+}
+
+export interface RevisionPreview {
+  token: string
+  files: RevisionFile[]
+}
+
+export interface ModelStatus {
+  installed: boolean
+  runtime: boolean
+}
+
+export interface Finding {
+  name: string
+  kind: 'person' | 'place' | 'organization' | 'event' | 'object' | 'concept' | 'unknown'
+  known: boolean
+  count: number
+}
+
+export interface Analysis {
+  findings: Finding[]
+  gliner: boolean
+  warning: string | null
+}

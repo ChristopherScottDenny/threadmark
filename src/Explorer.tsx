@@ -1,0 +1,107 @@
+import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import type { VaultFile, VaultSnapshot } from './types/vault'
+
+export function manuscriptWords(files: VaultFile[]) {
+  return files.reduce((sum, file) => file.path.startsWith('Chapters/') ? sum + file.words : sum, 0)
+}
+
+export function title(file: VaultFile) {
+  return file.navigation.title ?? file.path.split('/').pop()!.replace(/\.md$/i, '')
+}
+
+interface Props {
+  vault: VaultSnapshot | null
+  active?: VaultFile
+  visible: boolean
+  sceneCount: number
+  jumpToScene: (scene: number) => void
+  select: (file: VaultFile) => void
+}
+
+function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'visible'>) {
+  if (!vault) return <>Open a vault to browse files.</>
+  if (!vault.files.length) return <>No Markdown files found.</>
+
+  function row(file: VaultFile) {
+    return <button key={file.path} title={file.path} aria-current={active === file ? 'page' : undefined}
+      onClick={() => select(file)}>
+      <span>{title(file)}</span><small>{file.words.toLocaleString()}</small>
+    </button>
+  }
+
+  // Sort a copy. The original array index identifies the file in save_file.
+  const sorted = [...vault.files].sort((a, b) =>
+    (a.navigation.position ?? Infinity) - (b.navigation.position ?? Infinity)
+    || a.path.localeCompare(b.path, undefined, { numeric: true }))
+  const folder = (prefix: string) => sorted.filter(file => file.path.startsWith(prefix + '/'))
+  const chapters = folder('Chapters')
+  return <>
+    {!!chapters.length && <details open>
+      <summary>Chapters</summary>
+      {chapters.map(chapter => {
+        const inline = chapter === active && sceneCount > 1 ? sceneCount : 0
+        return inline ? <details key={chapter.path} open>
+          <summary aria-label={'Toggle ' + title(chapter)}>{row(chapter)}</summary>
+          {Array.from({ length: inline }, (_, i) =>
+            <button key={i} onClick={() => jumpToScene(i)}>Scene {i + 1}</button>)}
+        </details> : row(chapter)
+      })}
+    </details>}
+    {!!folder('StoryBible').length && <details>
+      <summary>Story Bible</summary>
+      {['Characters', 'Places'].map(kind => {
+        const items = folder('StoryBible/' + kind)
+        return items.length ? <details key={kind} open>
+          <summary>{kind}</summary>
+          {items.map(row)}
+        </details> : null
+      })}
+    </details>}
+  </>
+}
+
+const widthKey = 'threadmark.explorer.width'
+export const Explorer = memo(function Explorer({ vault, visible, active, select, sceneCount, jumpToScene }: Props) {
+  const pane = useRef<HTMLElement>(null)
+  const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
+  const total = vault && manuscriptWords(vault.files)
+
+  function resize(value: number) {
+    const next = Math.min(420, Math.max(180, value))
+    setWidth(next)
+    localStorage.setItem(widthKey, String(next))
+  }
+
+  useLayoutEffect(() => {
+    if (!visible || !active) return
+    const button = pane.current?.querySelector('[aria-current]')
+    if (!button) return
+    for (let node = button.closest('details'); node; node = node.parentElement?.closest('details') ?? null) {
+      node.open = true
+    }
+    button.scrollIntoView({ block: 'nearest' })
+  }, [active, visible])
+
+  return <aside ref={pane} id="explorer" aria-label="File explorer" hidden={!visible}
+    style={{ '--width': width + 'px' } as CSSProperties}>
+    <h2>{vault?.name ?? 'File explorer'}</h2>
+    <nav aria-label="Vault files"><Tree vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+    <div id="manuscript-total">{total !== null && 'Manuscript · ' + words(total)}</div>
+    <div id="resize" role="separator" aria-label="Explorer width" aria-orientation="vertical"
+      aria-valuemin={180} aria-valuemax={420} aria-valuenow={width} tabIndex={0}
+      onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+      onPointerMove={e => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX - pane.current!.getBoundingClientRect().left)
+      }}
+      onKeyDown={e => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault()
+          resize(pane.current!.offsetWidth + (e.key === 'ArrowRight' ? 16 : -16))
+        }
+      }} />
+  </aside>
+})
+
+export function words(n: number) {
+  return n.toLocaleString() + (n === 1 ? ' word' : ' words')
+}

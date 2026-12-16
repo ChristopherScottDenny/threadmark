@@ -28,9 +28,19 @@ git switch --create feature/<short-description> origin/develop
 
 ## Releases
 
-1. Make sure `develop` is green and contains everything for the release.
+1. Set `[workspace.package].version` in the root `Cargo.toml` and run `pnpm version:sync` on the preparation branch. Include the manifest and lockfile updates in the PR to `develop`. Make sure `develop` is green.
 2. Open a pull request from `develop` into `main` and merge it with a **merge commit** (no squash or rebase, so `main` stays an ancestor-compatible history of `develop`).
-3. Tag the resulting `main` commit `vX.Y.Z` (for example `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`). The release workflow (`release.yml`, added later) triggers on `v*` tags.
+3. Tag the resulting `main` commit `vX.Y.Z` (for example `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`). The [release workflow](../.github/workflows/release-cli.yml) checks that the tag matches the workspace version and calls the [desktop workflow](../.github/workflows/release-desktop.yml). A single publish job uploads all 12 assets once every build succeeds.
+
+### Desktop distribution
+
+CI builds the same macOS, Windows and Linux installers without release credentials. Release signing is optional. Configure these GitHub Actions secrets for tag builds only. Never commit certificates or passwords.
+
+- **macOS** uses `APPLE_CERTIFICATE` (base64 Developer ID Application P12), `APPLE_CERTIFICATE_PASSWORD` and `APPLE_SIGNING_IDENTITY`. For notarization add `APPLE_ID`, `APPLE_PASSWORD` (app-specific) and `APPLE_TEAM_ID` together. Without credentials, the build uses an ad hoc signature for local testing. Use Developer ID signing and notarization for public Mac distribution. See [Tauri macOS signing](https://v2.tauri.app/distribute/sign/macos/).
+- **Windows** uses `WINDOWS_CERTIFICATE` (base64 PFX with an exportable signing key) and `WINDOWS_CERTIFICATE_PASSWORD`. The workflow imports it into the ephemeral runner's user certificate store, signs both installers and verifies their signatures. Without credentials the installers are unsigned. See [Tauri Windows signing](https://v2.tauri.app/distribute/sign/windows/).
+- **Linux** produces an AppImage and Debian package. No package signing is configured.
+
+The build rejects partial credential sets. Repository secrets are supplied only to the tag workflow, so restrict who may push release tags.
 
 ## Hotfixes
 

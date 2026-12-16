@@ -137,7 +137,7 @@ pub struct Vault {
 impl Vault {
     /// Initialize a new vault at the specified path.
     ///
-    /// Creates standard directories (Chapters, Scenes, StoryBible, .threadmark)
+    /// Creates standard directories (Chapters, StoryBible, .threadmark)
     /// and adds `.threadmark/` to `.gitignore` to exclude cache files from version control.
     ///
     /// Returns an error if directories cannot be created or `.gitignore` cannot be updated.
@@ -145,18 +145,20 @@ impl Vault {
         Self::init_with_options(path.as_ref(), false)
     }
 
-    /// Initializes a vault and adds a sample chapter and scene when missing.
-    pub fn init_with_example_scene(path: impl AsRef<std::path::Path>) -> error::Result<Self> {
+    /// Initializes a vault and adds a sample chapter with inline scenes when missing.
+    pub fn init_with_example_chapter(path: impl AsRef<std::path::Path>) -> error::Result<Self> {
         Self::init_with_options(path.as_ref(), true)
     }
 
-    fn init_with_options(root: &std::path::Path, with_example_scene: bool) -> error::Result<Self> {
+    fn init_with_options(
+        root: &std::path::Path,
+        with_example_chapter: bool,
+    ) -> error::Result<Self> {
         use std::fs;
 
         fs::create_dir_all(root)?;
         for directory in [
             "Chapters",
-            "Scenes",
             "StoryBible/Characters",
             "StoryBible/Places",
             ".threadmark",
@@ -166,8 +168,8 @@ impl Vault {
 
         ensure_cache_is_ignored(root)?;
 
-        if with_example_scene {
-            create_example_scene(root)?;
+        if with_example_chapter {
+            create_example_chapter(root)?;
         }
 
         Ok(Self {
@@ -181,13 +183,36 @@ impl Vault {
     }
 }
 
-fn create_example_scene(root: &std::path::Path) -> error::Result<()> {
-    const CONTENT: &str = "---\nid: scene-001\ntitle: The Arrival\nchapter_id: chapter-001\nposition: 1\nsynopsis: Nolan arrives at the station and notices something unusual.\nbeats:\n  - id: beat-001\n    title: Establish the setting\n    description: Introduce the station and atmosphere.\n    position: 1\n    status: revised\n  - id: beat-002\n    title: The missed calls\n    description: Nolan discovers three calls from Adrian.\n    position: 2\n    status: drafted\n---\n\nThe station was nearly empty when Nolan stepped through the doors.\n\nRain collected against the glass, blurring the lights of the city beyond.\n";
-    let chapter_path = root.join("Chapters/chapter-001.md");
-    let chapter = "---\nid: chapter-001\ntitle: The Arrival\nposition: 1\nsynopsis: Nolan reaches the city and begins his search.\n---\n";
-    create_file_if_missing(&chapter_path, chapter.as_bytes())?;
-    create_file_if_missing(&root.join("Scenes/scene-001.md"), CONTENT.as_bytes())?;
-    Ok(())
+fn create_example_chapter(root: &std::path::Path) -> error::Result<()> {
+    let chapter = "---
+id: chapter-001
+title: The Arrival
+position: 1
+summary: Nolan reaches the city and begins his search.
+beats:
+  - id: beat-001
+    title: Establish the setting
+    description: Introduce the station and atmosphere.
+    position: 1
+    status: revised
+  - id: beat-002
+    title: The missed calls
+    description: Nolan discovers three calls from Adrian.
+    position: 2
+    status: drafted
+writing_goals:
+  words: 3000
+  reading_time_seconds: 900
+---
+
+The station was nearly empty when Nolan stepped through the doors.
+
+---
+
+Rain collected against the glass, blurring the lights of the city beyond.
+Nolan checked his phone. Three missed calls from Adrian.
+";
+    create_file_if_missing(&root.join("Chapters/chapter-001.md"), chapter.as_bytes())
 }
 
 fn create_file_if_missing(path: &std::path::Path, contents: &[u8]) -> error::Result<()> {

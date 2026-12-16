@@ -14,7 +14,7 @@ use tracing_appender::{
 use tracing_subscriber::EnvFilter;
 
 const HELP: &str = "\
-Usage: threadmark init <path> [--with-example-scene]
+Usage: threadmark init <path> [--with-example-chapter]
        threadmark stats [--json] [<file>|-]
        threadmark logs
        threadmark goal <show|set|clear> <vault> [options]
@@ -252,16 +252,16 @@ fn init(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
     if path.to_str().is_some_and(|p| p.starts_with('-')) && path != "-" {
         return Err((2, format!("unknown option {path:?}")));
     }
-    let with_example_scene = match args.next() {
+    let with_example_chapter = match args.next() {
         None => false,
-        Some(flag) if flag == "--with-example-scene" => true,
+        Some(flag) if flag == "--with-example-chapter" => true,
         Some(other) => return Err((2, format!("unexpected argument {other:?}"))),
     };
     if args.next().is_some() {
         return Err((2, "unexpected extra argument".into()));
     }
-    let vault = if with_example_scene {
-        threadmark_core::Vault::init_with_example_scene(&path)
+    let vault = if with_example_chapter {
+        threadmark_core::Vault::init_with_example_chapter(&path)
     } else {
         threadmark_core::Vault::init(&path)
     }

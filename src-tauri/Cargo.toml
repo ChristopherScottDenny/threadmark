@@ -1,0 +1,32 @@
+[workspace]
+
+[package]
+name = "threadmark-desktop"
+version = "0.1.0"
+edition = "2021"
+authors = ["Christopher Denny"]
+description = "A local-first Markdown writing studio"
+license = "MIT"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+threadmark-core = { path = "../crates/core", features = ["gline-ner"] }
+ort = { version = "=2.0.0-rc.9", default-features = false, features = ["load-dynamic"] }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+rfd = "0.15"
+tempfile = "3"
+
+# AppKit menu creation must run on the process main thread.
+[[test]]
+name = "macos_menu"
+harness = false
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
+serde_json = "1"

@@ -12,11 +12,12 @@
 Currently in **v0.1 (Rust Core Engine)**. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`AGENTS.md`](AGENTS.md) for architecture details.
 
 Initialize a project with the standard folder layout, or include a sample
-chapter and a scene with populated beat metadata:
+chapter with two inline scenes, a YAML `beats` list, and example
+`writing_goals` of 3,000 words and 900 seconds of reading time:
 
 ```bash
 threadmark init ./my-novel
-threadmark init ./my-novel --with-example-scene
+threadmark init ./my-novel --with-example-chapter
 ```
 
 ## Install the CLI
@@ -32,12 +33,99 @@ on the [GitHub Releases page](https://github.com/ChristopherScottDenny/threadmar
 For a new version, publish `threadmark-core` first and then `threadmark-cli`
 with `cargo publish -p threadmark-core` and `cargo publish -p threadmark-cli`.
 
-The example option creates `Chapters/chapter-001.md` and
-`Scenes/scene-001.md` when those files do not already exist.
+The example option creates `Chapters/chapter-001.md` only if missing.
+Each chapter holds its prose beneath optional YAML frontmatter. Press Enter
+twice or use **Insert scene break** to start the next scene. Threadmark
+writes a standalone `---` surrounded by blank lines. The explorer lists
+scenes under the open chapter. Selecting a scene moves the caret without
+saving or opening another file. Beats belong to the chapter and stay out of the
+editor, word count, and prose diff.
 
 ```bash
 cargo test --workspace
 ```
+
+## Desktop UI
+
+Run `pnpm install --frozen-lockfile` and `pnpm tauri dev` for the desktop app.
+Use `pnpm dev` for a browser preview with a local draft.
+
+React owns the application layout, explorer, command palette, dialogs and
+status bar. Each mounted `EditorPane` hosts one Milkdown Crepe editor.
+Keep document changes, selection and undo history inside Crepe. Use the
+editor handle for saves and formatting commands. The Rust backend manages
+vault access and YAML frontmatter.
+
+The centered title shows the current document. Use the left and right
+sidebar icons for the explorer and properties. Open **More actions** (…)
+for file commands, Git review, and theme switching. Press **Cmd+Shift+P**
+on Mac or **Ctrl+Shift+P** elsewhere to search the command palette.
+
+The footer shows save status, live word count, chapter word goal when set,
+and estimated reading time rounded up to whole minutes. Reading speed comes
+from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
+The header and footer fade as you type. Move the pointer to reveal them.
+
+### Document properties
+
+Open a chapter or Story Bible sheet and choose the right sidebar icon
+or **Toggle document properties** in the command palette. Edit chapter details, writing
+goals and beats in the right sidebar. List fields take one entry per line.
+**Reset properties** drops pending metadata edits and keeps your prose edits.
+Closing the sidebar retains changes. Save with Cmd+S or Ctrl+S, or switch files
+to save both together. Editing properties may reformat YAML. Prose-only edits
+keep the original frontmatter formatting.
+
+### Save a revision
+
+Choose **More actions → Save revision** or search for **commit** in the
+command palette. On macOS, **File → Save Revision** opens the same dialog.
+Threadmark saves pending file and property edits before showing the changes.
+If the vault has no repository, **Start local history** initializes Git there.
+
+Review the list of new, edited, and removed files, give the revision a name,
+and optionally describe what changed. **Save revision** creates one local
+Git commit on the current branch. The name becomes its subject and the
+description becomes its message body. Threadmark uses your Git identity,
+falling back to `Threadmark Writer <writer@threadmark.local>` if unavailable.
+
+The desktop revision includes Markdown files directly under `Chapters/`,
+`StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml`.
+It excludes the local draft, cache, and unrelated files. No push occurs.
+Finish staged or conflicting changes in Git before saving a revision.
+Use **Refresh** if files changed while you were writing the description.
+
+### Review a manuscript against Git
+
+Open a vault file and choose **More actions → Review changes** or search for
+**diff** in the command palette. Pick a Git revision to compare its body with the current editor,
+including unsaved edits. The list follows first-parent history at the current
+path and collapses consecutive identical file versions.
+
+Red strikethrough shows the committed text and green shows the working text.
+Use **Previous** and **Next** to inspect Milkdown changes. **Keep** leaves
+the working text intact. **Revert** marks a change for restoration from Git.
+Apply the selected reverts as one undoable edit, or press Escape to cancel.
+Unmarked changes stay as written. The usual save behavior preserves the
+current YAML header. Review never checks out, stages or commits files.
+
+## Desktop packaging
+
+With [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) installed,
+run `pnpm install --frozen-lockfile` and `pnpm build:desktop`. The local
+build uses the host platform and writes to `src-tauri/target/release/bundle/`.
+The PR checklist compiles the optimized desktop binary. CI also builds and
+checks these release artifacts.
+
+| Platform | Release assets |
+| --- | --- |
+| macOS Apple Silicon and Intel | App bundle in a ZIP and DMG for each architecture |
+| Windows x64 | MSI and NSIS setup EXE |
+| Linux x64 | AppImage and DEB |
+
+Run `pnpm version:check` to check the workspace and desktop versions.
+See [release preparation and signing](docs/GIT_WORKFLOW.md#releases) for
+version updates, optional credentials and tag publication.
 
 ## Pull request checks
 
@@ -49,8 +137,24 @@ scripts/pr-checklist.sh
 
 The script scans changes against `origin/develop` by default. Use
 `--base-ref origin/main` for hotfix pull requests. It requires `cargo-llvm-cov`,
-`cargo-deny`, and `gitleaks`; frontend checks run automatically when a
-`package.json` is present.
+`cargo-deny`, `gitleaks`, Node.js, pnpm, and the native Tauri build dependencies.
+The checklist installs Playwright Chromium unless you set `PW_CHANNEL=chrome`
+to use an installed Chrome browser.
+
+CI and the local checklist require **85% line coverage independently** for
+each component. To run a single coverage check, use the commands below.
+For UI coverage, first run `pnpm install --frozen-lockfile` and
+`pnpm exec playwright install chromium`.
+
+| Component | Command | HTML report under `target/pr-checklist/` |
+| --- | --- | --- |
+| Rust core and CLI | `cargo llvm-cov --workspace --locked --html --output-dir target/pr-checklist/coverage-report --fail-under-lines 85` | `coverage-report/html/index.html` |
+| Desktop | `scripts/desktop-coverage.sh` | `desktop-coverage/html/index.html` |
+| TypeScript UI | `pnpm coverage:ui` | `ui-coverage/html/index.html` |
+
+The desktop job runs on macOS so the native menu is included. UI coverage
+uses Istanbul with Playwright. The normal dev server and production bundle
+do not include instrumentation.
 
 ## Initialize a vault
 
@@ -94,10 +198,35 @@ do not include manuscript text or Git snapshot messages. If neither location
 can be opened, diagnostics fall back to stderr. Search the JSON files with tools
 such as `rg`.
 
-## Experimental NER
+## Chapter analysis on desktop
 
-Build with the optional `gline-ner` feature to run local GLiNER inference. The
-default build does not compile the inference dependencies. Threadmark does not
+Open a chapter and select **Entities** in the right sidebar, then **Analyze
+chapter**. Alternatively, search for **Analyze chapter** in the command
+palette. This manual scan uses the current editor prose, including unsaved
+changes, without sending YAML or Markdown formatting to the extractor.
+Results group known names and aliases from the Story Bible and list new
+discoveries with mention counts. Editing marks the previous results as
+outdated. Analysis does not change files, create links or run as you type.
+
+The dictionary is always available. Choose **More actions → Entity model
+settings → Download GLiNER** to add local inference. This downloads the
+[quantized GLiNER Small v2.1 model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
+(about 192 MB) into the application's local data folder under `models/`.
+Both files are verified against pinned SHA-256 hashes. No manuscript data is
+sent. Run **Analyze chapter** again after installation. If the model fails,
+the dictionary remains available and settings offer reinstallation.
+
+Desktop builds enable the core `gline-ner` feature. Use `pnpm build:desktop`
+for release packaging. The build and development scripts use curl to cache
+Microsoft's pinned ONNX Runtime 1.20.1 NuGet package under the ignored
+`src-tauri/runtime/` directory. The installer includes the target's native
+library and notices. Model weights are downloaded separately by the user.
+The CLI uses its own settings and model paths.
+
+## Experimental CLI NER
+
+Build the CLI with the optional `gline-ner` feature to run local GLiNER inference. The
+default build does not compile the inference dependencies. The CLI does not
 bundle or automatically download model assets.
 
 Download the tokenizer and quantized GLiNER small v2.1 ONNX model into the

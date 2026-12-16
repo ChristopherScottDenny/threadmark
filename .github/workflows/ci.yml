@@ -116,13 +116,13 @@ jobs:
         if: steps.check_fe.outputs.exists == 'true'
         uses: pnpm/action-setup@v6
         with:
-          version: 9
+          version: 12.23.0
 
       - name: Setup Node.js
         if: steps.check_fe.outputs.exists == 'true'
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: "pnpm"
 
       - name: Install dependencies
@@ -137,10 +137,49 @@ jobs:
         if: steps.check_fe.outputs.exists == 'true'
         run: pnpm build
 
+      - name: Install Playwright Chromium and system dependencies
+        if: steps.check_fe.outputs.exists == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Browser UI tests and coverage (85% lines)
+        if: steps.check_fe.outputs.exists == 'true'
+        run: pnpm coverage:ui
+
+      - name: Upload UI coverage
+        if: always() && steps.check_fe.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-coverage-report
+          path: target/pr-checklist/ui-coverage/html
+          if-no-files-found: error
+
+  desktop-tests:
+    name: Tauri desktop tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - name: Desktop tests and coverage (85% lines)
+        run: scripts/desktop-coverage.sh
+      - name: Upload desktop coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-coverage-report
+          path: target/pr-checklist/desktop-coverage
+          if-no-files-found: error
+
+  desktop-packages:
+    uses: ./.github/workflows/release-desktop.yml
+
   ci-success:
     name: ci-success
     if: always()
-    needs: [rust-core, rust-audit, rust-coverage, frontend-check]
+    needs: [rust-core, rust-audit, rust-coverage, frontend-check, desktop-tests, desktop-packages]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all jobs succeeded

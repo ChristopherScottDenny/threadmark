@@ -1,0 +1,388 @@
+mod analysis;
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+use threadmark_core::parser::{body_and_word_count, navigation_document, Navigation};
+
+#[derive(Clone, serde::Serialize)]
+struct VaultSnapshot {
+    #[serde(skip)]
+    root: PathBuf,
+    name: String,
+    files: Vec<VaultFile>,
+    wpm: f64,
+}
+
+#[derive(Clone, serde::Serialize)]
+struct VaultFile {
+    #[serde(skip)]
+    disk_path: PathBuf,
+    #[serde(skip)]
+    original: String,
+    frontmatter: String,
+    navigation: Navigation,
+    path: String,
+    words: usize,
+    body: String,
+}
+
+fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
+    let root = root.canonicalize().map_err(|e| e.to_string())?;
+    let mut files = Vec::new();
+    let mut found = false;
+    if root.join("StoryBible").is_symlink() {
+        return Err("Cannot read linked folder StoryBible".into());
+    }
+    for folder in ["Chapters", "StoryBible/Characters", "StoryBible/Places"] {
+        let dir = root.join(folder);
+        if dir.is_symlink() {
+            return Err(format!("Cannot read linked folder {folder}"));
+        }
+        if !dir.try_exists().map_err(|e| e.to_string())? {
+            continue;
+        }
+        found = true;
+        for entry in fs::read_dir(dir).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            if !entry.file_type().map_err(|e| e.to_string())?.is_file()
+                || !entry
+                    .path()
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+            {
+                continue;
+            }
+            let path = format!("{folder}/{}", entry.file_name().to_string_lossy());
+            let original = fs::read_to_string(entry.path()).map_err(|e| format!("{path}: {e}"))?;
+            let text = original.trim_start_matches('\u{feff}');
+            let (navigation, body, words) =
+                navigation_document(text).map_err(|e| format!("{path}: {e}"))?;
+            let mut header = text[..text.len() - body.len()].split_inclusive('\n');
+            header.next();
+            header.next_back();
+            files.push(VaultFile {
+                frontmatter: header.collect::<String>().replace("\r\n", "\n"),
+                navigation,
+                path,
+                words,
+                body: body.to_owned(),
+                original,
+                disk_path: entry.path(),
+            });
+        }
+    }
+    if !found {
+        return Err("Choose a vault containing Chapters or StoryBible.".into());
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(VaultSnapshot {
+        name: root
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
+        files,
+        wpm: threadmark_core::goals::reading_speed(&root)
+            .unwrap_or(threadmark_core::goals::DEFAULT_WPM),
+        root,
+    })
+}
+
+type VaultState = Mutex<Option<VaultSnapshot>>;
+
+impl VaultFile {
+    fn save(&mut self, body: &str) -> Result<usize, String> {
+        self.write_document(body, None)
+    }
+
+    fn write_document(&mut self, body: &str, metadata: Option<&str>) -> Result<usize, String> {
+        let path = &self.disk_path;
+        let dir = path.parent().ok_or("Missing vault directory")?;
+        let verify = || -> Result<(), String> {
+            if path.canonicalize().as_ref().ok() != Some(path)
+                || fs::read_to_string(path).as_ref().ok() != Some(&self.original)
+            {
+                return Err(
+                    "File changed or moved on disk. Copy your edits before reopening.".into(),
+                );
+            }
+            Ok(())
+        };
+        verify()?;
+        let permissions = fs::metadata(path).map_err(|e| e.to_string())?.permissions();
+        if permissions.readonly() {
+            return Err("File is read-only".into());
+        }
+
+        let newline = if self.original.contains("\r\n") {
+            "\r\n"
+        } else {
+            "\n"
+        };
+        let mut text = if let Some(yaml) = metadata {
+            let bom = if self.original.starts_with('\u{feff}') {
+                "\u{feff}"
+            } else {
+                ""
+            };
+            let yaml = yaml.replace("\r\n", "\n").replace('\n', newline);
+            format!(
+                "{bom}---{newline}{yaml}{}---{newline}",
+                if yaml.ends_with('\n') { "" } else { newline }
+            )
+        } else {
+            self.original[..self.original.len() - self.body.len()].to_owned()
+        };
+        if text.ends_with("---") || text.ends_with("...") {
+            text.push_str(newline);
+        }
+        let prefix = text.len();
+        if body == self.body {
+            text.push_str(body);
+        } else {
+            text.push_str(&body.replace("\r\n", "\n").replace('\n', newline));
+        }
+        let document = text.trim_start_matches('\u{feff}');
+        let (navigation, parsed, words) =
+            navigation_document(document).map_err(|e| e.to_string())?;
+        if metadata.is_some() {
+            use threadmark_core::parser::{parse_chapter_frontmatter, parse_entity_frontmatter};
+            if self.path.starts_with("Chapters/") {
+                parse_chapter_frontmatter(document).map_err(|e| e.to_string())?;
+            } else {
+                parse_entity_frontmatter(document).map_err(|e| e.to_string())?;
+            }
+        }
+        if parsed != &text[prefix..] {
+            return Err("Edit would introduce new YAML frontmatter".into());
+        }
+
+        let mut tmp = tempfile::NamedTempFile::new_in(dir).map_err(|e| e.to_string())?;
+        tmp.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        tmp.as_file()
+            .set_permissions(permissions)
+            .map_err(|e| e.to_string())?;
+        tmp.as_file().sync_all().map_err(|e| e.to_string())?;
+        verify()?;
+        tmp.persist(path).map_err(|e| e.to_string())?;
+        if let Some(yaml) = metadata {
+            self.frontmatter = yaml.to_owned();
+        }
+        self.navigation = navigation;
+        self.body = parsed.to_owned();
+        self.original = text;
+        self.words = words;
+        Ok(words)
+    }
+}
+
+#[tauri::command]
+async fn save_properties(
+    state: tauri::State<'_, VaultState>,
+    index: usize,
+    body: Option<String>,
+    frontmatter: String,
+) -> Result<VaultFile, String> {
+    let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+    let file = guard
+        .as_mut()
+        .and_then(|vault| vault.files.get_mut(index))
+        .ok_or("Select a vault file first")?;
+    let prose = body.unwrap_or_else(|| file.body.clone());
+    file.write_document(&prose, Some(&frontmatter))?;
+    Ok(file.clone())
+}
+
+#[tauri::command]
+async fn save_file(
+    state: tauri::State<'_, VaultState>,
+    index: usize,
+    body: String,
+) -> Result<usize, String> {
+    save_selected(&state, index, &body)
+}
+
+fn save_selected(state: &VaultState, index: usize, body: &str) -> Result<usize, String> {
+    state
+        .lock()
+        .map_err(|_| "Vault unavailable")?
+        .as_mut()
+        .and_then(|vault| vault.files.get_mut(index))
+        .ok_or("Select a vault file first")?
+        .save(body)
+}
+
+#[derive(serde::Serialize)]
+struct Revision {
+    id: String,
+    summary: String,
+}
+
+fn history_target(state: &VaultState, index: usize) -> Result<(PathBuf, PathBuf), String> {
+    let guard = state.lock().map_err(|_| "Vault unavailable")?;
+    let vault = guard.as_ref().ok_or("Open a vault first")?;
+    let file = vault.files.get(index).ok_or("Select a vault file first")?;
+    Ok((vault.root.clone(), PathBuf::from(&file.path)))
+}
+
+fn review_history(root: &Path, path: &Path) -> Result<Vec<Revision>, String> {
+    if !root.join(".git").exists() {
+        return Ok(Vec::new());
+    }
+    threadmark_core::git_store::GitStore::open_existing(root)
+        .and_then(|git| git.file_history(path))
+        .map(|entries| {
+            entries
+                .into_iter()
+                .map(|(id, summary)| Revision { id, summary })
+                .collect()
+        })
+        .map_err(|e| e.to_string())
+}
+
+fn review_body(root: &Path, path: &Path, revision: &str) -> Result<String, String> {
+    let text = threadmark_core::git_store::GitStore::open_existing(root)
+        .and_then(|git| git.historical_file(path, revision))
+        .map_err(|e| e.to_string())?;
+    body_and_word_count(text.trim_start_matches('\u{feff}'))
+        .map(|(body, _)| body.to_owned())
+        .map_err(|e| e.to_string())
+}
+
+fn revision_root(state: &VaultState) -> Result<PathBuf, String> {
+    state
+        .lock()
+        .map_err(|_| "Vault unavailable")?
+        .as_ref()
+        .map(|vault| vault.root.clone())
+        .ok_or_else(|| "Open a vault first.".to_owned())
+}
+
+#[tauri::command]
+async fn preview_revision(
+    state: tauri::State<'_, VaultState>,
+    initialize: bool,
+) -> Result<Option<threadmark_core::git_store::RevisionPreview>, String> {
+    let root = revision_root(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        use threadmark_core::git_store::GitStore;
+        let store = if initialize {
+            GitStore::open(&root)
+        } else if root.join(".git").exists() {
+            GitStore::open_existing(&root)
+        } else {
+            return Ok(None);
+        };
+        store
+            .and_then(|git| git.preview_revision())
+            .map(Some)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_revision(
+    state: tauri::State<'_, VaultState>,
+    token: String,
+    message: String,
+) -> Result<String, String> {
+    let root = revision_root(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        threadmark_core::git_store::GitStore::open_existing(&root)
+            .and_then(|git| git.save_revision(&token, &message))
+            .map(|id| id.to_string())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn file_history(
+    state: tauri::State<'_, VaultState>,
+    index: usize,
+) -> Result<Vec<Revision>, String> {
+    let (root, path) = history_target(&state, index)?;
+    tauri::async_runtime::spawn_blocking(move || review_history(&root, &path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn revision_body(
+    state: tauri::State<'_, VaultState>,
+    index: usize,
+    revision: String,
+) -> Result<String, String> {
+    let (root, path) = history_target(&state, index)?;
+    tauri::async_runtime::spawn_blocking(move || review_body(&root, &path, &revision))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// The folder is supplied by the native picker, never by a webview path.
+type FolderChoice =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>;
+struct FolderPicker(Box<dyn Fn(rfd::AsyncFileDialog) -> FolderChoice + Send + Sync>);
+
+#[tauri::command]
+async fn open_vault(
+    state: tauri::State<'_, VaultState>,
+    picker: tauri::State<'_, FolderPicker>,
+) -> Result<Option<VaultSnapshot>, String> {
+    let dialog = rfd::AsyncFileDialog::new().set_title("Open Threadmark vault");
+    let folder = (picker.0)(dialog).await;
+    select_vault(&state, folder.as_ref().map(|handle| handle.path()))
+}
+
+fn select_vault(
+    state: &VaultState,
+    folder: Option<&Path>,
+) -> Result<Option<VaultSnapshot>, String> {
+    let Some(folder) = folder else {
+        return Ok(None);
+    };
+    let vault = read_vault(folder)?;
+    *state.lock().map_err(|_| "Vault unavailable")? = Some(vault.clone());
+    Ok(Some(vault))
+}
+
+#[cfg(target_os = "macos")]
+pub mod macos;
+
+fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+    builder
+        .manage(VaultState::default())
+        .manage(analysis::Engine::default())
+        .invoke_handler(tauri::generate_handler![
+            analysis::model_status,
+            analysis::install_model,
+            analysis::analyze_chapter,
+            open_vault,
+            save_file,
+            save_properties,
+            preview_revision,
+            save_revision,
+            file_history,
+            revision_body
+        ])
+}
+
+pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(macos::menu).on_menu_event(macos::handle);
+    configure(builder)
+        .manage(ureq::Agent::new())
+        .manage(FolderPicker(Box::new(|dialog| {
+            Box::pin(dialog.pick_folder())
+        })))
+}
+
+#[cfg(test)]
+mod tests;

@@ -6,8 +6,6 @@ my-novel/
 ├── book.yaml                  # Optional chapter ordering & export metadata
 ├── Chapters/
 │   └── chapter-001.md
-├── Scenes/
-│   └── scene-001.md
 ├── StoryBible/
 │   ├── Characters/
 │   │   └── elena-rostova.md
@@ -20,7 +18,7 @@ my-novel/
 ## 2. Markdown YAML Frontmatter Schemas
 
 ### Chapter (`Chapters/*.md`)
-```yaml
+```markdown
 ---
 id: chapter-001
 title: The Arrival
@@ -34,23 +32,6 @@ places:
 tags:
   - act-1
 summary: Elena arrives in Blackwood Harbor searching for Captain Vance.
-writing_goals:
-  words: 3000
-  reading_time_seconds: 900
----
-```
-
-Chapters are metadata records. Their stable `id` determines their identity;
-`position` determines their order. Scenes refer to chapters by ID.
-
-### Scene (`Scenes/*.md`)
-```yaml
----
-id: scene-001
-title: The Arrival
-chapter_id: chapter-001
-position: 1
-synopsis: Nolan arrives at the station and notices something unusual.
 beats:
   - id: beat-001
     title: Establish the setting
@@ -59,18 +40,34 @@ beats:
     status: revised
   - id: beat-002
     title: The missed calls
-    description: Nolan discovers three calls from Adrian.
+    description: Elena discovers three calls from Captain Vance.
     position: 2
     status: drafted
+writing_goals:
+  words: 3000
+  reading_time_seconds: 900
 ---
 
-The station was nearly empty when Nolan stepped through the doors.
+The station was nearly empty when Elena stepped through the doors.
+
+---
+
+Rain collected against the glass.
 ```
 
-Scene `position` orders scenes within their chapter. Beat `position` orders
-beats within their scene. Suggested beat statuses are `planned`, `drafted`, and
-`revised`; status remains plain text so projects can use their own labels. Beat
-IDs are unique within a scene. The scene body remains ordinary Markdown prose.
+Each chapter contains its own prose. Its stable `id` identifies the chapter
+and `position` determines chapter order. Only the opening YAML block is
+metadata. The body starts with scene 1. A top-level Markdown thematic break
+(written as `---` with blank lines on both sides) starts the next scene.
+Blank lines prevent Markdown from interpreting the dashes as a heading
+underline. Rules inside code blocks or blockquotes do not split scenes.
+Scene numbers follow reading order and are not persistent IDs.
+
+Chapter frontmatter can include a `beats` sequence. Each beat has a stable
+`id` unique within its chapter, a `title`, a `description`, a numeric
+`position` for chapter-wide ordering, and a free-text `status` such as
+`planned`, `drafted`, or `revised`. Beat positions are independent of scene
+numbers. Adding a scene break leaves the beat list unchanged.
 
 ### Manuscript goals (`book.yaml`)
 
@@ -115,7 +112,7 @@ type: person # person | place | organization | event | object | concept | unknow
 aliases:
   - Elena
   - Rostova
-first_appearance: "[[scene-001]]"
+first_appearance: "[[chapter-001]]"
 tags:
   - protagonist
 ---
