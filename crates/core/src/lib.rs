@@ -79,6 +79,10 @@ pub mod error {
         /// The cache is unusable and must be rebuilt from Markdown
         #[error("Cache error: {0}")]
         Cache(String),
+        /// Local NER model loading or inference error
+        #[cfg(feature = "gline-ner")]
+        #[error("NER error: {0}")]
+        Ner(String),
     }
 
     /// Result type for Threadmark operations.
@@ -88,6 +92,14 @@ pub mod error {
 /// Markdown parsing and analysis utilities.
 pub mod parser;
 
+#[cfg(any(test, feature = "gline-ner"))]
+#[path = "ner/chunk.rs"]
+mod chunk;
+
+/// Optional GLiNER-based named entity extraction.
+#[cfg(feature = "gline-ner")]
+pub mod ner;
+
 /// Portable writing goals and derived progress.
 pub mod goals;
 
@@ -96,6 +108,12 @@ pub mod normalize;
 
 /// Entity kinds, registry, and resolution.
 pub mod entity;
+
+/// Entity mention extraction APIs and the deterministic fallback.
+pub mod extractor;
+
+/// User-level Threadmark settings.
+pub mod settings;
 
 /// User corrections stored in Markdown frontmatter.
 pub mod corrections;

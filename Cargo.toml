@@ -13,7 +13,6 @@ authors = ["Christopher Denny"]
 repository = "https://github.com/ChristopherScottDenny/threadmark"
 
 [workspace.dependencies]
-anyhow = "1.0"
 thiserror = "2.0"
 tracing = "0.1"
 tracing-appender = "0.2"
@@ -25,3 +24,6 @@ git2 = "0.21"
 walkdir = "2.5"
 pulldown-cmark = "0.13.6"
 yaml-rust2 = "0.13"
+gline-rs = { version = "1.1", features = ["load-dynamic"] }
+orp = "1.0.0"
+toml = "1.2.1"

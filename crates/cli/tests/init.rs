@@ -72,3 +72,23 @@ fn init_usage_and_io_errors() {
     assert_eq!(out.status.code(), Some(1));
     fs::remove_file(&file).unwrap();
 }
+
+#[test]
+fn example_scene_preserves_edits_on_reinitialization() {
+    let root = temp("example");
+    let args = [
+        "init".as_ref(),
+        root.as_os_str(),
+        "--with-example-scene".as_ref(),
+    ];
+    assert!(run(&args).status.success());
+    let scene = root.join("Scenes/scene-001.md");
+    assert!(fs::read_to_string(&scene)
+        .unwrap()
+        .contains("chapter_id: chapter-001"));
+    assert!(root.join("Chapters/chapter-001.md").is_file());
+    fs::write(&scene, "My edits").unwrap();
+    assert!(run(&args).status.success());
+    assert_eq!(fs::read_to_string(scene).unwrap(), "My edits");
+    fs::remove_dir_all(root).unwrap();
+}

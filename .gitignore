@@ -2,6 +2,7 @@
 node_modules/
 dist/
 .threadmark/
+/models/
 .DS_Store
 *.swp
 .env
