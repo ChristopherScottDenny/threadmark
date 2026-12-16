@@ -20,6 +20,7 @@ Usage: threadmark init <path> [--with-example-scene]
        threadmark goal <show|set|clear> <vault> [options]
        threadmark index <rebuild|status> <vault> [--json]
        threadmark history <status|diff|snapshot> [--vault <path>] [-m <message>]
+       threadmark ner <markdown-file> [--json]
 
 Rebuild or inspect the disposable cache (.threadmark/index.sqlite). Rebuilding
 only reads Markdown; correction conflicts and unparsable documents are reported
@@ -146,6 +147,7 @@ fn run() -> Result<(), (u8, String)> {
         Some(command) if command == "init" => init(args),
         Some(command) if command == "index" => index(args),
         Some(command) if command == "history" => history(args),
+        Some(command) if command == "ner" => ner(args),
         Some(command) if command == "logs" => {
             if args.next().is_some() {
                 return Err((2, "logs does not accept arguments".into()));
@@ -156,6 +158,87 @@ fn run() -> Result<(), (u8, String)> {
             }
         }
         Some(command) => Err((2, format!("unknown command {:?}; use --help", command))),
+    }
+}
+
+fn ner(mut args: impl Iterator<Item = OsString>) -> Result<(), (u8, String)> {
+    use threadmark_core::{
+        extractor::{DictionaryExtractor, EntityExtractor},
+        settings::{EntityExtractionBackend, Settings},
+    };
+
+    let Some(first) = args.next() else {
+        return Err((2, "usage: threadmark ner <markdown-file> [--json]".into()));
+    };
+    if first == "--help" || first == "-h" {
+        return print_output("Usage: threadmark ner <markdown-file> [--json]\n\nExtracts entities from the Markdown body using the backend in the user settings file.");
+    }
+    let path = Path::new(&first);
+    let mut json = false;
+    for argument in args {
+        if argument == "--json" && !json {
+            json = true;
+        } else {
+            return Err((2, format!("unexpected NER argument {argument:?}")));
+        }
+    }
+    let markdown = fs::read_to_string(path)
+        .map_err(|error| (1, format!("cannot read {}: {error}", path.display())))?;
+    let body = threadmark_core::parser::parse_markdown(&markdown).body;
+    let settings =
+        Settings::load_default().map_err(|error| (1, format!("cannot load settings: {error}")))?;
+    let mentions = match settings.entity_extraction.backend {
+        EntityExtractionBackend::Dictionary => DictionaryExtractor
+            .extract(&body, &[])
+            .map_err(|error| (1, format!("entity extraction failed: {error}")))?,
+        EntityExtractionBackend::Gliner => {
+            #[cfg(feature = "gline-ner")]
+            {
+                let extractor =
+                    threadmark_core::ner::GlinerNer::from_settings(&settings.entity_extraction)
+                        .map_err(|error| (1, format!("cannot load NER model: {error}")))?;
+                extractor
+                    .extract_with_labels(
+                        &body,
+                        &settings.entity_extraction.labels,
+                        settings.entity_extraction.minimum_confidence,
+                    )
+                    .map_err(|error| (1, format!("NER inference failed: {error}")))?
+            }
+            #[cfg(not(feature = "gline-ner"))]
+            {
+                return Err((
+                    1,
+                    "settings select the gliner backend, but this build has no gline-ner feature"
+                        .into(),
+                ));
+            }
+        }
+    };
+    if json {
+        let output =
+            serde_json::to_string_pretty(&mentions).map_err(|error| (1, error.to_string()))?;
+        print_output(&output)
+    } else {
+        let output = mentions
+            .iter()
+            .map(|mention| {
+                let confidence = mention
+                    .confidence
+                    .map(|value| format!("\t{value:.3}"))
+                    .unwrap_or_default();
+                format!(
+                    "{}\t{}\t{}..{}{}",
+                    mention.entity_type.as_str(),
+                    mention.text,
+                    mention.byte_start,
+                    mention.byte_end,
+                    confidence
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        print_output(&output)
     }
 }
 

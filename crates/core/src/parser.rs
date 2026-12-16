@@ -1095,3 +1095,27 @@ mod tests {
         assert_eq!(document.body, "# Heading\r\n\r\nBody [[Link]].  \r\n");
     }
 }
+
+#[cfg(test)]
+mod numeric_tests {
+    use super::*;
+
+    #[test]
+    fn oversized_integer_keys_compare_exactly_across_bases() {
+        let decimal = parse_integer("18446744073709551616").unwrap();
+        assert!(decimal.is_some());
+        assert_eq!(parse_integer("0x10000000000000000").unwrap(), decimal);
+        assert_eq!(parse_integer("0o2000000000000000000000").unwrap(), decimal);
+        assert_ne!(parse_integer("18446744073709551617").unwrap(), decimal);
+        assert_ne!(parse_integer("-18446744073709551616").unwrap(), decimal);
+    }
+
+    #[test]
+    fn float_keys_normalize_special_values_and_exponents() {
+        assert_eq!(normalize_float("-0.00"), Some("float:0".into()));
+        assert_eq!(normalize_float(".NaN"), Some("float:.nan".into()));
+        assert_eq!(normalize_float("-.Inf"), Some("float:-.inf".into()));
+        assert_eq!(normalize_float("1.20e2"), normalize_float("120.0"));
+        assert_eq!(normalize_float("invalid"), None);
+    }
+}
