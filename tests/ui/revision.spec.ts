@@ -11,6 +11,7 @@ test.beforeEach(async ({ page }) => {
       transformCallback: () => 1,
       async invoke(command: string, args: Record<string, string>) {
         if (command === 'plugin:event|listen') return 1
+        if (command === 'refresh_file') return null
         if (command === 'open_vault') return { name: 'Novel', files: [
           { path: 'Chapters/a.md', navigation: { title: 'Arrival' }, words: 0, body: '' },
         ] }

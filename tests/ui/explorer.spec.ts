@@ -16,6 +16,8 @@ test.beforeEach(async ({ page }) => {
       transformCallback: () => 1,
       async invoke(command: string, args: { index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
+        if (command === 'file_changed') return false
+        if (command === 'refresh_file') return null
         if (command === 'open_vault') return { name: 'Novel', files, wpm: 180 }
         if (command === 'create_chapter') return {
           path: 'Chapters/chapter-005.md', navigation: { title: 'Chapter 5', position: 5 }, words: 0, body: '',
