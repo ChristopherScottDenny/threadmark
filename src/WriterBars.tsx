@@ -54,7 +54,7 @@ export function WriterHeader({ hasVault, file, explorer, properties, dark, busy,
       </button>}
     </div>
     <strong id="document-title" title={file?.path}>
-      {file ? (number ? `Chapter ${number} · ` : '') + title(file) : 'Local draft'}
+      {file ? (number && title(file) !== `Chapter ${number}` ? `Chapter ${number} · ` : '') + title(file) : 'Local draft'}
     </strong>
     <div className="header-actions">
       {file && <button id="toggle-properties" aria-expanded={properties} aria-controls="properties"

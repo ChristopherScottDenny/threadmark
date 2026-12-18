@@ -55,6 +55,18 @@ The build rejects partial credential sets. Repository secrets are supplied only 
 - Hotfix pull requests target `main`; afterwards open a back-merge pull request from `main` into `develop` so the branches stay in sync.
 - Keep each branch focused on one issue. Reference the related issue (`Closes`/`Fixes`/`Refs #N`) in the pull request. Release pull requests (`develop` → `main`) and Dependabot pull requests (`dependabot/*` → `develop`, same repository only) are exempt from the issue reference.
 - Before opening a pull request, fetch the target branch and run `scripts/pr-checklist.sh --base-ref origin/develop` for feature work or `scripts/pr-checklist.sh --base-ref origin/main` for a hotfix. Resolve failures and install required tools before opening the PR.
+- Create a PR from a clean, committed branch with `python3 scripts/create_pr.py`. The script selects the base from the branch name, fills the repository template, validates the branch and issue reference, then pushes and creates the PR. Use `--dry-run` to review the generated body before pushing. For example:
+
+  ```bash
+  python3 scripts/create_pr.py \
+    --title "Add scene navigation" \
+    --issue 123 \
+    --summary "Add scene navigation to the editor." \
+    --change "Allow selecting scenes from the chapter explorer." \
+    --test-result "pnpm build — passed" \
+    --docs-status updated \
+    --dry-run
+  ```
 - Delete short-lived branches after merge when repository permissions allow.
 
 ## Branch protection

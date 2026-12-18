@@ -35,6 +35,7 @@ export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Prop
   if (desktop) entries.push(['explorer', 'Toggle file explorer', mod+'\\'], ['open', 'Open vault', mod+'O'], ['files', 'Switch file', mod+'P'])
   entries.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
   if (desktop) entries.push(['model', 'Entity model settings (GLiNER)'])
+  if (hasVault) entries.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''])
   if (chapter) entries.push(['analyze', 'Analyze chapter (entities)'])
   if (hasVault) entries.push(['revision', 'Save revision (Git commit)'])
   if (inFile) entries.push(['properties', 'Toggle document properties'], ['diff', 'Review changes (diff)'], ['draft', 'Return to draft'])

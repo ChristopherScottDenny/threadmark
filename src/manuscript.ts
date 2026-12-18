@@ -65,7 +65,7 @@ function formatShortcut(event: KeyboardEvent, view: EditorView) {
   return true
 }
 
-export function manuscript(view: EditorView, singleChapter = false) {
+export function manuscript(view: EditorView, singleChapter = false, createChapter?: () => void) {
   view.dom.spellcheck = false
   // Track the exact document so a later edit cannot replace an existing scene.
   let scene: { doc: typeof view.state.doc, pos: number } | undefined
@@ -88,12 +88,17 @@ export function manuscript(view: EditorView, singleChapter = false) {
     const pos = $from.before()
     if (!pos) return
     const afterBreak = doc.resolve(pos).nodeBefore?.type === schema.nodes.hr
+    const chapter = afterBreak && previous?.doc === doc && previous.pos === pos
     if (singleChapter && afterBreak) {
       event.preventDefault()
       event.stopImmediatePropagation()
+      if (chapter) {
+        // Remove only the provisional scene break from the second Enter.
+        view.dispatch(tr.delete(pos - 1, pos))
+        createChapter?.()
+      }
       return
     }
-    const chapter = afterBreak && previous?.doc === doc && previous.pos === pos
     const start = chapter ? pos - 1 : pos
     const divider = dividerNode(view, chapter, start)
     event.preventDefault()

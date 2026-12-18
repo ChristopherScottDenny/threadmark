@@ -17,6 +17,10 @@ test.beforeEach(async ({ page }) => {
       async invoke(command: string, args: { index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
         if (command === 'open_vault') return { name: 'Novel', files, wpm: 180 }
+        if (command === 'create_chapter') return {
+          path: 'Chapters/chapter-005.md', navigation: { title: 'Chapter 5', position: 5 }, words: 0, body: '',
+        }
+        if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
         if (command === 'save_properties') {
           const yaml = args.frontmatter
           if (args.index !== 3 || args.body !== null || !yaml.includes('title: Sunrise # note')
@@ -231,7 +235,6 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await page.keyboard.type('First')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
-  await page.keyboard.press('Enter')
   await expect(editor.locator('hr')).toHaveCount(1)
   await page.keyboard.type('Second')
   await page.keyboard.press('Enter')
@@ -312,3 +315,27 @@ test('properties stay recoverable after a failed save and reset independently of
   await expect(editor).toHaveText('Edited prose')
   await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
 })
+
+for (const source of ['explorer', 'palette', 'triple Enter']) {
+  test('creates and opens a chapter via ' + source, async ({ page }) => {
+    await page.locator('#toggle-explorer').click()
+    await page.keyboard.press('ControlOrMeta+o')
+    await page.getByText('Finale').click()
+    const editor = page.locator('#preview .ProseMirror')
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('Opening')
+    if (source === 'explorer') await page.getByRole('button', { name: 'New chapter' }).click()
+    else if (source === 'palette') {
+      await page.keyboard.press('ControlOrMeta+Shift+p')
+      await page.locator('dialog').getByText('New chapter').click()
+    } else {
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+    }
+    await expect(page.locator('#explorer [aria-current]').filter({ hasText: 'Chapter 5' })).toBeVisible()
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText('')
+    await page.getByText('Finale').click()
+    await expect(editor).toHaveText('Opening')
+    await expect(editor.locator('hr')).toHaveCount(0)
+  })
+}

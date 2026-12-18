@@ -27,6 +27,7 @@ fn main() -> tauri::Result<()> {
         "draft",
         "properties",
         "save",
+        "new-chapter",
         "open",
         "files",
         "undo",

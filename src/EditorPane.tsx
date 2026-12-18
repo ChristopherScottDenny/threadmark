@@ -20,16 +20,18 @@ export interface EditorHandle {
 interface Props {
   ref: RefObject<EditorHandle | null>
   initial: string
+  createChapter?: () => void
   chapter?: boolean
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
   onError: (error: string) => void
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, chapter, onUpdate, onError }: Props) {
+export const EditorPane = memo(function EditorPane({ ref, initial, chapter, createChapter, onUpdate, onError }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const initialText = useRef(initial)
   const update = useEffectEvent(onUpdate)
+  const create = useEffectEvent(() => createChapter?.())
   const fail = useEffectEvent(onError)
 
   useLayoutEffect(() => {
@@ -62,7 +64,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, onUp
     const ready = editor.create().then(() => {
       if (disposed) return
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))
-      manuscript(view, chapter)
+      manuscript(view, chapter, create)
       baseline = markdown()
       ref.current = {
         focus: () => view.focus(),

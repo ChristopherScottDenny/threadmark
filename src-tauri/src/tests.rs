@@ -394,3 +394,25 @@ fn properties_and_prose_save_atomically() -> Result<(), Box<dyn std::error::Erro
     assert_eq!(fs::read_to_string(path)?, "External");
     Ok(())
 }
+
+#[test]
+fn creates_unique_editable_chapters() -> Result<(), String> {
+    let root = tempfile::tempdir().expect("temp vault");
+    let dir = root.path().join("Chapters");
+    fs::create_dir(&dir).expect("chapters");
+    fs::write(
+        dir.join("chapter-002.md"),
+        "---\nid: chapter-003\nposition: 1\n---\nKeep",
+    )
+    .expect("existing");
+    let mut vault = read_vault(root.path())?;
+    let chapter = append_chapter(&mut vault)?;
+    assert_eq!(chapter.path, "Chapters/chapter-004.md");
+    assert_eq!(chapter.navigation.position, Some(4));
+    vault.files[1].save("Opening")?;
+    assert_eq!(append_chapter(&mut vault)?.navigation.position, Some(5));
+    let reopened = read_vault(root.path())?;
+    assert_eq!(reopened.files[0].body, "Keep");
+    assert_eq!(reopened.files[1].body, "Opening");
+    Ok(())
+}
