@@ -9,6 +9,8 @@
     "test:ui": "playwright test",
     "coverage:ui": "node scripts/ui-coverage.mjs",
     "dev": "vite --port 1420 --strictPort",
+    "docs:dev": "pnpm --filter @threadmark/docs dev",
+    "docs:build": "pnpm --filter @threadmark/docs build",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri"
   },

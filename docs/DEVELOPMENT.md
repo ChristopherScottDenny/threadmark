@@ -1,0 +1,217 @@
+# Developing Threadmark
+
+## Run locally
+
+Install Rust with Cargo, Node.js, pnpm, curl, and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+Run these commands from the repository root on `develop`.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm tauri dev
+```
+
+For a browser preview with a local draft, use `pnpm dev`. Vault access
+requires the desktop app. To try the [writer’s guide](WRITING.md) without
+installing the CLI, create a sample vault from the repository root.
+
+```bash
+cargo run -p threadmark-cli -- init ./my-novel --with-example-chapter
+```
+
+## Architecture
+
+The Rust workspace contains the headless library in `crates/core/` and the
+[CLI](CLI.md) in `crates/cli/`. The Tauri shell lives in `src-tauri/`.
+Keep desktop dependencies out of the core library. Mirror Rust IPC types
+in `src/types/` and review the [vault schema](SCHEMA.md) before changing
+file formats.
+
+React owns the application layout, explorer, command palette, dialogs and
+status bar. Each mounted `EditorPane` hosts one Milkdown Crepe editor.
+Keep document changes, selection and undo history inside Crepe. Use the
+editor handle for saves and formatting commands. The Rust backend manages
+vault access and YAML frontmatter.
+
+## Test locally
+
+```bash
+cargo test --workspace
+cargo test --manifest-path src-tauri/Cargo.toml
+pnpm tsc --noEmit
+pnpm exec playwright install chromium
+pnpm test:ui
+```
+
+## Pull request checks
+
+Run the local CI checklist before opening or updating a pull request:
+
+```bash
+git fetch origin develop
+scripts/pr-checklist.sh --base-ref origin/develop
+```
+
+The script scans changes against `origin/develop` by default. Fetch `main` and use
+`--base-ref origin/main` for hotfix pull requests. It requires `cargo-llvm-cov`,
+`cargo-deny`, `gitleaks`, Node.js, pnpm, and the native Tauri build dependencies.
+The checklist installs Playwright Chromium unless you set `PW_CHANNEL=chrome`
+to use an installed Chrome browser.
+
+CI and the local checklist require **85% line coverage independently** for
+each component. To run a single coverage check, use the commands below.
+For UI coverage, first run `pnpm install --frozen-lockfile` and
+`pnpm exec playwright install chromium`.
+
+| Component | Command | HTML report under `target/pr-checklist/` |
+| --- | --- | --- |
+| Rust core and CLI | `cargo llvm-cov --workspace --locked --html --output-dir target/pr-checklist/coverage-report --fail-under-lines 85` | `coverage-report/html/index.html` |
+| Desktop | `scripts/desktop-coverage.sh` | `desktop-coverage/html/index.html` |
+| TypeScript UI | `pnpm coverage:ui` | `ui-coverage/html/index.html` |
+
+The desktop job runs on macOS so the native menu is included. UI coverage
+uses Istanbul with Playwright. The normal dev server and production bundle
+do not include instrumentation.
+
+Follow the [Git workflow](GIT_WORKFLOW.md) for branch names and PR targets.
+
+## Desktop packaging
+
+With [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) installed,
+run `pnpm install --frozen-lockfile` and `pnpm build:desktop`. The local
+build uses the host platform and writes to `src-tauri/target/release/bundle/`.
+The PR checklist compiles the optimized desktop binary. CI also builds and
+checks these release artifacts.
+
+| Platform | Release assets |
+| --- | --- |
+| macOS Apple Silicon and Intel | App bundle in a ZIP and DMG for each architecture |
+| Windows x64 | MSI and NSIS setup EXE |
+| Linux x64 | AppImage and DEB |
+
+Run `pnpm version:check` to check the workspace and desktop versions.
+See [release preparation and signing](GIT_WORKFLOW.md#releases) for
+version updates, optional credentials and tag publication.
+
+## Documentation site
+
+The public documentation site is built with Astro Starlight from the guides in
+`docs/`. Preview it locally with `pnpm docs:dev`; verify a production build
+with `pnpm docs:build`. The GitHub Pages workflow deploys updates from `main`.
+Enable **Settings → Pages → Build and deployment → GitHub Actions** in the
+repository before the first deployment.
+
+Desktop builds enable the core `gline-ner` feature. Use `pnpm build:desktop`
+for release packaging. The build and development scripts use curl to cache
+Microsoft's pinned ONNX Runtime 1.20.1 NuGet package under the ignored
+`src-tauri/runtime/` directory. The installer includes the target's native
+library and notices. Model weights are downloaded separately by the user.
+The CLI uses its own settings and model paths.
+
+## Publish the CLI
+
+For a new version, publish `threadmark-core` first and then `threadmark-cli`
+with `cargo publish -p threadmark-core` and `cargo publish -p threadmark-cli`.
+
+## Experimental CLI NER
+
+Build the CLI with the optional `gline-ner` feature to run local GLiNER inference. The
+default build does not compile the inference dependencies. The CLI does not
+bundle or automatically download model assets.
+
+Download the tokenizer and quantized GLiNER small v2.1 ONNX model into the
+ignored `models/` directory:
+
+```bash
+mkdir -p models/gliner_small-v2.1/onnx
+curl -fL \
+  https://huggingface.co/onnx-community/gliner_small-v2.1/resolve/main/tokenizer.json \
+  -o models/gliner_small-v2.1/tokenizer.json
+curl -fL \
+  https://huggingface.co/onnx-community/gliner_small-v2.1/resolve/main/onnx/model_int8.onnx \
+  -o models/gliner_small-v2.1/onnx/model.onnx
+```
+
+The ONNX file is about 183 MB. The upstream v2.1 model card lists Apache-2.0;
+check the model card and terms before redistributing model files. See the
+[ONNX model files](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/main/onnx)
+and [upstream model card](https://huggingface.co/urchade/gliner_small-v2.1).
+
+This feature dynamically loads ONNX Runtime. Download the CPU shared library
+for your OS and architecture from the
+[ONNX Runtime v1.20.0 release](https://github.com/microsoft/onnxruntime/releases/tag/v1.20.0),
+then set `ORT_DYLIB_PATH` to its full path. For example:
+
+```bash
+# Linux
+export ORT_DYLIB_PATH="/path/to/onnxruntime/lib/libonnxruntime.so"
+
+# macOS
+export ORT_DYLIB_PATH="/path/to/onnxruntime/lib/libonnxruntime.dylib"
+```
+
+On Windows PowerShell, set it to the extracted DLL:
+
+```powershell
+$env:ORT_DYLIB_PATH = "C:\path\to\onnxruntime.dll"
+```
+
+Configure the backend in the user settings file. Its default location is
+`~/Library/Application Support/Threadmark/settings.toml` on macOS,
+`%APPDATA%\\Threadmark\\settings.toml` on Windows, and
+`$XDG_CONFIG_HOME/Threadmark/settings.toml` (or `~/.config/Threadmark/settings.toml`)
+on Linux. `THREADMARK_SETTINGS` overrides the path. For GLiNER, create:
+
+```bash
+mkdir -p "$HOME/Library/Application Support/Threadmark"
+cat > "$HOME/Library/Application Support/Threadmark/settings.toml" <<'EOF'
+[entity_extraction]
+backend = "gliner"
+model_path = "/absolute/path/to/threadmark/models/gliner_small-v2.1/onnx/model.onnx"
+tokenizer_path = "/absolute/path/to/threadmark/models/gliner_small-v2.1/tokenizer.json"
+labels = ["person", "place"]
+minimum_confidence = 0.5
+# Optional; ORT_DYLIB_PATH in the environment takes precedence.
+ort_library_path = "/absolute/path/to/libonnxruntime.dylib"
+EOF
+```
+
+Then run extraction with plain text output or JSON:
+
+```bash
+cargo run -p threadmark-cli --features gline-ner -- ner ./examples/ner-story.md
+cargo run -p threadmark-cli --features gline-ner -- ner ./examples/ner-story.md --json
+```
+
+The command prints only the extracted entity type, mention, UTF-8 byte range,
+and (for GLiNER) confidence. It processes the Markdown body, leaving YAML
+frontmatter out of extraction and unchanged in the source. The default
+`dictionary` backend needs no model or feature flag; it reports capitalized
+multiword candidates. Set `backend = "dictionary"` to use it explicitly.
+
+### Chapter extraction and performance tests
+
+GLiNER processes overlapping windows of up to 320 splitter tokens, including
+punctuation. Each prompt fits a 512-piece budget including labels and special
+tokens. The planner prefers paragraph breaks, then sentence endings, after
+160 tokens. Windows share up to 64 tokens, reduced for small budgets.
+If a single word cannot fit with the labels, extraction returns an error.
+
+Mentions use UTF-8 byte offsets into the Markdown body. When predictions
+overlap, the highest confidence wins, with longer spans winning ties.
+Repeated mentions at different positions are retained. The configured
+`minimum_confidence` applies during GLiNER decoding.
+
+Run the timing tests separately in release mode on an idle machine.
+
+```bash
+cargo test --release --locked -p threadmark-core --lib chapter_planning_performance -- --ignored --nocapture
+cargo test --release --locked -p threadmark-core --features gline-ner --lib chapter_inference_performance -- --ignored --nocapture
+```
+
+The first test measures window planning on pre-tokenized synthetic input
+over 100 iterations. The second needs the local model, tokenizer and runtime
+described above. It checks detections near both ends of synthetic chapters
+and reports median wall time over three warm runs, including tokenization
+and merging. It uses person and location labels at 0.35 confidence without
+writing settings. Timings exclude model loading and are diagnostic only.

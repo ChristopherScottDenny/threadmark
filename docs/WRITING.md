@@ -1,0 +1,110 @@
+---
+title: Writing in Threadmark
+description: Open a vault, write scenes, edit chapter properties, save revisions, and analyze characters and places.
+---
+
+## Open a project
+
+A **vault** is a folder containing your chapters and Story Bible. In the
+desktop app, choose **More actions → Open vault** and select the folder
+that contains `Chapters/` or `StoryBible/`. Select a chapter in the explorer
+to start writing. The local draft stays separate from your vault.
+
+To try a sample project, [install the CLI](https://christopherscottdenny.github.io/threadmark/cli/#installation)
+and run the following command in a terminal.
+
+```bash
+threadmark init ./my-novel --with-example-chapter
+```
+
+Open `my-novel` in the desktop app. The sample chapter has two scenes,
+a list of story beats, and goals of 3,000 words and 15 minutes of reading
+time. The command preserves existing files.
+
+## Write and save
+
+Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save the open file.
+Switching files also saves pending edits. Check the footer for save errors.
+
+The centered title shows the current document. Use the left and right
+sidebar icons for the explorer and properties. Open **More actions** (…)
+for file commands, Git review, and theme switching. Press **Cmd+Shift+P**
+on Mac or **Ctrl+Shift+P** elsewhere to search the command palette.
+
+The footer shows save status, live word count, chapter word goal when set,
+and estimated reading time rounded up to whole minutes. Reading speed comes
+from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
+The header and footer fade as you type. Move the pointer to reveal them.
+
+## Navigate scenes
+
+Each chapter holds its prose beneath optional YAML frontmatter. Press Enter
+twice or use **Insert scene break** to start the next scene. Threadmark
+writes a standalone `---` surrounded by blank lines. The explorer lists
+scenes under the open chapter. Selecting a scene moves the caret without
+saving or opening another file. Beats belong to the chapter and stay out of the
+editor, word count, and prose diff.
+
+## Document properties
+
+Open a chapter or Story Bible sheet and choose the right sidebar icon
+or **Toggle document properties** in the command palette. Edit chapter details, writing
+goals and beats in the right sidebar. List fields take one entry per line.
+**Reset properties** drops pending metadata edits and keeps your prose edits.
+Closing the sidebar retains changes. Save with Cmd+S or Ctrl+S, or switch files
+to save both together. Editing properties may reformat YAML. Prose-only edits
+keep the original frontmatter formatting.
+
+## Save a revision
+
+Choose **More actions → Save revision** or search for **commit** in the
+command palette. On macOS, **File → Save Revision** opens the same dialog.
+Threadmark saves pending file and property edits before showing the changes.
+If the vault has no repository, **Start local history** initializes Git there.
+
+Review the list of new, edited, and removed files, give the revision a name,
+and optionally describe what changed. **Save revision** creates one local
+Git commit on the current branch. The name becomes its subject and the
+description becomes its message body. Threadmark uses your Git identity,
+falling back to `Threadmark Writer <writer@threadmark.local>` if unavailable.
+
+The desktop revision includes Markdown files directly under `Chapters/`,
+`StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml`.
+It excludes the local draft, cache, and unrelated files. No push occurs.
+Finish staged or conflicting changes in Git before saving a revision.
+Use **Refresh** if files changed while you were writing the description.
+
+## Review a manuscript against Git
+
+Open a vault file and choose **More actions → Review changes** or search for
+**diff** in the command palette. Pick a Git revision to compare its body with the current editor,
+including unsaved edits. The list follows first-parent history at the current
+path and collapses consecutive identical file versions.
+
+Red strikethrough shows the committed text and green shows the working text.
+Use **Previous** and **Next** to inspect Milkdown changes. **Keep** leaves
+the working text intact. **Revert** marks a change for restoration from Git.
+Apply the selected reverts as one undoable edit, or press Escape to cancel.
+Unmarked changes stay as written. The usual save behavior preserves the
+current YAML header. Review never checks out, stages or commits files.
+
+## Check characters and places
+
+Open a chapter and select **Entities** in the right sidebar, then **Analyze
+chapter**. Alternatively, search for **Analyze chapter** in the command
+palette. This manual scan uses the current editor prose, including unsaved
+changes, without sending YAML or Markdown formatting to the extractor.
+Results group known names and aliases from the Story Bible and list new
+discoveries with mention counts. Editing marks the previous results as
+outdated. Analysis does not change files, create links or run as you type.
+
+The dictionary is always available. Choose **More actions → Entity model
+settings → Download GLiNER** to add local inference. This downloads the
+[quantized GLiNER Small v2.1 model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
+(about 192 MB) into the application's local data folder under `models/`.
+Both files are verified against pinned SHA-256 hashes. No manuscript data is
+sent. Run **Analyze chapter** again after installation. If the model fails,
+the dictionary remains available and settings offer reinstallation.
+
+See the [vault schema](https://christopherscottdenny.github.io/threadmark/schema/)
+for chapter and Story Bible examples.
