@@ -90,7 +90,7 @@ jobs:
         run: cargo llvm-cov --workspace --html --output-dir coverage-report --fail-under-lines 85 --locked
 
       - name: Upload coverage report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rust-coverage-report
           path: coverage-report
@@ -147,7 +147,7 @@ jobs:
 
       - name: Upload UI coverage
         if: always() && steps.check_fe.outputs.exists == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ui-coverage-report
           path: target/pr-checklist/ui-coverage/html
@@ -167,7 +167,7 @@ jobs:
         run: scripts/desktop-coverage.sh
       - name: Upload desktop coverage
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-coverage-report
           path: target/pr-checklist/desktop-coverage
