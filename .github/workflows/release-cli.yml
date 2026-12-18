@@ -76,7 +76,7 @@ jobs:
           Compress-Archive -Path "target/${{ matrix.target }}/release/threadmark.exe" -DestinationPath "release/threadmark-${env:PACKAGE_VERSION}-${{ matrix.target }}.zip"
 
       - name: Upload CLI package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: threadmark-cli-${{ matrix.target }}
           path: release/*
