@@ -1,0 +1,144 @@
+import { expect, test } from './fixture'
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    let disk = 'Original'
+    let baseline = disk
+    let pauseSave = false
+    let releaseSave: (() => void) | undefined
+    const saves: string[] = []
+    const properties: string[] = []
+    const destroyed: boolean[] = []
+    const callbacks = new Map<number, (event: unknown) => void>()
+    const listeners = new Map<string, number>()
+    let id = 0
+    const file = (body: string) => ({
+      path: 'Chapters/a.md', frontmatter: '', navigation: { title: 'Arrival', id: null, position: null },
+      words: body.trim().split(/\s+/).length, body,
+    })
+    Object.assign(window, {
+      saves,
+      properties,
+      destroyed,
+      holdSave() { pauseSave = true },
+      finishSave() { releaseSave?.() },
+      requestClose() {
+        const handler = listeners.get('tauri://close-requested')
+        if (handler !== undefined) callbacks.get(handler)?.({ event: 'tauri://close-requested', id: 1 })
+      },
+      externalEdit(body: string) {
+        disk = body
+        const handler = listeners.get('vault-changed')
+        if (handler !== undefined) callbacks.get(handler)?.({ payload: null })
+      },
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback(callback: (event: unknown) => void) {
+          callbacks.set(++id, callback)
+          return id
+        },
+        async invoke(command: string, args: { event: string, handler: number, body: string, frontmatter: string }) {
+          if (command === 'plugin:event|listen') {
+            listeners.set(args.event, args.handler)
+            return args.handler
+          }
+          if (command === 'open_vault') return { name: 'Novel', files: [file(disk)], wpm: 240 }
+          if (command === 'file_changed') return disk !== baseline
+          if (command === 'refresh_file') {
+            if (disk === baseline) return null
+            baseline = disk
+            return file(disk)
+          }
+          if (command === 'save_file') {
+            if (pauseSave) await new Promise<void>(resolve => { releaseSave = resolve })
+            if (disk !== baseline) throw 'File changed on disk'
+            saves.push(args.body)
+            disk = baseline = args.body
+            return args.body.trim().split(/\s+/).length
+          }
+          if (command === 'save_properties') {
+            properties.push(args.frontmatter)
+            return { ...file(disk), frontmatter: args.frontmatter }
+          }
+          if (command === 'plugin:window|destroy') {
+            destroyed.push(true)
+            return
+          }
+          throw `Unexpected command: ${command}`
+        },
+      },
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+o')
+  await page.getByText('Chapters/a.md').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+})
+
+test('autosave waits for editing to stop and saves the latest prose', async ({ page }) => {
+  const editor = page.locator('#preview .ProseMirror')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('First')
+  await page.waitForTimeout(500)
+  await page.keyboard.type(' second')
+  await page.waitForTimeout(650)
+  expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toEqual([])
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+  expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toHaveLength(1)
+  await expect(editor).toHaveText('First second')
+})
+
+test('reloads clean external edits and keeps dirty edits on conflict', async ({ page }) => {
+  const editor = page.locator('#preview .ProseMirror')
+  await page.evaluate(() => Reflect.get(window, 'externalEdit')('Outside'))
+  await expect(editor).toHaveText('Outside')
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' local')
+  await page.evaluate(() => Reflect.get(window, 'externalEdit')('Another outside edit'))
+  await expect(page.locator('#file-status')).toContainText('File changed on disk')
+  await expect(editor).toHaveText('Outside local')
+  await page.waitForTimeout(1200)
+  expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toEqual([])
+})
+
+test('a watcher event for an unchanged saved file is not a conflict', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Saved text')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saves').length)).toBe(1)
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+  const saved = await page.evaluate(() => Reflect.get(window, 'saves')[0])
+  await page.keyboard.type(' again')
+  await page.locator('#preview .ProseMirror').evaluate(editor => {
+    editor.addEventListener('blur', () => editor.setAttribute('data-blurred', 'true'))
+  })
+  await page.evaluate(body => Reflect.get(window, 'externalEdit')(body), saved)
+  await page.waitForTimeout(350)
+  await expect(page.locator('#preview .ProseMirror')).not.toHaveAttribute('data-blurred', 'true')
+  await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+  expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toHaveLength(2)
+})
+
+test('autosaving properties keeps focus in the edited field', async ({ page }) => {
+  await page.locator('#toggle-properties').click()
+  const title = page.getByLabel('Title', { exact: true })
+  await title.fill('New title')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'properties').length)).toBe(1)
+  await expect(title).toBeFocused()
+})
+
+test('a close request waits for an in-flight autosave', async ({ page }) => {
+  await page.evaluate(() => Reflect.get(window, 'holdSave')())
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Finish saving')
+  await expect(page.locator('#file-status')).toHaveText('Saving…')
+  await page.evaluate(() => Reflect.get(window, 'requestClose')())
+  expect(await page.evaluate(() => Reflect.get(window, 'destroyed'))).toEqual([])
+  await page.evaluate(() => Reflect.get(window, 'finishSave')())
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'destroyed').length)).toBe(1)
+  expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toHaveLength(1)
+})

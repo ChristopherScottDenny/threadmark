@@ -37,6 +37,7 @@ test('vault totals, cancellation and errors leave draft intact', async ({ page }
       transformCallback: () => 1,
       async invoke(command: string, args: { index: number, body: string }) {
         if (command === 'plugin:event|listen') return 1
+        if (command === 'refresh_file') return null
         if (command === 'save_file') {
           if (args.index === 0) throw 'File changed on disk'
           if (args.index !== 1 || !args.body.includes('Today')) throw 'Wrong file or body'

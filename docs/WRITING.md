@@ -23,8 +23,17 @@ time. The command preserves existing files.
 
 ## Write and save
 
-Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save the open file.
-Switching files also saves pending edits. Check the footer for save errors.
+Vault files and property changes save automatically after one second without
+edits. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
+Switching files also saves pending edits. Check the footer for save errors;
+automatic saving stops after an error until you save successfully.
+
+When an open file changes outside Threadmark, a clean document reloads
+automatically. If you have unsaved edits, Threadmark keeps them and reports
+the conflict instead of overwriting either version. Copy your edits before
+discarding them and reopening the file. A moved, deleted, unreadable, or
+invalid file is reported in the footer. Reopen the vault to discover files
+added or renamed outside Threadmark.
 
 The centered title shows the current document. Use the left and right
 sidebar icons for the explorer and properties. Open **More actions** (…)
@@ -51,8 +60,8 @@ Open a chapter or Story Bible sheet and choose the right sidebar icon
 or **Toggle document properties** in the command palette. Edit chapter details, writing
 goals and beats in the right sidebar. List fields take one entry per line.
 **Reset properties** drops pending metadata edits and keeps your prose edits.
-Closing the sidebar retains changes. Save with Cmd+S or Ctrl+S, or switch files
-to save both together. Editing properties may reformat YAML. Prose-only edits
+Closing the sidebar retains changes. Autosave, Cmd+S or Ctrl+S, or switching files
+saves prose and properties together. Editing properties may reformat YAML. Prose-only edits
 keep the original frontmatter formatting.
 
 ## Save a revision

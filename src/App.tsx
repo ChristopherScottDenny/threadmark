@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { EditorPane, type EditorHandle } from './EditorPane'
 import { SaveRevision } from './SaveRevision'
@@ -38,6 +39,13 @@ export function App() {
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [editVersion, setEditVersion] = useState(0)
+  const [externalSignal, setExternalSignal] = useState(0)
+  const [reloadVersion, setReloadVersion] = useState(0)
+  const [pendingClose, setPendingClose] = useState(false)
+  const processedSignal = useRef(0)
+  const operation = useRef(false)
+  const restoreFocus = useRef<HTMLElement | null>(null)
   const draft = useRef<EditorHandle>(null)
   const file = useRef<EditorHandle>(null)
   const [entities, setEntities] = useState(false)
@@ -54,7 +62,12 @@ export function App() {
     localStorage.setItem(visibilityKey, String(visible))
   }, [visible])
   useLayoutEffect(() => {
-    if (!busy && !modal) active.current?.focus()
+    if (!busy && !modal) {
+      const previous = restoreFocus.current
+      restoreFocus.current = null
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
+      else active.current?.focus()
+    }
   }, [busy, modal, active, dark])
   useLayoutEffect(() => {
     main.current!.scrollTop = current ? 0 : draftScroll.current
@@ -84,12 +97,15 @@ export function App() {
     analysis.check()
     setSceneCount(scenes)
     setDirty(changed)
+    if (changed) setEditVersion(version => version + 1)
     setFileWords(changed ? count : current?.words ?? 0)
   }, [current, analysis.check])
 
   // Lock editing before sampling the document. Only navigate after a successful write.
-  const transition = useCallback(async (next: () => void | Promise<void>) => {
-    if (busy) return
+  const transition = useCallback(async (next: () => void | Promise<void>, preserveFocus = false) => {
+    if (operation.current) return
+    operation.current = true
+    if (preserveFocus && document.activeElement instanceof HTMLElement) restoreFocus.current = document.activeElement
     flushSync(() => setBusy(true))
     try {
       const editor = file.current
@@ -110,20 +126,91 @@ export function App() {
     } catch (reason) {
       setError(String(reason))
     } finally {
+      operation.current = false
       setBusy(false)
     }
-  }, [busy, vault, index, metadata, current])
+  }, [vault, index, metadata, current])
+
+  useEffect(() => {
+    if (!current || (!dirty && !metadata) || busy || error || modal === 'diff') return
+    const timer = window.setTimeout(() => { void transition(() => {}, true) }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [current, dirty, metadata, busy, error, modal, editVersion, transition])
+
+  useEffect(() => {
+    if (!desktop) return
+    const subscriptions = [
+      listen('vault-changed', () => setExternalSignal(value => value + 1)),
+      listen<string>('vault-watch-error', event => setError(`Vault watcher failed: ${event.payload}`)),
+    ]
+    for (const task of subscriptions) task.catch(reason => setError(`Vault watcher failed: ${String(reason)}`))
+    return () => { for (const task of subscriptions) void task.then(unlisten => unlisten(), () => {}) }
+  }, [])
+
+  useEffect(() => {
+    if (!current || index === null || busy || modal === 'diff' || externalSignal === processedSignal.current) return
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      if (operation.current) return
+      // Self-writes and unrelated files must not interrupt typing.
+      let changed: boolean
+      try {
+        changed = await invoke<boolean>('file_changed', { index })
+      } catch (reason) {
+        if (!cancelled) {
+          processedSignal.current = externalSignal
+          setError(String(reason))
+        }
+        return
+      }
+      if (cancelled || operation.current) return
+      processedSignal.current = externalSignal
+      if (!changed) return
+      if (file.current?.changed() || metadata) {
+        setError('File changed on disk. Copy your unsaved edits before reopening.')
+        return
+      }
+      operation.current = true
+      if (document.activeElement instanceof HTMLElement) restoreFocus.current = document.activeElement
+      flushSync(() => setBusy(true))
+      try {
+        const refreshed = await invoke<VaultFile | null>('refresh_file', { index })
+        if (refreshed) {
+          setVault(previous => previous && {
+            ...previous, files: previous.files.map((entry, i) => i === index ? refreshed : entry),
+          })
+          setFileWords(refreshed.words)
+          setReloadVersion(value => value + 1)
+          setError('')
+        }
+      } catch (reason) {
+        setError(String(reason))
+      } finally {
+        operation.current = false
+        setBusy(false)
+      }
+    }, 200)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [externalSignal, current, index, busy, metadata, modal])
 
   const select = useCallback((entry: VaultFile) => {
     if (!vault) return
-    void transition(() => {
+    void transition(async () => {
       if (index === null) draftScroll.current = main.current!.scrollTop
       const next = vault.files.indexOf(entry)
+      const refreshed = await invoke<VaultFile | null>('refresh_file', { index: next })
+      if (refreshed) setVault(previous => previous && {
+        ...previous, files: previous.files.map((file, i) => i === next ? refreshed : file),
+      })
+      if (refreshed && next === index) setReloadVersion(value => value + 1)
       setIndex(next)
       if (next !== index) {
         setSceneCount(1)
-        setFileWords(entry.words)
       }
+      if (next !== index || refreshed) setFileWords((refreshed ?? entry).words)
       setDirty(false)
       setModal(null)
       if (matchMedia('(max-width: 680px)').matches) setVisible(false)
@@ -196,9 +283,27 @@ export function App() {
   }
 
   useCommands(action => { if (!modal) run(action) }, () => {
+    if (operation.current) {
+      setPendingClose(true)
+      return
+    }
     if (!current && !saveDraft()) return
     void transition(() => getCurrentWindow().destroy())
   }, setError)
+
+  useEffect(() => {
+    if (!pendingClose || busy) return
+    if (error) {
+      setPendingClose(false)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setPendingClose(false)
+      if (!current && !saveDraft()) return
+      void transition(() => getCurrentWindow().destroy())
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [pendingClose, busy, error, current, saveDraft, transition])
 
   useEffect(() => {
     const writing = () => document.body.classList.add('writing')
@@ -233,7 +338,7 @@ export function App() {
           <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
         {current && <section id="preview" aria-label="Vault file" inert={busy || modal === 'diff'}>
-          <EditorPane key={current.path} ref={file} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
+          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
         </section>}
       </main>
       {current && properties && modal !== 'diff' &&

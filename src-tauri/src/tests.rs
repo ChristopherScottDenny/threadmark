@@ -70,6 +70,31 @@ fn edits_preserve_yaml_and_refuse_stale_writes() -> Result<(), String> {
 }
 
 #[test]
+fn external_refresh_updates_baseline_only_after_valid_read() -> Result<(), String> {
+    let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("a.md");
+    fs::write(&path, "Original").map_err(|e| e.to_string())?;
+    let state = VaultState::default();
+    select_vault(&state, Some(tmp.path()))?;
+    assert!(refresh_selected(&state, 0)?.is_none());
+    save_selected(&state, 0, "Saved here")?;
+    assert!(refresh_selected(&state, 0)?.is_none());
+    fs::write(&path, "---\nunclosed").map_err(|e| e.to_string())?;
+    assert!(refresh_selected(&state, 0).is_err());
+    assert!(save_selected(&state, 0, "Local").is_err());
+    fs::write(&path, "---\ntitle: Outside\n---\nExternal edit").map_err(|e| e.to_string())?;
+    let refreshed = refresh_selected(&state, 0)?.expect("external edit");
+    assert_eq!(refreshed.body, "External edit");
+    assert_eq!(refreshed.navigation.title.as_deref(), Some("Outside"));
+    assert_eq!(save_selected(&state, 0, "After reload")?, 2);
+    fs::remove_file(&path).map_err(|e| e.to_string())?;
+    assert!(refresh_selected(&state, 0).is_err());
+    Ok(())
+}
+
+#[test]
 fn switching_vaults_and_saving_only_the_selected_file() -> Result<(), String> {
     let state = VaultState::default();
     assert!(save_selected(&state, 0, "no vault").is_err());
@@ -109,6 +134,7 @@ fn rejects_linked_manuscript_directories() -> std::io::Result<()> {
 #[test]
 fn save_ipc_checks_selection_and_returns_body_count() {
     use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::Listener;
     let tmp = tempfile::tempdir().expect("vault");
     let dir = tmp.path().join("Chapters");
     fs::create_dir(&dir).expect("chapters");
@@ -152,6 +178,20 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     assert!(save().is_err());
     assert!(invoke("file_history", serde_json::json!({"index":0})).is_err());
     let snapshot = open();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let listener = app.listen("vault-changed", move |_| {
+        let _ = sender.send(());
+    });
+    fs::write(dir.join("a.md"), "Outside").expect("external edit");
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(8))
+        .expect("watcher reports the external edit");
+    assert!(invoke("file_changed", serde_json::json!({"index":0}))
+        .expect("change status")
+        .deserialize::<bool>()
+        .expect("boolean"));
+    fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("restore fixture");
+    app.unlisten(listener);
     let status = invoke("model_status", serde_json::json!({}))
         .expect("status")
         .deserialize::<serde_json::Value>()
