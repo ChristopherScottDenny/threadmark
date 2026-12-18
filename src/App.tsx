@@ -154,6 +154,19 @@ export function App() {
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
     if (!current && ['diff', 'draft', 'properties'].includes(action)) return
     switch (action) {
+      case 'new-chapter':
+        if (!vault) return setError('Open a vault to create a chapter.')
+        if (!current && !saveDraft()) return
+        return transition(async () => {
+          const created = await invoke<VaultFile>('create_chapter')
+          if (!current) draftScroll.current = main.current!.scrollTop
+          setVault(previous => previous && { ...previous, files: [...previous.files, created] })
+          setIndex(vault.files.length)
+          setFileWords(0)
+          setSceneCount(1)
+          setDirty(false)
+          if (matchMedia('(max-width: 680px)').matches) setVisible(false)
+        })
       case 'model': return setModal('model')
       case 'analyze':
         if (!chapter) return
@@ -213,14 +226,14 @@ export function App() {
     {modal === 'palette' && <Palette hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
       run={action => { flushSync(close); run(action) }} />}
     <div id="workspace">
-      {desktop && <Explorer vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
+      {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       <main ref={main}>
         <section id="writing" aria-label="Draft" hidden={!!current}>
           <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
         {current && <section id="preview" aria-label="Vault file" inert={busy || modal === 'diff'}>
-          <EditorPane key={current.path} ref={file} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
+          <EditorPane key={current.path} ref={file} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
         </section>}
       </main>
       {current && properties && modal !== 'diff' &&

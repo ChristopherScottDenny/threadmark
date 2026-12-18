@@ -12,13 +12,14 @@ export function title(file: VaultFile) {
 interface Props {
   vault: VaultSnapshot | null
   active?: VaultFile
+  createChapter: () => void
   visible: boolean
   sceneCount: number
   jumpToScene: (scene: number) => void
   select: (file: VaultFile) => void
 }
 
-function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'visible'>) {
+function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'visible' | 'createChapter'>) {
   if (!vault) return <>Open a vault to browse files.</>
   if (!vault.files.length) return <>No Markdown files found.</>
 
@@ -61,7 +62,7 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'v
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ vault, visible, active, select, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ createChapter, vault, visible, active, select, sceneCount, jumpToScene }: Props) {
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -85,7 +86,9 @@ export const Explorer = memo(function Explorer({ vault, visible, active, select,
   return <aside ref={pane} id="explorer" aria-label="File explorer" hidden={!visible}
     style={{ '--width': width + 'px' } as CSSProperties}>
     <h2>{vault?.name ?? 'File explorer'}</h2>
-    <nav aria-label="Vault files"><Tree vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+    <nav aria-label="Vault files">
+      {vault && <button onClick={createChapter}>New chapter</button>}
+      <Tree vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <div id="manuscript-total">{total !== null && 'Manuscript · ' + words(total)}</div>
     <div id="resize" role="separator" aria-label="Explorer width" aria-orientation="vertical"
       aria-valuemin={180} aria-valuemax={420} aria-valuenow={width} tabIndex={0}

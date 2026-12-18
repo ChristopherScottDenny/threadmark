@@ -5,6 +5,8 @@ dist/
 /models/
 .DS_Store
 *.swp
+__pycache__/
+*.py[cod]
 .env
 
 /src-tauri/target/

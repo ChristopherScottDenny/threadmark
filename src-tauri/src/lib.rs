@@ -93,6 +93,66 @@ fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
 
 type VaultState = Mutex<Option<VaultSnapshot>>;
 
+#[tauri::command]
+async fn create_chapter(state: tauri::State<'_, VaultState>) -> Result<VaultFile, String> {
+    let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+    append_chapter(guard.as_mut().ok_or("Open a vault first")?)
+}
+
+fn append_chapter(vault: &mut VaultSnapshot) -> Result<VaultFile, String> {
+    let dir = vault.root.join("Chapters");
+    if dir.is_symlink() || vault.root.canonicalize().map_err(|e| e.to_string())? != vault.root {
+        return Err("Cannot create a chapter in a linked folder".into());
+    }
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    // Include chapters added outside the editor without changing open file indices.
+    let disk = read_vault(&vault.root)?;
+    let files = disk.files.iter().chain(&vault.files);
+    let mut number = files
+        .clone()
+        .filter(|f| f.path.starts_with("Chapters/"))
+        .filter_map(|f| f.navigation.position)
+        .max()
+        .unwrap_or(0)
+        .max(0);
+    loop {
+        number = number
+            .checked_add(1)
+            .ok_or("No chapter positions available")?;
+        let id = format!("chapter-{number:03}");
+        let path = format!("Chapters/{id}.md");
+        if files
+            .clone()
+            .any(|f| f.path == path || f.navigation.id.as_deref() == Some(&id))
+        {
+            continue;
+        }
+        let disk_path = vault.root.join(&path);
+        let frontmatter = format!("id: {id}\ntitle: Chapter {number}\nposition: {number}\n");
+        let original = format!("---\n{frontmatter}---\n");
+        let (navigation, _, words) = navigation_document(&original).map_err(|e| e.to_string())?;
+        let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
+        tmp.write_all(original.as_bytes())
+            .map_err(|e| e.to_string())?;
+        match tmp.persist_noclobber(&disk_path) {
+            Ok(_) => (),
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.to_string()),
+        }
+        let file = VaultFile {
+            disk_path,
+            original,
+            frontmatter,
+            navigation,
+            path,
+            words,
+            body: String::new(),
+        };
+        vault.files.push(file.clone());
+        return Ok(file);
+    }
+}
+
 impl VaultFile {
     fn save(&mut self, body: &str) -> Result<usize, String> {
         self.write_document(body, None)
@@ -364,6 +424,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             analysis::install_model,
             analysis::analyze_chapter,
             open_vault,
+            create_chapter,
             save_file,
             save_properties,
             preview_revision,
@@ -377,6 +438,23 @@ pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.menu(macos::menu).on_menu_event(macos::handle);
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder
+        .menu(|app| {
+            use tauri::menu::{Menu, MenuItem, Submenu};
+            let new =
+                MenuItem::with_id(app, "writer-new-chapter", "New Chapter", true, None::<&str>)?;
+            let file = Submenu::with_items(app, "File", true, &[&new])?;
+            Menu::with_items(app, &[&file])
+        })
+        .on_menu_event(|app, event| {
+            use tauri::Emitter;
+            if event.id().as_ref() == "writer-new-chapter" {
+                if let Err(error) = app.emit("writer-action", "new-chapter") {
+                    eprintln!("Could not deliver menu action: {error}");
+                }
+            }
+        });
     configure(builder)
         .manage(ureq::Agent::new())
         .manage(FolderPicker(Box::new(|dialog| {

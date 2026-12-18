@@ -19,6 +19,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             "File" => sub.insert_items(
                 &[
                     &item("open", "Open Vault…", "Cmd+O")?,
+                    &action("new-chapter", "New Chapter")?,
                     &item("files", "Choose File…", "Cmd+P")?,
                     &item("save", "Save", "Cmd+S")?,
                     &action("revision", "Save Revision…")?,
