@@ -1,4 +1,7 @@
-# Threadmark Vault & Cache Schema
+---
+title: Vault and cache schema
+description: Reference for Threadmark vault layout, Markdown frontmatter, and local cache data.
+---
 
 ## 1. Vault Directory Layout (Git-Tracked)
 ```text

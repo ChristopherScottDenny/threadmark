@@ -1,0 +1,31 @@
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+export default defineConfig({
+  site: 'https://christopherscottdenny.github.io',
+  base: '/threadmark',
+  integrations: [
+    starlight({
+      title: 'Threadmark Documentation',
+      description: 'Guides and references for writing with Threadmark.',
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://github.com/ChristopherScottDenny/threadmark',
+        },
+      ],
+      sidebar: [
+        { label: 'Home', link: '/' },
+        {
+          label: 'Guides',
+          items: ['writing', 'cli'],
+        },
+        {
+          label: 'Reference',
+          items: ['schema'],
+        },
+      ],
+    }),
+  ],
+});
