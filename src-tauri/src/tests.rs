@@ -177,7 +177,14 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     };
     assert!(save().is_err());
     assert!(invoke("file_history", serde_json::json!({"index":0})).is_err());
+    let refresh = || invoke("refresh_file", serde_json::json!({"index":0}));
+    assert!(refresh().is_err());
     let snapshot = open();
+    assert!(refresh()
+        .expect("unchanged file")
+        .deserialize::<serde_json::Value>()
+        .expect("refresh JSON")
+        .is_null());
     let (sender, receiver) = std::sync::mpsc::channel();
     let listener = app.listen("vault-changed", move |_| {
         let _ = sender.send(());
