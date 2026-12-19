@@ -40,6 +40,7 @@ export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Prop
   if (hasVault) entries.push(['revision', 'Save revision (Git commit)'])
   if (inFile) entries.push(['properties', 'Toggle document properties'], ['diff', 'Review changes (diff)'], ['draft', 'Return to draft'])
   entries.push(
+    ['focus', 'Toggle focus mode', mod+shift+'F'],
     ['theme', 'Toggle dark mode', mod+shift+'D'],
     ['scene', 'Insert scene break', 'Enter ×2'],
     ...(!chapter ? [['chapter', 'Insert chapter heading', 'Enter ×3'] as Entry] : []),

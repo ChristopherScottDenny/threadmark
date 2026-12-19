@@ -1,3 +1,4 @@
+import { Fragment, Slice, type Node } from '@milkdown/kit/prose/model'
 import { closeHistory, undo, redo } from '@milkdown/kit/prose/history'
 import { setBlockType, toggleMark } from '@milkdown/kit/prose/commands'
 import type { Command } from '@milkdown/kit/prose/state'
@@ -63,6 +64,66 @@ function formatShortcut(event: KeyboardEvent, view: EditorView) {
   event.stopImmediatePropagation()
   runFormat(action, view)
   return true
+}
+
+// Keep the schema intact for existing documents. Intercept creation before
+// Milkdown's code and LaTeX input rules and clipboard plugin run.
+export function proseInput(view: EditorView, parse: (text: string) => Node) {
+  const { schema } = view.state
+  function paragraphs(text: string) {
+    return text.split(/\r\n?|\n/).map(line =>
+      schema.nodes.paragraph.create(null, line ? schema.text(line) : null))
+  }
+
+  function asProse(content: Fragment): Fragment {
+    const nodes: Node[] = []
+    let changed = false
+    content.forEach(node => {
+      if (node.type === schema.nodes.code_block) {
+        nodes.push(...paragraphs(node.textContent))
+        changed = true
+      } else {
+        const child = node.isLeaf ? node : node.copy(asProse(node.content))
+        nodes.push(child)
+        if (child !== node) changed = true
+      }
+    })
+    return changed ? Fragment.fromArray(nodes) : content
+  }
+
+  view.setProps({
+    handleKeyDown: (_, event) =>
+      (event.metaKey || event.ctrlKey) && event.altKey && !event.shiftKey && event.code === 'KeyC',
+    handleTextInput: (editor, from, to, text) => {
+      const { state } = editor
+      if (!/\s$/.test(text)) return false
+      const pos = state.doc.resolve(from)
+      if (pos.parent.type.spec.code) return false
+      const prefix = pos.parent.textBetween(0, pos.parentOffset, '', '\uFFFC')
+      if (!/^(?:```[a-z]*|\$\$)\s$/.test(prefix + text)) return false
+      editor.dispatch(state.tr.insertText(text, from, to))
+      return true
+    },
+    transformPasted: slice => new Slice(asProse(slice.content), slice.openStart, slice.openEnd),
+    // Milkdown parses raw Markdown and VS Code clipboard data after transformPasted.
+    handlePaste: (editor, event) => {
+      const data = event.clipboardData
+      if (!data || editor.state.selection.$from.parent.type.spec.code) return false
+      const text = data.getData('text/plain')
+      if (!text) return false
+      let content: Fragment
+      if (data.getData('vscode-editor-data')) {
+        content = Fragment.fromArray(paragraphs(text))
+      } else {
+        if (data.getData('text/html') || !/(```|~~~|\$\$| {4}|\t)/.test(text)) return false
+        const original = parse(text).content
+        content = asProse(original)
+        if (content === original) return false
+      }
+      editor.dispatch(editor.state.tr.replaceSelection(Slice.maxOpen(content)).scrollIntoView())
+      return true
+    },
+  })
 }
 
 export function manuscript(view: EditorView, singleChapter = false, createChapter?: () => void) {

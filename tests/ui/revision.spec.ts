@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
       async invoke(command: string, args: Record<string, string>) {
+        if (command === 'restore_vault') return null
         if (command === 'plugin:event|listen') return 1
         if (command === 'refresh_file') return null
         if (command === 'open_vault') return { name: 'Novel', files: [

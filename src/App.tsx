@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Focus, type HighlightMode } from './Focus'
 import { flushSync } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
@@ -38,7 +39,11 @@ export function App() {
   const [metadata, setMetadata] = useState<Document | null>(null)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [editorVersion, setEditorVersion] = useState(0)
+  const editorReady = useCallback(() => setEditorVersion(version => version + 1), [])
+  const [focused, setFocused] = useState(false)
+  const [highlight, setHighlight] = useState<HighlightMode>('none')
+  const [busy, setBusy] = useState(desktop)
   const [editVersion, setEditVersion] = useState(0)
   const [externalSignal, setExternalSignal] = useState(0)
   const [reloadVersion, setReloadVersion] = useState(0)
@@ -68,7 +73,7 @@ export function App() {
       if (previous?.isConnected) previous.focus({ preventScroll: true })
       else active.current?.focus()
     }
-  }, [busy, modal, active, dark])
+  }, [busy, modal, active, dark, focused])
   useLayoutEffect(() => {
     main.current!.scrollTop = current ? 0 : draftScroll.current
   }, [index])
@@ -222,6 +227,17 @@ export function App() {
     if (matchMedia('(max-width: 680px)').matches) setVisible(false)
   }, [])
 
+  useEffect(() => {
+    if (!desktop) return
+    void invoke<VaultSnapshot | null>('restore_vault').then(result => {
+      if (!result) return
+      setVault(result)
+      if (localStorage.getItem(visibilityKey) !== 'true') setModal('files')
+    }).catch(reason => {
+      setError(`Could not reopen the last vault. Use Open vault to choose a folder. ${reason}`)
+    }).finally(() => setBusy(false))
+  }, [])
+
   async function openVault() {
     try {
       const result = await invoke<VaultSnapshot | null>('open_vault')
@@ -240,6 +256,8 @@ export function App() {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
     if (!current && ['diff', 'draft', 'properties'].includes(action)) return
+    if (action === 'focus') return setFocused(value => !value)
+    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'open', 'draft', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
@@ -330,6 +348,7 @@ export function App() {
     {modal === 'files' && <FilePicker vault={vault} error={pickerError} select={select} close={close} />}
     {modal === 'palette' && <Palette hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
       run={action => { flushSync(close); run(action) }} />}
+    {focused && <Focus key={editorVersion} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     <div id="workspace">
       {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
@@ -338,7 +357,7 @@ export function App() {
           <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
         {current && <section id="preview" aria-label="Vault file" inert={busy || modal === 'diff'}>
-          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
+          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} onReady={editorReady} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
         </section>}
       </main>
       {current && properties && modal !== 'diff' &&
