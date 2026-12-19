@@ -189,25 +189,18 @@ id: chapter-001
 title: The Arrival
 position: 1
 summary: Nolan reaches the city and begins his search.
-beats:
-  - id: beat-001
-    title: Establish the setting
-    description: Introduce the station and atmosphere.
-    position: 1
-    status: revised
-  - id: beat-002
-    title: The missed calls
-    description: Nolan discovers three calls from Adrian.
-    position: 2
-    status: drafted
 writing_goals:
   words: 3000
   reading_time_seconds: 900
 ---
 
+<!-- beat: Establish the setting | Introduce the station and atmosphere. -->
+
 The station was nearly empty when Nolan stepped through the doors.
 
 ---
+
+<!-- beat: The missed calls | Nolan discovers three calls from Adrian. -->
 
 Rain collected against the glass, blurring the lights of the city beyond.
 Nolan checked his phone. Three missed calls from Adrian.

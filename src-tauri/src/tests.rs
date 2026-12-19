@@ -417,8 +417,9 @@ fn inline_scenes_share_one_chapter_and_preserve_metadata() -> Result<(), Box<dyn
         .strip_suffix(&chapter.body)
         .expect("header")
         .to_owned();
-    assert!(header.contains("\nbeats:\n  - id: beat-001"));
-    assert!(header.contains("  - id: beat-002"));
+    assert!(!header.contains("\nbeats:"));
+    assert!(chapter.body.contains("<!-- beat: Establish the setting |"));
+    assert!(chapter.body.contains("<!-- beat: The missed calls |"));
     let metadata = threadmark_core::parser::parse_chapter_frontmatter(&chapter.original)?
         .expect("chapter metadata");
     let goals = metadata.writing_goals.expect("example chapter goals");

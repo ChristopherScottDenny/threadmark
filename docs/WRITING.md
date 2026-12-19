@@ -23,7 +23,7 @@ threadmark init ./my-novel --with-example-chapter
 ```
 
 Open `my-novel` in the desktop app. The sample chapter has two scenes,
-a list of story beats, and goals of 3,000 words and 15 minutes of reading
+inline story beats, and goals of 3,000 words and 15 minutes of reading
 time. The command preserves existing files.
 
 ## Write and save
@@ -63,7 +63,13 @@ editor, word count, and prose diff.
 
 Open a chapter or Story Bible sheet and choose the right sidebar icon
 or **Toggle document properties** in the command palette. Edit chapter details, writing
-goals and beats in the right sidebar. List fields take one entry per line.
+goals and tags in the right sidebar. List fields take one entry per line.
+Open **Beats** to jump to a marker, edit its label or note, or remove it.
+**Add beat** inserts at the current paragraph, or just after it if it contains prose.
+You can also type `/beat` on a blank line. Drag markers to reorder them.
+These edits belong to the manuscript and support Undo. Older YAML beats
+remain under **Legacy beats** until you remove them.
+
 **Reset properties** drops pending metadata edits and keeps your prose edits.
 Closing the sidebar retains changes. Autosave, Cmd+S or Ctrl+S, or switching files
 saves prose and properties together. Editing properties may reformat YAML. Prose-only edits

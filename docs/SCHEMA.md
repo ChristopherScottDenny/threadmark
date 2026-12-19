@@ -35,25 +35,18 @@ places:
 tags:
   - act-1
 summary: Elena arrives in Blackwood Harbor searching for Captain Vance.
-beats:
-  - id: beat-001
-    title: Establish the setting
-    description: Introduce the station and atmosphere.
-    position: 1
-    status: revised
-  - id: beat-002
-    title: The missed calls
-    description: Elena discovers three calls from Captain Vance.
-    position: 2
-    status: drafted
 writing_goals:
   words: 3000
   reading_time_seconds: 900
 ---
 
+<!-- beat: Establish the setting | Introduce the station and atmosphere. -->
+
 The station was nearly empty when Elena stepped through the doors.
 
 ---
+
+<!-- beat: The missed calls | Elena discovers three calls from Captain Vance. -->
 
 Rain collected against the glass.
 ```
@@ -66,11 +59,10 @@ Blank lines prevent Markdown from interpreting the dashes as a heading
 underline. Rules inside code blocks or blockquotes do not split scenes.
 Scene numbers follow reading order and are not persistent IDs.
 
-Chapter frontmatter can include a `beats` sequence. Each beat has a stable
-`id` unique within its chapter, a `title`, a `description`, a numeric
-`position` for chapter-wide ordering, and a free-text `status` such as
-`planned`, `drafted`, or `revised`. Beat positions are independent of scene
-numbers. Adding a scene break leaves the beat list unchanged.
+Story beats are standalone, single-line HTML comments in reading order.
+Use `<!-- beat: Label -->` or `<!-- beat: Label | Optional note -->`.
+Older chapters may still have a YAML `beats` sequence with IDs, positions and
+statuses. Threadmark preserves these entries separately when editing prose.
 
 ### Manuscript goals (`book.yaml`)
 

@@ -85,9 +85,10 @@ fn example_chapter_preserves_edits_on_reinitialization() {
     let chapter = root.join("Chapters/chapter-001.md");
     let content = fs::read_to_string(&chapter).unwrap();
     assert!(content.contains("id: chapter-001"));
-    assert!(content.contains("\nbeats:\n  - id: beat-001"));
-    assert!(content.contains("  - id: beat-002"));
-    assert!(content.contains("doors.\n\n---\n\nRain"));
+    assert!(!content.contains("\nbeats:"));
+    assert!(content.contains("<!-- beat: Establish the setting |"));
+    assert!(content.contains("<!-- beat: The missed calls |"));
+    assert!(content.contains("doors.\n\n---\n\n<!-- beat:"));
     assert!(!root.join("Scenes").exists());
     fs::write(&chapter, "My edits").unwrap();
     assert!(run(&args).status.success());

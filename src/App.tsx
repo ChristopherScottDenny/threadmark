@@ -43,6 +43,7 @@ export function App() {
   const [metadata, setMetadata] = useState<Document | null>(null)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
+  const [beats, setBeats] = useState<{ pos: number, value: string }[]>([])
   const [editorVersion, setEditorVersion] = useState(0)
   const editorReady = useCallback(() => setEditorVersion(version => version + 1), [])
   const [focused, setFocused] = useState(false)
@@ -422,11 +423,11 @@ export function App() {
           <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
         {current && <section id="preview" aria-label="Vault file" inert={locked || modal === 'diff'}>
-          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} onReady={editorReady} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
+          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} onBeats={chapter ? setBeats : undefined} onReady={editorReady} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
         </section>}
       </main>
       {current && properties && modal !== 'diff' &&
-        <Properties key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
+        <Properties editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
           results={<><SavedLinks catalog={catalog} current={current} files={vault?.files ?? []} go={select} />
             <Entities analysis={analysis} settings={() => run('model')} /></>} draft={metadata} busy={busy}
           update={value => { setMetadata(value); setError('') }}
