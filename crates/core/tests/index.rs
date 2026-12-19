@@ -314,3 +314,54 @@ fn rebuild_reports_cache_swap_failure_with_target_path() {
         Err(ThreadmarkError::IoAt { path, .. }) if path == target
     ));
 }
+
+#[test]
+fn editor_refresh_resolves_unchanged_links_and_removes_deleted_documents() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    write(root, "Chapters/a.md", "Intro\n\n[[El]]");
+    write(
+        root,
+        "StoryBible/Characters/elena.md",
+        "---\ntitle: Elena\naliases: [El]\n---\n",
+    );
+    let first = index::refresh_editor(root).unwrap();
+    assert_eq!(first.entities.len(), 1);
+    assert_eq!(first.entities[0].name, "Elena");
+    assert_eq!(first.entities[0].links[0].line, Some(3));
+    write(
+        root,
+        "StoryBible/Characters/elena.md",
+        "---\ntitle: Elena\naliases: [Ellie]\n---\n",
+    );
+    assert_eq!(index::refresh_editor(root).unwrap().entities.len(), 2);
+    fs::rename(root.join("Chapters/a.md"), root.join("Chapters/b.md")).unwrap();
+    let updated = index::refresh_editor(root).unwrap();
+    assert_eq!(updated.entities[0].links[0].path, "Chapters/b.md");
+    index::rebuild(root).unwrap();
+    assert_eq!(
+        serde_json::to_value(updated).unwrap(),
+        serde_json::to_value(index::refresh_editor(root).unwrap()).unwrap()
+    );
+    fs::remove_file(root.join("Chapters/b.md")).unwrap();
+    assert!(index::refresh_editor(root).unwrap().entities[0]
+        .links
+        .is_empty());
+}
+
+#[test]
+fn editor_recovers_and_keeps_links_on_prose_only_saves() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    write(root, index::CACHE_PATH, "broken");
+    write(root, "Chapters/a.md", "Hello [[Ada]]");
+    let initial = index::refresh_editor(root).unwrap();
+    assert_eq!(initial.entities[0].links[0].line, Some(1));
+    write(root, "Chapters/a.md", "Goodbye [[Ada]]");
+    let saved = index::refresh_editor(root).unwrap();
+    assert_eq!(saved.entities[0].links.len(), 1);
+    write(root, "Chapters/a.md", "---\ntitle: [bad\n---\n");
+    let invalid = index::refresh_editor(root).unwrap();
+    assert_eq!(invalid.skipped, ["Chapters/a.md"]);
+    assert!(invalid.entities.is_empty());
+}

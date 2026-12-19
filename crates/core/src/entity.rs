@@ -129,7 +129,7 @@ pub struct ResolvedLink {
 }
 
 /// Extracted data for one document.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DocumentInput {
     /// Relative path using `/` separators.
     pub path: String,

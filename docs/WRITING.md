@@ -117,3 +117,26 @@ the dictionary remains available and settings offer reinstallation.
 
 See the [vault schema](https://christopherscottdenny.github.io/threadmark/schema/)
 for chapter and Story Bible examples.
+
+### Wikilinks and backlinks
+
+In a vault document, type `[[` and part of a name or alias. Use the arrow
+keys to select a suggestion, Enter or Tab to insert it, or Escape to dismiss.
+Open **Properties → Entities** in a chapter and expand a saved wikilink to
+see references across the vault. Select a line to jump to the link or a
+properties reference to open its metadata. Files outside the explorer's
+supported folders appear as disabled references.
+
+The list reflects saved Markdown, including frontmatter links. Manual
+analysis of unsaved prose stays separate. If the local index is unavailable,
+you can continue editing and saving.
+
+The editor hides the brackets around complete wikilinks. A link such as
+`[[Ada Lovelace#notes|Ada]]` displays as **Ada**. Place the caret inside the
+name to reveal the source. Move it outside to hide the brackets again.
+Dotted underlines distinguish characters, places, and organizations.
+Focus Mode hides the underlines.
+
+Hover over a reference to preview a matching Story Bible sheet. Use
+Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Right-click
+to edit the link or remove it while keeping the visible text.

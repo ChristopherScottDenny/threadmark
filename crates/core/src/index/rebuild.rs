@@ -134,7 +134,7 @@ fn remove_if_exists(path: &Path) -> Result<()> {
 
 /// Markdown files as `(relative path with '/', absolute path)`, sorted by relative path.
 /// Hidden directories (such as `.threadmark` and `.git`) are skipped.
-fn scan(root: &Path) -> Result<Vec<(String, PathBuf)>> {
+pub(super) fn scan(root: &Path) -> Result<Vec<(String, PathBuf)>> {
     let mut found = BTreeSet::new();
     let walker = WalkDir::new(root)
         .follow_links(false)
@@ -169,7 +169,8 @@ fn scan(root: &Path) -> Result<Vec<(String, PathBuf)>> {
 
 type Parsed = (DocumentRecord, DocumentInput, Vec<String>);
 
-fn parse_document(path: &str, content: &str, fingerprint: String) -> Result<Parsed> {
+pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> Result<Parsed> {
+    let content = content.trim_start_matches('\u{feff}');
     let (metadata, _) = split_frontmatter(content)?;
     let (title, tags, frontmatter_json) = match &metadata {
         Some(yaml) => (
@@ -179,12 +180,37 @@ fn parse_document(path: &str, content: &str, fingerprint: String) -> Result<Pars
         ),
         None => (None, Vec::new(), None),
     };
-    let input = DocumentInput {
+    let mut input = DocumentInput {
         path: path.to_owned(),
         links: extract_links(content)?,
         corrections: parse_corrections(content)?,
     };
+    if input.corrections.is_empty()
+        && (path.starts_with("StoryBible/Characters/") || path.starts_with("StoryBible/Places/"))
+    {
+        let name = title.clone().unwrap_or_else(|| {
+            Path::new(path)
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .replace(['-', '_'], " ")
+        });
+        let fields = crate::parser::parse_entity_frontmatter(content)
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        input
+            .corrections
+            .push(crate::corrections::EntityCorrection {
+                name,
+                aliases: fields.aliases.unwrap_or_default(),
+                kind: fields.entity_type,
+                ..Default::default()
+            });
+    }
     let record = DocumentRecord {
+        input_json: serde_json::to_string(&input)
+            .map_err(|e| ThreadmarkError::Cache(e.to_string()))?,
         path: path.to_owned(),
         title,
         frontmatter_json,
@@ -219,7 +245,7 @@ fn yaml_to_json(yaml: &Yaml) -> serde_json::Value {
 }
 
 /// FNV-1a 64-bit digest as 16 hex digits; for change detection, not security.
-fn fingerprint(bytes: &[u8]) -> String {
+pub(super) fn fingerprint(bytes: &[u8]) -> String {
     let hash = bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
     });
