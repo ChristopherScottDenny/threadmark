@@ -141,6 +141,7 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("fixture");
     let selection = Mutex::new(Some(rfd::FileHandle::from(tmp.path().to_owned())));
     let app = analysis::tests::mock_download(configure(mock_builder()), tmp.path())
+        .manage(LastVault(Some(tmp.path().join("settings"))))
         .manage(FolderPicker(Box::new(move |_| {
             Box::pin(std::future::ready(selection.lock().expect("picker").take()))
         })))
@@ -179,7 +180,15 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     assert!(invoke("file_history", serde_json::json!({"index":0})).is_err());
     let refresh = || invoke("refresh_file", serde_json::json!({"index":0}));
     assert!(refresh().is_err());
+    let restore = || {
+        invoke("restore_vault", serde_json::json!({}))
+            .expect("restore")
+            .deserialize::<serde_json::Value>()
+            .expect("snapshot")
+    };
+    assert!(restore().is_null());
     let snapshot = open();
+    assert_eq!(restore(), snapshot);
     assert!(refresh()
         .expect("unchanged file")
         .deserialize::<serde_json::Value>()
@@ -461,5 +470,21 @@ fn creates_unique_editable_chapters() -> Result<(), String> {
     let reopened = read_vault(root.path())?;
     assert_eq!(reopened.files[0].body, "Keep");
     assert_eq!(reopened.files[1].body, "Opening");
+    Ok(())
+}
+
+#[test]
+fn restores_fresh_files_and_handles_missing_vaults() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let last = LastVault(Some(tmp.path().join("settings")));
+    let root = tmp.path().join("novel");
+    fs::create_dir_all(root.join("Chapters"))?;
+    last.remember(&root)?;
+    fs::write(root.join("Chapters/a.md"), "New text")?;
+    let snapshot = last.restore().expect("restore").expect("vault");
+    assert_eq!(snapshot.files[0].body, "New text");
+    assert_eq!(snapshot.root, root.canonicalize()?);
+    fs::rename(&root, tmp.path().join("moved"))?;
+    assert!(last.restore().is_err());
     Ok(())
 }

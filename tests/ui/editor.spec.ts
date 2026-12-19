@@ -36,6 +36,7 @@ test('vault totals, cancellation and errors leave draft intact', async ({ page }
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
       async invoke(command: string, args: { index: number, body: string }) {
+        if (command === 'restore_vault') return null
         if (command === 'plugin:event|listen') return 1
         if (command === 'refresh_file') return null
         if (command === 'save_file') {
@@ -113,4 +114,97 @@ test('writing fades the bars and pointer movement reveals the menu', async ({pag
   await expect(page.locator('#theme')).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#actions')).toBeHidden()
+})
+
+test('focus isolates prose and follows the caret without editing the draft', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  await editor.click()
+  await page.keyboard.insertText('Opening.')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('First. Second.')
+  await page.locator('#more').click()
+  await page.locator('#focus').click()
+  await expect(page.locator('#writer-header')).toBeHidden()
+  await expect(page.locator('footer')).toBeHidden()
+  const mode = page.getByRole('combobox', { name: 'Highlight' })
+  const dimmed = () => page.evaluate(() =>
+    Array.from(CSS.highlights.get('unfocused') ?? [], range => range.toString()).join(''))
+  await mode.selectOption('sentence')
+  await expect.poll(dimmed).toBe('Opening.First. ')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(dimmed).toBe('First. Second.')
+  await editor.locator('p').last().click()
+  await mode.selectOption('paragraph')
+  await expect.poll(dimmed).toBe('Opening.')
+  await mode.selectOption('line')
+  await page.keyboard.press('End')
+  await page.keyboard.insertText(' more'.repeat(100))
+  await expect.poll(dimmed).toContain('Opening.First. Second. more')
+  await mode.selectOption('none')
+  await expect.poll(dimmed).toBe('')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#writer-header')).toBeVisible()
+  await expect(editor).toHaveText('Opening.First. Second.' + ' more'.repeat(100))
+})
+
+test('sentence focus keeps the opening letter at full contrast', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  await editor.click()
+  await page.keyboard.insertText('Hello there. Another sentence.')
+  await page.keyboard.press('Control+Shift+f')
+  const paragraph = editor.locator('p').first()
+
+  await page.getByRole('combobox', { name: 'Highlight' }).selectOption('sentence')
+  await expect.poll(() => page.evaluate(() =>
+    Array.from(CSS.highlights.get('unfocused') ?? [], range => range.toString()).join('')
+  )).toBe('Hello there. ')
+  await expect(paragraph.locator('.drop-cap')).toHaveText('H')
+  expect(await paragraph.evaluate(p => getComputedStyle(p, '::first-letter').fontSize)).toBe('64px')
+  // WebKit can paint one extra grey character even with correct range offsets.
+  const clip = await paragraph.evaluate(p => {
+    const range = document.createRange()
+    const start = p.lastChild!.textContent!.indexOf('Another')
+    range.setStart(p.lastChild!, start)
+    range.setEnd(p.lastChild!, start + 1)
+    const { x, y, width, height } = range.getBoundingClientRect()
+    return { x: x + 1, y, width: width - 2, height }
+  })
+  const pixels = await page.screenshot({ clip, caret: 'hide' })
+  const darkest = await page.evaluate(async data => {
+    const image = new Image()
+    image.src = 'data:image/png;base64,' + data
+    await image.decode()
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.drawImage(image, 0, 0)
+    return Math.min(...ctx.getImageData(0, 0, image.width, image.height).data)
+  }, pixels.toString('base64'))
+  expect(darkest).toBeLessThan(100) // Body text is #222, dimmed text is #888.
+})
+
+test('focus mode hides the floating paragraph handle until exit', async ({ page }) => {
+  await page.goto('/')
+  const paragraph = page.locator('#writing .ProseMirror p').first()
+  await paragraph.click()
+  await page.keyboard.insertText('Writing without distractions.')
+  const handle = page.locator('#writing .milkdown-block-handle')
+  await paragraph.hover()
+  await expect(handle).toBeVisible()
+  await page.keyboard.press('Control+Shift+f')
+  await paragraph.hover()
+  await expect(handle).toBeHidden()
+  await page.keyboard.press('Escape')
+  await paragraph.hover()
+  await expect(handle).toBeVisible()
+})
+
+test('a failed startup module leaves a working reload link', async ({ page }) => {
+  await page.route('**/src/main.tsx*', route => route.abort(), { times: 1 })
+  await page.goto('/')
+  await expect(page.locator('#startup')).toContainText('Threadmark could not start')
+  await page.getByRole('link', { name: 'Reload Threadmark' }).click()
+  await expect(page.locator('#writing .ProseMirror')).toBeVisible()
+  await expect(page.locator('#startup')).toBeHidden()
 })

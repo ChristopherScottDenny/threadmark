@@ -34,6 +34,7 @@ export function WriterHeader({ hasVault, file, explorer, properties, dark, busy,
   if (hasVault) actions.push(['revision', 'Save revision…'])
   if (file) actions.push(['diff', 'Review changes'], ['draft', 'Return to draft'])
   if (desktop) actions.push(['model', 'Entity model settings'])
+  actions.push(['focus', 'Focus mode', mod + shift + 'F'])
   actions.push(['theme', dark ? 'Light mode' : 'Dark mode', mod + shift + 'D'])
 
   useEffect(() => {

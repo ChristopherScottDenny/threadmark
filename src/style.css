@@ -357,3 +357,22 @@ footer:has(.error) { opacity: 1 }
 #entities .finding { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid #8883 }
 .finding small { display: block; text-transform: capitalize }
 #entities .model-link { margin-top: 24px; padding: 0; border: none; text-decoration: underline; text-underline-offset: 3px }
+
+#root:has(#focus-controls) :is(#writer-header, #workspace > aside, .milkdown-block-handle, footer:not(:has(.error))) {
+  display: none;
+}
+#root:has(#focus-controls) #workspace { grid-row: 2 }
+#focus-controls {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px;
+  background: inherit;
+  border-radius: 6px;
+}
+.writing #focus-controls:not(:hover, :focus-within) { opacity: 0 }
+::highlight(unfocused) { color: #888 }

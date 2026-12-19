@@ -43,6 +43,7 @@ test.beforeEach(async ({ page }) => {
             listeners.set(args.event, args.handler)
             return args.handler
           }
+          if (command === 'restore_vault') return null
           if (command === 'open_vault') return { name: 'Novel', files: [file(disk)], wpm: 240 }
           if (command === 'file_changed') return disk !== baseline
           if (command === 'refresh_file') {
@@ -141,4 +142,17 @@ test('a close request waits for an in-flight autosave', async ({ page }) => {
   await page.evaluate(() => Reflect.get(window, 'finishSave')())
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'destroyed').length)).toBe(1)
   expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toHaveLength(1)
+})
+
+test('sentence focus follows the replacement editor after external reload', async ({ page }) => {
+  await page.locator('#more').click()
+  await page.locator('#focus').click()
+  await page.getByRole('combobox', { name: 'Highlight' }).selectOption('sentence')
+  await page.evaluate(() => Reflect.get(window, 'externalEdit')('First. Second.'))
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toHaveText('First. Second.')
+  await expect(editor.locator('.drop-cap')).toHaveText('F')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#writer-header')).toBeVisible()
 })

@@ -32,6 +32,9 @@ test('theme shortcut keeps focus and slash opens the block menu', async ({ page 
   await expect(editor).toBeFocused()
   await page.keyboard.type('/')
   await expect(page.getByText('Heading 1', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Table', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Code', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Math', { exact: true })).toHaveCount(0)
 })
 
 test('palette filters, navigates, formats a selection and restores focus', async ({ page }) => {
@@ -95,4 +98,30 @@ test('scene command splits prose at the caret without losing text', async ({page
   await page.keyboard.press('Enter')
   await page.keyboard.type('C')
   await expect(editor.locator('p')).toHaveText(['A', 'CB'])
+})
+
+test('block markers and pasted fences stay prose', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+Alt+c')
+  for (const marker of ['```js ', '$$ ']) {
+    await page.keyboard.type(marker)
+    await expect(editor.locator('p').last()).toHaveText(marker.trim())
+    await page.keyboard.press('Enter')
+  }
+  await editor.evaluate(element => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '**Before**\n\n```\nexample\n```')
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  })
+  await expect(editor.locator('strong')).toHaveText('Before')
+  await expect(editor.locator('p')).toContainText(['example'])
+  await expect(editor.locator('.milkdown-code-block, pre')).toHaveCount(0)
+})
+
+test('existing code and math blocks still load', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('threadmark.draft', '```js\nexample\n```\n\n$$\nx+y\n$$'))
+  await page.goto('/')
+  await expect(page.locator('#writing .milkdown-code-block')).toHaveCount(2)
 })
