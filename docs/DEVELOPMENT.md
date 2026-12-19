@@ -160,7 +160,14 @@ Configure the backend in the user settings file. Its default location is
 `~/Library/Application Support/Threadmark/settings.toml` on macOS,
 `%APPDATA%\\Threadmark\\settings.toml` on Windows, and
 `$XDG_CONFIG_HOME/Threadmark/settings.toml` (or `~/.config/Threadmark/settings.toml`)
-on Linux. `THREADMARK_SETTINGS` overrides the path. For GLiNER, create:
+on Linux. `THREADMARK_SETTINGS` overrides the path.
+
+To start the desktop editor in Nord, add `theme = "nord"` above all TOML
+sections and restart Threadmark. You can also set `"light"` or `"dark"`.
+The theme shortcut switches modes for the session. Remove the setting to
+resume remembering the last locally saved mode.
+
+For GLiNER, create:
 
 ```bash
 mkdir -p "$HOME/Library/Application Support/Threadmark"

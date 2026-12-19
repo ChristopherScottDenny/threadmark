@@ -18,6 +18,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         match sub.text()?.as_str() {
             "File" => sub.insert_items(
                 &[
+                    &action("create", "New Vault…")?,
                     &item("open", "Open Vault…", "Cmd+O")?,
                     &action("new-chapter", "New Chapter")?,
                     &item("files", "Choose File…", "Cmd+P")?,

@@ -507,3 +507,28 @@ fn restores_fresh_files_and_handles_missing_vaults() -> std::io::Result<()> {
     assert!(last.restore().is_err());
     Ok(())
 }
+
+#[test]
+fn new_vault_starts_with_a_chapter_and_resumes_latest_edit() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let vault = create_vault(root).expect("create");
+    assert_eq!(vault.resume_index, Some(0));
+    assert_eq!(vault.files.len(), 1);
+    assert!(create_vault(root).is_err());
+    let other = root.join("StoryBible/Places/Harbor.md");
+    fs::write(&other, "Harbor")?;
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000000000);
+    fs::File::options()
+        .write(true)
+        .open(&other)?
+        .set_modified(old)?;
+    let last = LastVault(Some(root.join("settings")));
+    last.remember(root)?;
+    let restored = last.restore().expect("restore").expect("snapshot");
+    assert_eq!(restored.resume_index, Some(0));
+    fs::remove_file(&vault.files[0].disk_path)?;
+    fs::remove_file(other)?;
+    assert_eq!(read_vault(root).expect("empty").resume_index, None);
+    Ok(())
+}

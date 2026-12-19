@@ -14,17 +14,18 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
-      async invoke(command: string, args: { index: number, body: string, revision: string, frontmatter: string }) {
+      async invoke(command: string, args: { create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
         if (command === 'file_changed') return false
         if (command === 'refresh_file') return null
         if (command === 'open_vault') {
+          if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
           sessionStorage.setItem('chosen', 'Novel')
           return { name: 'Novel', files, wpm: 180 }
         }
         if (command === 'restore_vault') {
           if (sessionStorage.getItem('chosen') === 'missing') throw 'Folder unavailable'
-          return sessionStorage.getItem('chosen') ? { name: 'Novel', files, wpm: 180 } : null
+          return sessionStorage.getItem('chosen') ? { name: 'Novel', files, wpm: 180, resume_index: 3 } : null
         }
         if (command === 'create_chapter') return {
           path: 'Chapters/chapter-005.md', navigation: { title: 'Chapter 5', position: 5 }, words: 0, body: '',
@@ -357,14 +358,15 @@ test('startup restores the last vault and keeps the local draft', async ({ page 
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#total')).toContainText('Novel')
   await page.reload()
-  await expect(page.locator('#total')).toContainText('Novel')
-  await page.keyboard.press('Escape')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Day breaks')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.locator('#more').click()
+  await page.locator('#draft').click()
   await expect(draft).toHaveText('Keep this draft')
   await page.locator('#toggle-explorer').click()
   await page.reload()
   await expect(page.locator('#explorer')).toContainText('Novel')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.getByText('Morning', { exact: true }).first().click()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Day breaks')
 })
 
@@ -375,4 +377,20 @@ test('an unavailable last vault leaves the draft usable and allows another choic
   await expect(page.locator('#writing .ProseMirror')).toBeEditable()
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#total')).toContainText('Novel')
+})
+
+test('first run offers both vault actions and creates directly into the editor', async ({ page }) => {
+  await expect(page.locator('#welcome')).toContainText('Open vault')
+  await page.locator('#welcome').getByText('Create vault').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeEditable()
+  await expect(page.locator('#welcome')).toBeHidden()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('New vault in the command palette opens a blank chapter', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.keyboard.type('new vault')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#preview .ProseMirror')).toBeEditable()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })

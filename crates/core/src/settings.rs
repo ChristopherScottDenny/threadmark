@@ -26,6 +26,8 @@ pub enum EntityExtractionBackend {
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 #[serde(default)]
 pub struct Settings {
+    /// Optional desktop startup theme.
+    pub theme: Option<String>,
     /// Entity extraction backend and local model configuration.
     pub entity_extraction: EntityExtractionSettings,
 }
@@ -164,6 +166,14 @@ pub fn default_settings_path() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::{EntityExtractionBackend, Settings};
+
+    #[test]
+    fn reads_optional_theme() {
+        assert_eq!(Settings::default().theme, None);
+        let settings = Settings::parse("theme = 'nord'\n[entity_extraction]", "settings.toml")
+            .expect("valid settings");
+        assert_eq!(settings.theme.as_deref(), Some("nord"));
+    }
 
     #[test]
     fn defaults_to_dictionary_without_model_assets() {

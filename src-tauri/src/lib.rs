@@ -16,6 +16,7 @@ struct VaultSnapshot {
     root: PathBuf,
     name: String,
     files: Vec<VaultFile>,
+    resume_index: Option<usize>,
     wpm: f64,
 }
 
@@ -66,7 +67,17 @@ fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
         return Err("Choose a vault containing Chapters or StoryBible.".into());
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
+    let resume_index = files
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, file)| {
+            fs::metadata(&file.disk_path)
+                .and_then(|m| m.modified())
+                .ok()
+        })
+        .map(|(index, _)| index);
     Ok(VaultSnapshot {
+        resume_index,
         name: root
             .file_name()
             .unwrap_or_default()
@@ -465,6 +476,13 @@ impl LastVault {
 }
 
 #[tauri::command]
+fn startup_theme() -> Result<Option<String>, String> {
+    threadmark_core::settings::Settings::load_default()
+        .map(|settings| settings.theme)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
 async fn restore_vault<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     watch: tauri::State<'_, WatchState>,
@@ -481,20 +499,45 @@ type FolderChoice =
     std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>;
 struct FolderPicker(Box<dyn Fn(rfd::AsyncFileDialog) -> FolderChoice + Send + Sync>);
 
+fn create_vault(root: &Path) -> Result<VaultSnapshot, String> {
+    if fs::read_dir(root)
+        .map_err(|e| e.to_string())?
+        .next()
+        .is_some()
+    {
+        return Err("Choose an empty folder for a new vault.".into());
+    }
+    threadmark_core::Vault::init(root).map_err(|e| e.to_string())?;
+    let mut vault = read_vault(root)?;
+    append_chapter(&mut vault)?;
+    vault.resume_index = Some(0);
+    Ok(vault)
+}
+
 #[tauri::command]
 async fn open_vault<R: tauri::Runtime>(
+    create: Option<bool>,
     state: tauri::State<'_, VaultState>,
     watch: tauri::State<'_, WatchState>,
     picker: tauri::State<'_, FolderPicker>,
     app: tauri::AppHandle<R>,
     last: tauri::State<'_, LastVault>,
 ) -> Result<Option<VaultSnapshot>, String> {
-    let dialog = rfd::AsyncFileDialog::new().set_title("Open Threadmark vault");
+    let create = create.unwrap_or(false);
+    let dialog = rfd::AsyncFileDialog::new().set_title(if create {
+        "Choose an empty folder for your new vault"
+    } else {
+        "Open Threadmark vault"
+    });
     let folder = (picker.0)(dialog).await;
     let Some(folder) = folder else {
         return Ok(None);
     };
-    let vault = read_vault(folder.path())?;
+    let vault = if create {
+        create_vault(folder.path())?
+    } else {
+        read_vault(folder.path())?
+    };
     let vault = watch_vault(&state, &watch, app, vault)?;
     if let Err(error) = last.remember(&vault.root) {
         eprintln!("Could not remember the last vault: {error}");
@@ -573,6 +616,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             analysis::install_model,
             analysis::analyze_chapter,
             open_vault,
+            startup_theme,
             restore_vault,
             create_chapter,
             save_file,
@@ -594,15 +638,16 @@ pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = builder
         .menu(|app| {
             use tauri::menu::{Menu, MenuItem, Submenu};
+            let vault = MenuItem::with_id(app, "writer-create", "New Vault…", true, None::<&str>)?;
             let new =
                 MenuItem::with_id(app, "writer-new-chapter", "New Chapter", true, None::<&str>)?;
-            let file = Submenu::with_items(app, "File", true, &[&new])?;
+            let file = Submenu::with_items(app, "File", true, &[&vault, &new])?;
             Menu::with_items(app, &[&file])
         })
         .on_menu_event(|app, event| {
             use tauri::Emitter;
-            if event.id().as_ref() == "writer-new-chapter" {
-                if let Err(error) = app.emit("writer-action", "new-chapter") {
+            if let Some(action) = event.id().as_ref().strip_prefix("writer-") {
+                if let Err(error) = app.emit("writer-action", action) {
                     eprintln!("Could not deliver menu action: {error}");
                 }
             }
