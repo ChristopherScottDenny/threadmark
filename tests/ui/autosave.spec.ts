@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
       properties,
       destroyed,
       holdSave() { pauseSave = true },
-      finishSave() { releaseSave?.() },
+      finishSave() { pauseSave = false; releaseSave?.() },
       requestClose() {
         const handler = listeners.get('tauri://close-requested')
         if (handler !== undefined) callbacks.get(handler)?.({ event: 'tauri://close-requested', id: 1 })
@@ -45,6 +45,10 @@ test.beforeEach(async ({ page }) => {
           }
           if (command === 'restore_vault') return null
           if (command === 'open_vault') return { name: 'Novel', files: [file(disk)], wpm: 240 }
+          if (command === 'editor_index') {
+            Object.assign(window, { indexedSaves: saves.length })
+            return { entities: [], skipped: [] }
+          }
           if (command === 'file_changed') return disk !== baseline
           if (command === 'refresh_file') {
             if (disk === baseline) return null
@@ -155,4 +159,22 @@ test('sentence focus follows the replacement editor after external reload', asyn
   await expect(editor).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('#writer-header')).toBeVisible()
+})
+
+test('autosave keeps the caret after multiple links during a delayed write and reindex', async ({ page }) => {
+  const editor = page.locator('#preview .ProseMirror')
+  await page.evaluate(() => Reflect.get(window, 'holdSave')())
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('[[Ada]] met [[Grace]] outside.')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('#file-status')).toHaveText('Saving…')
+  await expect(editor).toBeFocused({ timeout: 500 })
+  await page.keyboard.type(' the')
+  await page.evaluate(() => Reflect.get(window, 'finishSave')())
+  await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
+  await page.keyboard.type(' library')
+  await expect(editor).toHaveText('[[Ada]] met [[Grace]] outside the library.')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'indexedSaves'))).toBe(2)
+  await page.keyboard.type(' today')
+  await expect(editor).toHaveText('[[Ada]] met [[Grace]] outside the library today.')
 })

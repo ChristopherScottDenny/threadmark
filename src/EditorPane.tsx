@@ -47,8 +47,21 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
         },
       },
     })
-    if (chapter) editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
-      ...options, rule: '-' as const, ruleRepetition: 3, ruleSpaces: false,
+    if (chapter !== undefined) editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
+      ...options,
+      ...(chapter ? { rule: '-' as const, ruleRepetition: 3, ruleSpaces: false } : {}),
+      handlers: {
+        ...options.handlers,
+        // Keep vault links readable by the Markdown indexer without touching code nodes.
+        text(node, parent, state, info) {
+          const siblings = parent?.children ?? []
+          const index = state.indexStack[state.indexStack.length - 1]
+          const escaped = state.safe(node.value, {
+            ...info, beforeNode: siblings[index - 1], afterNode: siblings[index + 1],
+          })
+          return escaped.replace(/(?<!\\)\\\[\\\[([^\[\]\n]+)\]\]/g, '[[$1]]')
+        },
+      },
     })))
     let disposed = false
     let baseline = ''

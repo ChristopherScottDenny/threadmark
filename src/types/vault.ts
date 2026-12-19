@@ -48,3 +48,22 @@ export interface Analysis {
   gliner: boolean
   warning: string | null
 }
+
+export interface Backlink {
+  path: string
+  line: number | null
+  target: string
+}
+
+export interface EditorEntity {
+  kind: Finding["kind"]
+  name: string
+  key: string
+  aliases: string[]
+  links: Backlink[]
+}
+
+export interface EditorIndex {
+  entities: EditorEntity[]
+  skipped: string[]
+}

@@ -10,6 +10,8 @@
 //! SQLite access lives in `store` and only sees an [`IndexSnapshot`](crate::index::IndexSnapshot) of
 //! plain data; parsing and resolution know nothing about SQLite.
 
+mod editor;
+pub use editor::{refresh_editor, Backlink, EditorEntity, EditorIndex};
 mod rebuild;
 pub mod schema;
 mod store;
@@ -36,6 +38,8 @@ pub struct DocumentRecord {
     pub frontmatter_json: Option<String>,
     /// FNV-1a 64-bit hex digest of the file bytes (change detection only).
     pub fingerprint: String,
+    /// Extracted links and corrections for incremental resolution.
+    pub input_json: String,
 }
 
 /// Everything written to the cache by one rebuild.

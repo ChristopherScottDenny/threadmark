@@ -568,6 +568,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         .manage(WatchState::default())
         .manage(analysis::Engine::default())
         .invoke_handler(tauri::generate_handler![
+            editor_index,
             analysis::model_status,
             analysis::install_model,
             analysis::analyze_chapter,
@@ -619,3 +620,17 @@ pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 #[cfg(test)]
 mod tests;
+
+#[tauri::command]
+async fn editor_index(
+    state: tauri::State<'_, VaultState>,
+) -> Result<threadmark_core::index::EditorIndex, String> {
+    let root = revision_root(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        static LOCK: Mutex<()> = Mutex::new(());
+        let _guard = LOCK.lock().map_err(|_| "Index unavailable")?;
+        threadmark_core::index::refresh_editor(&root).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

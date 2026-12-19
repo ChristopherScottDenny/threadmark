@@ -176,6 +176,7 @@ fn save_ipc_checks_selection_and_returns_body_count() {
             .deserialize::<serde_json::Value>()
             .expect("vault JSON")
     };
+    assert!(invoke("editor_index", serde_json::json!({})).is_err());
     assert!(save().is_err());
     assert!(invoke("file_history", serde_json::json!({"index":0})).is_err());
     let refresh = || invoke("refresh_file", serde_json::json!({"index":0}));
@@ -296,6 +297,24 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         fs::read_to_string(dir.join("a.md")).expect("reread"),
         "---\ntitle: Revised\nposition: 2\n---\nNew words"
     );
+    let links = || {
+        invoke("editor_index", serde_json::json!({}))
+            .expect("index selected vault")
+            .deserialize::<serde_json::Value>()
+            .expect("editor index JSON")
+    };
+    assert_eq!(links()["entities"], serde_json::json!([]));
+    invoke(
+        "save_file",
+        serde_json::json!({"index":0,"body":"Hello [[Ada]]"}),
+    )
+    .expect("save link");
+    let indexed = links();
+    assert_eq!(indexed["entities"][0]["name"], "Ada");
+    assert_eq!(indexed["entities"][0]["links"][0]["path"], "Chapters/a.md");
+    assert_eq!(indexed["entities"][0]["links"][0]["line"], 5);
+    save().expect("remove link");
+    assert_eq!(links()["entities"], serde_json::json!([]));
 }
 
 #[test]

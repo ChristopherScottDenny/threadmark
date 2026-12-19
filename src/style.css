@@ -376,3 +376,33 @@ footer:has(.error) { opacity: 1 }
 }
 .writing #focus-controls:not(:hover, :focus-within) { opacity: 0 }
 ::highlight(unfocused) { color: #888 }
+
+.wikilinks {
+  position: fixed; z-index: 20; width: min(252px, 96vw); padding: 4px;
+  background: white; color: #252522; border: 1px solid #8885;
+  border-radius: 9px; box-shadow: 0 6px 24px #0002; font-size: 14px;
+}
+.dark .wikilinks { background: #222; color: #eee }
+.wikilinks [role=option] {
+  line-height: 36px; padding: 0 10px; border-radius: 5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.wikilinks [aria-selected=true], .wikilinks [role=option]:hover { background: #8883 }
+
+.ProseMirror .wiki-syntax { display: none }
+.ProseMirror:focus .wiki-syntax.editing { display: inline; opacity: .6 }
+#root:not(:has(#focus-controls)) .wiki-reference {
+  text-decoration: underline dotted var(--reference-color, #ba832d);
+  text-underline-offset: .21em;
+}
+.wiki-person { --reference-color: #9981ca }
+.wiki-place { --reference-color: #639c80 }
+.wiki-organization { --reference-color: #6699ce }
+#root:not(:has(#focus-controls)) .wiki-reference:hover { background: #8882 }
+.wiki-menu {
+  position: fixed; z-index: 30; display: grid; width: 180px; padding: 5px;
+  background: white; border: 1px solid #8885; border-radius: 9px; box-shadow: 0 6px 24px #0002;
+}
+.dark .wiki-menu { background: #222 }
+.wiki-menu button { padding: 8px; text-align: left; border: 0 }
+.wiki-menu button:hover { background: #8882 }
