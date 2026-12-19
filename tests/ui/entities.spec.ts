@@ -177,3 +177,32 @@ for (const existing of [false, true]) {
     await expect(editor).toHaveText('I saw [[Ada Lovelace]] walking home.')
   })
 }
+
+test('mention shortcut respects boundaries, dismissal and exact aliases', async ({ page }) => {
+  const option = page.getByRole('option', { name: 'Ada Lovelace' })
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('maya@Ada')
+  await expect(option).toBeHidden()
+  await page.keyboard.type(' @Ad')
+  await expect(option).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(option).toBeHidden()
+  await page.keyboard.type(' @Ada ')
+  await expect(option).toBeHidden()
+  await page.keyboard.type('@unknown (@Countess')
+  await expect(option).toBeVisible()
+  await option.click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved')))
+    .toContain(' @Ad @Ada @unknown ([[Ada Lovelace|Countess]]')
+})
+
+test('creates new wikilinks from mentions and keeps literal handles on dismissal', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('@Mira')
+  await expect(page.getByRole('option', { name: 'Create [[Mira]]' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(' @handle @Ada')
+  await page.getByRole('option', { name: 'Create [[Ada]]' }).click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved')))
+    .toContain('[[Mira]] @handle [[Ada]]')
+})
