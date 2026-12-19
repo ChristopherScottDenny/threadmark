@@ -74,15 +74,17 @@ export function jumpToLink(editor: EditorHandle, file: VaultFile, link: Backlink
 
 const normalize = (text: string) => text.normalize().toLowerCase().trim().replace(/\s+/g, ' ')
 
+type LinkChoice = { label: string, target: string, alias?: string }
+
 export function LinkCompletion({ editor, entities }: {
   editor: RefObject<EditorHandle | null>
   entities: EditorEntity[]
 }) {
   const choose = useRef<(index: number) => void>(null)
-  const [menu, setMenu] = useState<{ items: EditorEntity[], selected: number, left: number, top: number }>()
+  const [menu, setMenu] = useState<{ items: LinkChoice[], selected: number, left: number, top: number }>()
   useEffect(() => {
     const view = editor.current?.view
-    if (!view || !entities.length) return
+    if (!view) return
     let handle: ((event: KeyboardEvent) => void) | undefined
     const close = () => {
       handle = undefined
@@ -93,10 +95,23 @@ export function LinkCompletion({ editor, entities }: {
       if (!view?.hasFocus() || view.composing) return close()
       const { empty, $from } = view.state.selection
       if (!empty || $from.parent.type.spec.code || $from.marks().some(mark => mark.type.spec.code)) return close()
-      const match = /\[\[([^\[\]\n|#]*)$/.exec($from.parent.textBetween(0, $from.parentOffset, '', ' '))
-      if (!match) return close()
-      const query = normalize(match[1])
-      const items = entities.filter(e => [e.name, e.key, ...e.aliases].some(s => normalize(s).includes(query))).slice(0, 6)
+      const prefix = $from.parent.textBetween(0, $from.parentOffset, '', '\n')
+      const bracket = /\[\[([^\[\]\n|#]*)$/.exec(prefix)
+      const mention = /(?:^|[\s(\["'“‘—])@([^\s@\[\]|#]*)$/.exec(prefix)
+      const raw = bracket?.[1] ?? mention?.[1]
+      if (raw === undefined || (!bracket && /\.[a-z]{2,}$/i.test(raw))) return close()
+      const query = normalize(raw)
+      const matches = entities.filter(e => [e.name, e.key, ...e.aliases].some(s => normalize(s).includes(query)))
+      const exact = matches.find(e => [e.name, e.key, ...e.aliases].some(s => normalize(s) === query))
+      const ordered = exact ? [exact, ...matches.filter(e => e !== exact)] : matches
+      const items: LinkChoice[] = ordered.slice(0, 6).map(item => ({
+        label: item.name,
+        target: normalize(item.name) === item.key ? item.name : item.key,
+        alias: item.aliases.find(name => normalize(name) === query),
+      }))
+      if (!bracket && !exact && /[\p{L}\p{N}]/u.test(raw)) {
+        items.push({ label: 'Create [[' + raw + ']]', target: raw })
+      }
       if (!items.length) return close()
       const { left, bottom, top } = view.coordsAtPos($from.pos)
       let selected = 0
@@ -106,14 +121,13 @@ export function LinkCompletion({ editor, entities }: {
       const state = view.state
       choose.current = i => {
         if (view.state.doc !== state.doc || !view.state.selection.eq(state.selection)) return close()
-        const item = items[i]
-        const target = normalize(item.name) === item.key ? item.name : item.key
+        const { target, alias } = items[i]
         // Hidden delimiters can put the caret inside an existing target.
         // Replace its remaining text too, then position the caret in the new doc.
         const suffix = $from.parent.textBetween($from.parentOffset, $from.parent.content.size, '', '\n')
-        const remaining = /^[^\[\]\n]*\]\]/.exec(suffix)?.[0] ?? ''
-        const start = $from.pos - match[0].length
-        const link = '[[' + target + ']]'
+        const remaining = bracket ? /^[^\[\]\n]*\]\]/.exec(suffix)?.[0] ?? '' : ''
+        const start = $from.pos - raw.length - (bracket ? 2 : 1)
+        const link = '[[' + target + (alias ? '|' + alias : '') + ']]'
         const tr = view.state.tr.insertText(link, start, $from.pos + remaining.length)
         tr.setSelection(TextSelection.create(tr.doc, start + link.length))
         view.dispatch(tr.scrollIntoView())
@@ -141,6 +155,6 @@ export function LinkCompletion({ editor, entities }: {
     }
   }, [editor, entities])
   return menu && <div className="wikilinks" role="listbox" aria-label="Wikilinks" style={{ left: menu.left, top: menu.top }}>
-    {menu.items.map((item, i) => <div role="option" aria-selected={menu.selected === i} onMouseDown={event => { event.preventDefault(); choose.current?.(i) }} key={item.key}>{item.name}</div>)}
+    {menu.items.map((item, i) => <div role="option" aria-selected={menu.selected === i} onMouseDown={event => { event.preventDefault(); choose.current?.(i) }} key={item.target}>{item.label}</div>)}
   </div>
 }

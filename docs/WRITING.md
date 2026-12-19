@@ -131,8 +131,12 @@ for chapter and Story Bible examples.
 
 ### Wikilinks and backlinks
 
-In a vault document, type `[[` and part of a name or alias. Use the arrow
+In a vault document, type `[[` or `@` and part of a name or alias. Use the arrow
 keys to select a suggestion, Enter or Tab to insert it, or Escape to dismiss.
+For a new name, type `@Mira` and choose **Create [[Mira]]**. This inserts a
+wikilink without creating a Story Bible file. Space or Escape leaves the
+mention alone. Use `[[` for names containing spaces.
+
 Open **Properties → Entities** in a chapter and expand a saved wikilink to
 see references across the vault. Select a line to jump to the link or a
 properties reference to open its metadata. Files outside the explorer's
