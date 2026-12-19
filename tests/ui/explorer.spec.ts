@@ -33,10 +33,10 @@ test.beforeEach(async ({ page }) => {
         if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
         if (command === 'save_properties') {
           const yaml = args.frontmatter
-          if (args.index !== 3 || args.body !== null || !yaml.includes('title: Sunrise # note')
+          if (args.index !== 3 || !args.body?.includes('<!-- beat: Arrival beat -->') || !yaml.includes('title: Sunrise # note')
             || !yaml.includes('custom: keep') || !yaml.includes('words: 2400')
-            || !yaml.includes('title: Arrival beat')) throw 'Invalid properties'
-          return { ...files[3], frontmatter: yaml, navigation: { title: 'Sunrise', position: 2 } }
+            || yaml.includes('beats:')) throw 'Invalid properties'
+          return { ...files[3], body: args.body, frontmatter: yaml, navigation: { title: 'Sunrise', position: 2 } }
         }
         if (command === 'file_history') return args.index === 3
           ? [{ id: 'abc1234', summary: 'First light' }, { id: 'abc1235', summary: 'Earlier' }, { id: 'abc1236', summary: 'Full scene' }] : []
@@ -266,7 +266,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await expect(page.getByRole('button', {name:'Scene 3'})).toBeVisible()
 })
 
-test('document properties save goals and beats without changing the manuscript', async ({page}) => {
+test('document properties save goals in YAML and manage beats in prose', async ({page}) => {
   await page.locator('#toggle-explorer').click()
   await page.keyboard.press('ControlOrMeta+o')
   await page.getByText('Morning').click()
@@ -280,21 +280,31 @@ test('document properties save goals and beats without changing the manuscript',
   await panel.getByLabel('Tags').fill('act one\nopening')
   await panel.getByText('Beats (0)').click()
   await panel.getByText('Add beat').click()
-  await panel.getByLabel('Beat title').fill('Arrival beat')
+  await page.getByRole('dialog').getByLabel('Label').fill('Arrival beat')
+  await page.keyboard.press('Enter')
+  await expect(panel.getByText('Beats (1)')).toBeVisible()
   await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
   await panel.getByRole('button', {name: 'Close properties'}).click()
   await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('#file-status')).toHaveText('Saved')
   await expect(page.locator('#explorer [aria-current]')).toContainText('Sunrise')
-  await expect(page.locator('#preview .ProseMirror')).toHaveText('Day breaks')
+  await expect(page.locator('#preview [data-beat]')).toHaveText('Arrival beat')
   await expect(page.locator('#count')).toHaveText('2 / 2,400 words')
   await page.locator('#toggle-properties').click()
   await expect(panel.getByLabel('Word target')).toHaveValue('2400')
   await expect(panel.getByLabel('Tags')).toHaveValue('act one\nopening')
   await panel.getByText('Beats (1)').click()
+  await panel.getByText('Arrival beat').click()
+  await expect(page.locator('#preview [data-beat]')).toHaveClass(/ProseMirror-selectednode/)
+  await panel.getByText('Edit beat').click()
+  await page.getByRole('dialog').getByLabel('Label').fill('New beat')
+  await page.keyboard.press('Enter')
+  await expect(panel.getByText('New beat')).toBeVisible()
   await panel.getByText('Remove beat').click()
-  await panel.getByText('Reset properties').click()
-  await expect(panel.getByLabel('Beat title')).toHaveValue('Arrival beat')
+  await expect(panel.getByText('Beats (0)')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(panel.getByText('New beat')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+z')
   await page.getByText('Story Bible').click()
   await page.locator('#explorer').getByText('Ada').click()
   await expect(panel.getByLabel('Aliases')).toBeVisible()

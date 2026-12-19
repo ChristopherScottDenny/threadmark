@@ -440,3 +440,13 @@ body.nord, body.nord #root {
 #welcome button:first-of-type { background: #306657; color: white }
 .nord #welcome button:first-of-type { background: #88c0d0; color: #2e3440 }
 #welcome button:last-child { display: block; margin: 12px auto; border: none; text-decoration: underline }
+
+.ProseMirror [data-beat] {
+  width: fit-content; max-width: 100%; overflow-wrap: anywhere;
+  margin: 1em 0; padding: .3em .9em; border-radius: 1em;
+  font: 500 14px/1.5 system-ui; text-indent: 0; cursor: grab;
+  background: #829b9830; border: 1px solid #829b9866;
+}
+.ProseMirror [data-beat]::before { content: '◆ '; opacity: .6 }
+dialog .beat-form { display: grid; gap: 1em; margin: 0; float: none }
+.beat-form input { display: block; width: 100% }

@@ -1,3 +1,4 @@
+import { beats, insertBeat } from './beats'
 import { memo, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@milkdown/kit/prose/model'
 import { Crepe } from '@milkdown/crepe'
@@ -23,12 +24,13 @@ interface Props {
   createChapter?: () => void
   chapter?: boolean
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
+  onBeats?: (items: { pos: number, value: string }[]) => void
   onReady?: () => void
   onError: (error: string) => void
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, chapter, createChapter, onUpdate, onReady, onError }: Props) {
+export const EditorPane = memo(function EditorPane({ ref, initial, chapter, createChapter, onUpdate, onBeats, onReady, onError }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const initialText = useRef(initial)
   const update = useEffectEvent(onUpdate)
@@ -44,9 +46,15 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
       featureConfigs: {
         [Crepe.Feature.BlockEdit]: {
           advancedGroup: { codeBlock: null, math: null },
+          buildMenu(builder) {
+            builder.addGroup('story', 'Story').addItem('beat', {
+              label: 'Story Beat', icon: '<span>◆</span>', onRun: ctx => insertBeat(ctx.get(editorViewCtx)),
+            })
+          },
         },
       },
     })
+    editor.editor.use(beats)
     if (chapter !== undefined) editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
       ...options,
       ...(chapter ? { rule: '-' as const, ruleRepetition: 3, ruleSpaces: false } : {}),
@@ -80,7 +88,18 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
     }
     function notify() {
       if (disposed || !ref.current) return
-      const text = element.querySelector<HTMLElement>('.ProseMirror')?.innerText ?? ''
+      if (onBeats) {
+        const items: { pos: number, value: string }[] = []
+        ref.current.view.state.doc.descendants((node, pos) => {
+          if (node.type.name === 'beat_marker') items.push({ pos, value: node.attrs.value })
+        })
+        onBeats(items)
+      }
+      const root = element.querySelector<HTMLElement>('.ProseMirror')
+      const doc = ref.current.view.state.doc
+      const text = root?.querySelector('[data-beat]')
+        ? doc.textBetween(0, doc.content.size, ' ', ' ')
+        : root?.innerText ?? ''
       update(text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, changed(), sceneStarts().length)
     }
     editor.on(listener => listener.updated(notify))
@@ -116,6 +135,6 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
       ref.current = null
       void ready.then(() => editor.destroy())
     }
-  }, [ref, chapter])
+  }, [ref, chapter, onBeats])
   return <div ref={host} />
 })
