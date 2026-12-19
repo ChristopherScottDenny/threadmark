@@ -29,7 +29,7 @@ export function WriterHeader({ hasVault, file, explorer, properties, dark, busy,
   const actions: [string, string, string?][] = [
     ['palette', 'Command palette', mod + shift + 'P'],
   ]
-  if (desktop) actions.push(['open', 'Open vault', mod + 'O'], ['files', 'Switch file', mod + 'P'])
+  if (desktop) actions.push(['create', 'Create vault'], ['open', 'Open vault', mod + 'O'], ['files', 'Switch file', mod + 'P'])
   actions.push(['save', 'Save', mod + 'S'])
   if (hasVault) actions.push(['revision', 'Save revision…'])
   if (file) actions.push(['diff', 'Review changes'], ['draft', 'Return to draft'])

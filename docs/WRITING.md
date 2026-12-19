@@ -6,9 +6,14 @@ description: Open a vault, write scenes, edit chapter properties, save revisions
 ## Open a project
 
 A **vault** is a folder containing your chapters and Story Bible. In the
-desktop app, choose **More actions → Open vault** and select the folder
-that contains `Chapters/` or `StoryBible/`. Select a chapter in the explorer
-to start writing. The local draft stays separate from your vault.
+desktop app, choose **Create vault** and select an empty folder to start
+with a blank chapter. Choose **Open vault** for a folder that already contains
+`Chapters/` or `StoryBible/`. Both options are also under **More actions**.
+To create another vault while writing, choose **File → New Vault…** or
+search for **New vault** in the command palette.
+
+Threadmark reopens the last vault and its most recently modified chapter
+or Story Bible file. Edits outside Threadmark count too. The local draft stays separate from your vault.
 
 To try a sample project, [install the CLI](https://christopherscottdenny.github.io/threadmark/cli/#installation)
 and run the following command in a terminal.

@@ -1,6 +1,7 @@
 export interface VaultSnapshot {
   name: string
   files: VaultFile[]
+  resume_index: number | null
   wpm: number
 }
 

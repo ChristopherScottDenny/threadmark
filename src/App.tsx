@@ -25,6 +25,7 @@ const visibilityKey = 'threadmark.explorer.visible'
 type Dialog = 'files' | 'palette' | 'diff' | 'revision' | 'model' | null
 
 export function App() {
+  const [welcome, setWelcome] = useState(false)
   const [vault, setVault] = useState<VaultSnapshot | null>(null)
   const [index, setIndex] = useState<number | null>(null)
   const current = index === null ? undefined : vault?.files[index]
@@ -66,10 +67,22 @@ export function App() {
   const draftScroll = useRef(0)
   const active = current ? file : draft
 
+  const [configuredTheme, setConfiguredTheme] = useState<string | null>(null)
+  useEffect(() => {
+    void invoke<string | null>('startup_theme').then(theme => {
+      if (theme === 'nord' || theme === 'light' || theme === 'dark') {
+        setConfiguredTheme(theme)
+        setDark(theme !== 'light')
+      }
+    }).catch(reason => console.warn('Could not load theme', reason))
+  }, [])
+
   useLayoutEffect(() => {
     document.body.classList.toggle('dark', dark)
+    document.body.classList.toggle('nord', dark && configuredTheme === 'nord')
+    if (configuredTheme) return
     localStorage.setItem('threadmark.theme', dark ? 'dark' : 'light')
-  }, [dark])
+  }, [dark, configuredTheme])
   useEffect(() => {
     localStorage.setItem(visibilityKey, String(visible))
   }, [visible])
@@ -80,7 +93,7 @@ export function App() {
       if (previous?.isConnected) previous.focus({ preventScroll: true })
       else active.current?.focus()
     }
-  }, [locked, modal, active, dark, focused])
+  }, [locked, modal, active, dark, focused, welcome])
   useLayoutEffect(() => {
     main.current!.scrollTop = current ? 0 : draftScroll.current
   }, [index])
@@ -103,7 +116,7 @@ export function App() {
   }, [saveDraft])
   const updateDraft = useCallback((count: number, changed: boolean) => {
     setDraftWords(count)
-    if (changed) saveDraft()
+    if (changed) { setWelcome(false); saveDraft() }
   }, [saveDraft])
   const updateFile = useCallback((count: number, changed: boolean, scenes: number) => {
     analysis.check()
@@ -255,28 +268,40 @@ export function App() {
     if (matchMedia('(max-width: 680px)').matches) setVisible(false)
   }, [])
 
+  function enterVault(result: VaultSnapshot, resume = true) {
+    const next = resume ? result.resume_index : null
+    setReloadVersion(value => value + 1)
+    setVault(result)
+    setWelcome(false)
+    setIndex(next)
+    setFileWords(next === null ? 0 : result.files[next].words)
+    setSceneCount(1)
+    setPickerError('')
+    setModal(!resume && result.files.length && !visible ? 'files' : null)
+    if (!result.files.length) setVisible(true)
+  }
+
   useEffect(() => {
     if (!desktop) return
     void invoke<VaultSnapshot | null>('restore_vault').then(result => {
-      if (!result) return
-      setVault(result)
-      if (localStorage.getItem(visibilityKey) !== 'true') setModal('files')
+      if (result) enterVault(result)
+      else setWelcome(true)
     }).catch(reason => {
-      setError(`Could not reopen the last vault. Use Open vault to choose a folder. ${reason}`)
+      setWelcome(true)
+      setError(`Could not reopen the last vault. ${reason}`)
     }).finally(() => setBusy(false))
   }, [])
 
-  async function openVault() {
+  async function openVault(create = false) {
     try {
-      const result = await invoke<VaultSnapshot | null>('open_vault')
-      if (!result) return
-      setVault(result)
-      setIndex(null)
-      setPickerError('')
-      if (!visible) setModal('files')
+      const result = await invoke<VaultSnapshot | null>('open_vault', { create })
+      if (result) enterVault(result, create)
     } catch (reason) {
-      setPickerError(String(reason))
-      setModal('files')
+      if (welcome || create) setError(String(reason))
+      else {
+        setPickerError(String(reason))
+        setModal('files')
+      }
     }
   }
 
@@ -285,7 +310,7 @@ export function App() {
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
     if (!current && ['diff', 'draft', 'properties'].includes(action)) return
     if (action === 'focus') return setFocused(value => !value)
-    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'open', 'draft', 'new-chapter'].includes(action)) setFocused(false)
+    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
@@ -317,7 +342,10 @@ export function App() {
       case 'palette': return setModal('palette')
       case 'theme': return setDark(value => !value)
       case 'explorer': return setVisible(value => !value)
-      case 'open': return transition(openVault)
+      case 'create':
+      case 'open':
+        if (!current && !saveDraft()) return
+        return transition(() => openVault(action === 'create'))
       case 'draft': return transition(() => setIndex(null))
       case 'files': return transition(vault ? () => { setPickerError(''); setModal('files') } : openVault)
       case 'save':
@@ -383,6 +411,13 @@ export function App() {
       {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       <main ref={main}>
+        {welcome && <section id="welcome">
+          <h1>Welcome to Threadmark</h1>
+          <p>Choose an empty folder for a new vault or open an existing project.</p>
+          <button disabled={busy} onClick={() => run('create')}>Create vault</button>
+          <button disabled={busy} onClick={() => run('open')}>Open vault</button>
+          <button disabled={busy} onClick={() => setWelcome(false)}>Continue with local draft</button>
+        </section>}
         <section id="writing" aria-label="Draft" hidden={!!current}>
           <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
