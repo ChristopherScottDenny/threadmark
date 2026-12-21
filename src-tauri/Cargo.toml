@@ -21,6 +21,7 @@ sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 rfd = "0.15"
 tempfile = "3"
+notify = "8"
 
 # AppKit menu creation must run on the process main thread.
 [[test]]

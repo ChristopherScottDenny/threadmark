@@ -3,7 +3,7 @@
 pub use crate::normalize::NORMALIZATION_VERSION;
 
 /// Physical schema version of `index.sqlite`.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Version of link/frontmatter/correction extraction semantics.
 pub const PARSER_VERSION: u32 = 1;
@@ -23,6 +23,7 @@ CREATE TABLE documents (
     path TEXT NOT NULL UNIQUE,
     title TEXT,
     frontmatter_json TEXT,
+    input_json TEXT NOT NULL,
     fingerprint TEXT NOT NULL
 );
 CREATE TABLE entities (

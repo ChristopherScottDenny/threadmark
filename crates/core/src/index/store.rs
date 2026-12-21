@@ -21,8 +21,8 @@ pub(super) fn write_new(path: &Path, snapshot: &IndexSnapshot, now_unix: u64) ->
     documents.sort_by(|a, b| a.path.cmp(&b.path));
     {
         let mut insert = tx.prepare(
-            "INSERT INTO documents (id, path, title, frontmatter_json, fingerprint)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO documents (id, path, title, frontmatter_json, fingerprint,input_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )?;
         for (index, doc) in documents.iter().enumerate() {
             insert.execute(params![
@@ -30,7 +30,8 @@ pub(super) fn write_new(path: &Path, snapshot: &IndexSnapshot, now_unix: u64) ->
                 doc.path,
                 doc.title,
                 doc.frontmatter_json,
-                doc.fingerprint
+                doc.fingerprint,
+                doc.input_json
             ])?;
         }
     }
@@ -41,62 +42,12 @@ pub(super) fn write_new(path: &Path, snapshot: &IndexSnapshot, now_unix: u64) ->
             .map_err(|_| ThreadmarkError::Cache(format!("unknown document '{path}'")))
     };
 
-    for entity in &snapshot.entities {
-        tx.execute(
-            "INSERT INTO entities (id, canonical_name, display_name, kind, kind_source)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
-                entity.id,
-                entity.canonical_name.as_str(),
-                entity.display_name,
-                entity.kind.as_str(),
-                entity.kind_source.as_str()
-            ],
-        )?;
-        for alias in &entity.aliases {
-            tx.execute(
-                "INSERT INTO entity_aliases (alias_key, entity_id, alias_display)
-                 VALUES (?1, ?2, ?3)",
-                params![alias.key.as_str(), entity.id, alias.display],
-            )?;
-        }
-    }
-    for link in &snapshot.links {
-        let origin = match &link.origin {
-            LinkOrigin::Body => "body".to_owned(),
-            LinkOrigin::Frontmatter { field } => format!("frontmatter:{field}"),
-        };
-        tx.execute(
-            "INSERT INTO links (document_id, entity_id, original_text, origin, line)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![
-                document_id(&link.path)?,
-                link.entity_id,
-                link.original_text,
-                origin,
-                link.line.map(|line| line as i64)
-            ],
-        )?;
-    }
+    write_resolution(&tx, snapshot, &document_id)?;
     for (path, tag) in &snapshot.tags {
         tx.execute(
             "INSERT OR IGNORE INTO tags (document_id, tag) VALUES (?1, ?2)",
             params![document_id(path)?, tag],
         )?;
-    }
-    for conflict in &snapshot.conflicts {
-        for claim in &conflict.claims {
-            tx.execute(
-                "INSERT INTO conflicts (entity_key, field, document_path, value)
-                 VALUES (?1, ?2, ?3, ?4)",
-                params![
-                    conflict.entity,
-                    conflict.field.as_str(),
-                    claim.path,
-                    claim.value
-                ],
-            )?;
-        }
     }
     for (key, value) in [
         ("schema_version", schema::SCHEMA_VERSION.to_string()),
@@ -280,4 +231,63 @@ pub fn logical_dump(root: impl AsRef<Path>) -> Result<Vec<String>> {
         }
     }
     Ok(rows)
+}
+
+pub(super) fn write_resolution(
+    tx: &Connection,
+    snapshot: &IndexSnapshot,
+    document_id: &impl Fn(&str) -> Result<i64>,
+) -> Result<()> {
+    for entity in &snapshot.entities {
+        tx.execute(
+            "INSERT INTO entities (id, canonical_name, display_name, kind, kind_source)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                entity.id,
+                entity.canonical_name.as_str(),
+                entity.display_name,
+                entity.kind.as_str(),
+                entity.kind_source.as_str()
+            ],
+        )?;
+        for alias in &entity.aliases {
+            tx.execute(
+                "INSERT INTO entity_aliases (alias_key, entity_id, alias_display)
+                 VALUES (?1, ?2, ?3)",
+                params![alias.key.as_str(), entity.id, alias.display],
+            )?;
+        }
+    }
+    for link in &snapshot.links {
+        let origin = match &link.origin {
+            LinkOrigin::Body => "body".to_owned(),
+            LinkOrigin::Frontmatter { field } => format!("frontmatter:{field}"),
+        };
+        tx.execute(
+            "INSERT INTO links (document_id, entity_id, original_text, origin, line)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                document_id(&link.path)?,
+                link.entity_id,
+                link.original_text,
+                origin,
+                link.line.map(|line| line as i64)
+            ],
+        )?;
+    }
+    for conflict in &snapshot.conflicts {
+        for claim in &conflict.claims {
+            tx.execute(
+                "INSERT INTO conflicts (entity_key, field, document_path, value)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![
+                    conflict.entity,
+                    conflict.field.as_str(),
+                    claim.path,
+                    claim.value
+                ],
+            )?;
+        }
+    }
+    Ok(())
 }

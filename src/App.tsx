@@ -1,6 +1,11 @@
+import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { LinkCompletion, SavedLinks, jumpToLink, useVaultLinks } from './VaultLinks'
+import type { Backlink } from './types/vault'
+import { Focus, type HighlightMode } from './Focus'
 import { flushSync } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { EditorPane, type EditorHandle } from './EditorPane'
 import { SaveRevision } from './SaveRevision'
@@ -20,6 +25,7 @@ const visibilityKey = 'threadmark.explorer.visible'
 type Dialog = 'files' | 'palette' | 'diff' | 'revision' | 'model' | null
 
 export function App() {
+  const [welcome, setWelcome] = useState(false)
   const [vault, setVault] = useState<VaultSnapshot | null>(null)
   const [index, setIndex] = useState<number | null>(null)
   const current = index === null ? undefined : vault?.files[index]
@@ -37,7 +43,22 @@ export function App() {
   const [metadata, setMetadata] = useState<Document | null>(null)
   const [dirty, setDirty] = useState(false)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [editorVersion, setEditorVersion] = useState(0)
+  const editorReady = useCallback(() => setEditorVersion(version => version + 1), [])
+  const [focused, setFocused] = useState(false)
+  const [highlight, setHighlight] = useState<HighlightMode>('none')
+  const [locked, setBusy] = useState(desktop)
+  const [autosaving, setAutosaving] = useState(false)
+  const busy = locked || autosaving
+  const [editVersion, setEditVersion] = useState(0)
+  const [externalSignal, setExternalSignal] = useState(0)
+  const catalog = useVaultLinks(vault, externalSignal)
+  const pendingLink = useRef<Backlink | null>(null)
+  const [reloadVersion, setReloadVersion] = useState(0)
+  const [pendingClose, setPendingClose] = useState(false)
+  const processedSignal = useRef(0)
+  const operation = useRef(false)
+  const restoreFocus = useRef<HTMLElement | null>(null)
   const draft = useRef<EditorHandle>(null)
   const file = useRef<EditorHandle>(null)
   const [entities, setEntities] = useState(false)
@@ -46,16 +67,33 @@ export function App() {
   const draftScroll = useRef(0)
   const active = current ? file : draft
 
+  const [configuredTheme, setConfiguredTheme] = useState<string | null>(null)
+  useEffect(() => {
+    void invoke<string | null>('startup_theme').then(theme => {
+      if (theme === 'nord' || theme === 'light' || theme === 'dark') {
+        setConfiguredTheme(theme)
+        setDark(theme !== 'light')
+      }
+    }).catch(reason => console.warn('Could not load theme', reason))
+  }, [])
+
   useLayoutEffect(() => {
     document.body.classList.toggle('dark', dark)
+    document.body.classList.toggle('nord', dark && configuredTheme === 'nord')
+    if (configuredTheme) return
     localStorage.setItem('threadmark.theme', dark ? 'dark' : 'light')
-  }, [dark])
+  }, [dark, configuredTheme])
   useEffect(() => {
     localStorage.setItem(visibilityKey, String(visible))
   }, [visible])
   useLayoutEffect(() => {
-    if (!busy && !modal) active.current?.focus()
-  }, [busy, modal, active, dark])
+    if (!locked && !modal) {
+      const previous = restoreFocus.current
+      restoreFocus.current = null
+      if (previous?.isConnected) previous.focus({ preventScroll: true })
+      else active.current?.focus()
+    }
+  }, [locked, modal, active, dark, focused, welcome])
   useLayoutEffect(() => {
     main.current!.scrollTop = current ? 0 : draftScroll.current
   }, [index])
@@ -78,19 +116,22 @@ export function App() {
   }, [saveDraft])
   const updateDraft = useCallback((count: number, changed: boolean) => {
     setDraftWords(count)
-    if (changed) saveDraft()
+    if (changed) { setWelcome(false); saveDraft() }
   }, [saveDraft])
   const updateFile = useCallback((count: number, changed: boolean, scenes: number) => {
     analysis.check()
     setSceneCount(scenes)
     setDirty(changed)
+    if (changed) setEditVersion(version => version + 1)
     setFileWords(changed ? count : current?.words ?? 0)
   }, [current, analysis.check])
 
-  // Lock editing before sampling the document. Only navigate after a successful write.
-  const transition = useCallback(async (next: () => void | Promise<void>) => {
-    if (busy) return
-    flushSync(() => setBusy(true))
+  // Navigation locks the editor. Background writes leave the live selection alone.
+  const transition = useCallback(async (next: () => void | Promise<void>, background = false) => {
+    if (operation.current) return
+    operation.current = true
+    const setSaving = background ? setAutosaving : setBusy
+    flushSync(() => setSaving(true))
     try {
       const editor = file.current
       const changed = editor?.changed()
@@ -102,28 +143,120 @@ export function App() {
         if (changed) editor?.markSaved(body)
         setMetadata(null)
         setVault({ ...vault, files: vault.files.map((entry, i) => i === index ? saved : entry) })
-        setFileWords(saved.words)
-        setDirty(false)
+        // Only the sampled Markdown is on disk. Keep newer edits pending.
+        const pending = background && !!editor?.changed()
+        if (!pending) setFileWords(saved.words)
+        setDirty(pending)
       }
       setError('')
       await next()
     } catch (reason) {
       setError(String(reason))
     } finally {
-      setBusy(false)
+      operation.current = false
+      setSaving(false)
     }
-  }, [busy, vault, index, metadata, current])
+  }, [vault, index, metadata, current])
 
-  const select = useCallback((entry: VaultFile) => {
+  useEffect(() => {
+    if (!current || (!dirty && !metadata) || busy || error || modal === 'diff') return
+    const timer = window.setTimeout(() => {
+      const control = document.activeElement
+      const editingProperties = !!metadata && control instanceof HTMLElement && !!control.closest('#properties')
+      if (editingProperties) restoreFocus.current = control
+      void transition(() => {}, !editingProperties)
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [current, dirty, metadata, busy, error, modal, editVersion, transition])
+
+  useEffect(() => {
+    if (!desktop) return
+    const subscriptions = [
+      listen('vault-changed', () => setExternalSignal(value => value + 1)),
+      listen<string>('vault-watch-error', event => setError(`Vault watcher failed: ${event.payload}`)),
+    ]
+    for (const task of subscriptions) task.catch(reason => setError(`Vault watcher failed: ${String(reason)}`))
+    return () => { for (const task of subscriptions) void task.then(unlisten => unlisten(), () => {}) }
+  }, [])
+
+  useEffect(() => {
+    if (!current || index === null || busy || modal === 'diff' || externalSignal === processedSignal.current) return
+    let cancelled = false
+    const timer = window.setTimeout(async () => {
+      if (operation.current) return
+      // Self-writes and unrelated files must not interrupt typing.
+      let changed: boolean
+      try {
+        changed = await invoke<boolean>('file_changed', { index })
+      } catch (reason) {
+        if (!cancelled) {
+          processedSignal.current = externalSignal
+          setError(String(reason))
+        }
+        return
+      }
+      if (cancelled || operation.current) return
+      processedSignal.current = externalSignal
+      if (!changed) return
+      if (file.current?.changed() || metadata) {
+        setError('File changed on disk. Copy your unsaved edits before reopening.')
+        return
+      }
+      operation.current = true
+      if (document.activeElement instanceof HTMLElement) restoreFocus.current = document.activeElement
+      flushSync(() => setBusy(true))
+      try {
+        const refreshed = await invoke<VaultFile | null>('refresh_file', { index })
+        if (refreshed) {
+          setVault(previous => previous && {
+            ...previous, files: previous.files.map((entry, i) => i === index ? refreshed : entry),
+          })
+          setFileWords(refreshed.words)
+          setReloadVersion(value => value + 1)
+          setError('')
+        }
+      } catch (reason) {
+        setError(String(reason))
+      } finally {
+        operation.current = false
+        setBusy(false)
+      }
+    }, 200)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [externalSignal, current, index, busy, metadata, modal])
+
+  useLayoutEffect(() => {
+    const link = pendingLink.current
+    if (link && link.path === current?.path && file.current) {
+      pendingLink.current = null
+      jumpToLink(file.current, current, link)
+    }
+  }, [editorVersion, current])
+
+  const select = useCallback((entry: VaultFile, link?: Backlink) => {
     if (!vault) return
-    void transition(() => {
+    void transition(async () => {
       if (index === null) draftScroll.current = main.current!.scrollTop
       const next = vault.files.indexOf(entry)
+      const refreshed = await invoke<VaultFile | null>('refresh_file', { index: next })
+      if (refreshed) setVault(previous => previous && {
+        ...previous, files: previous.files.map((file, i) => i === next ? refreshed : file),
+      })
+      if (refreshed && next === index) setReloadVersion(value => value + 1)
+      pendingLink.current = link ?? null
+      if (link && !link.line) { setProperties(true); setEntities(false) }
+      if (link && next === index && !refreshed && file.current) {
+        pendingLink.current = null
+        jumpToLink(file.current, entry, link)
+      }
       setIndex(next)
       if (next !== index) {
         setSceneCount(1)
-        setFileWords(entry.words)
       }
+      if (next !== index || refreshed) setFileWords((refreshed ?? entry).words)
       setDirty(false)
       setModal(null)
       if (matchMedia('(max-width: 680px)').matches) setVisible(false)
@@ -135,17 +268,40 @@ export function App() {
     if (matchMedia('(max-width: 680px)').matches) setVisible(false)
   }, [])
 
-  async function openVault() {
+  function enterVault(result: VaultSnapshot, resume = true) {
+    const next = resume ? result.resume_index : null
+    setReloadVersion(value => value + 1)
+    setVault(result)
+    setWelcome(false)
+    setIndex(next)
+    setFileWords(next === null ? 0 : result.files[next].words)
+    setSceneCount(1)
+    setPickerError('')
+    setModal(!resume && result.files.length && !visible ? 'files' : null)
+    if (!result.files.length) setVisible(true)
+  }
+
+  useEffect(() => {
+    if (!desktop) return
+    void invoke<VaultSnapshot | null>('restore_vault').then(result => {
+      if (result) enterVault(result)
+      else setWelcome(true)
+    }).catch(reason => {
+      setWelcome(true)
+      setError(`Could not reopen the last vault. ${reason}`)
+    }).finally(() => setBusy(false))
+  }, [])
+
+  async function openVault(create = false) {
     try {
-      const result = await invoke<VaultSnapshot | null>('open_vault')
-      if (!result) return
-      setVault(result)
-      setIndex(null)
-      setPickerError('')
-      if (!visible) setModal('files')
+      const result = await invoke<VaultSnapshot | null>('open_vault', { create })
+      if (result) enterVault(result, create)
     } catch (reason) {
-      setPickerError(String(reason))
-      setModal('files')
+      if (welcome || create) setError(String(reason))
+      else {
+        setPickerError(String(reason))
+        setModal('files')
+      }
     }
   }
 
@@ -153,6 +309,8 @@ export function App() {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
     if (!current && ['diff', 'draft', 'properties'].includes(action)) return
+    if (action === 'focus') return setFocused(value => !value)
+    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
@@ -184,7 +342,10 @@ export function App() {
       case 'palette': return setModal('palette')
       case 'theme': return setDark(value => !value)
       case 'explorer': return setVisible(value => !value)
-      case 'open': return transition(openVault)
+      case 'create':
+      case 'open':
+        if (!current && !saveDraft()) return
+        return transition(() => openVault(action === 'create'))
       case 'draft': return transition(() => setIndex(null))
       case 'files': return transition(vault ? () => { setPickerError(''); setModal('files') } : openVault)
       case 'save':
@@ -196,9 +357,27 @@ export function App() {
   }
 
   useCommands(action => { if (!modal) run(action) }, () => {
+    if (operation.current) {
+      setPendingClose(true)
+      return
+    }
     if (!current && !saveDraft()) return
     void transition(() => getCurrentWindow().destroy())
   }, setError)
+
+  useEffect(() => {
+    if (!pendingClose || busy) return
+    if (error) {
+      setPendingClose(false)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setPendingClose(false)
+      if (!current && !saveDraft()) return
+      void transition(() => getCurrentWindow().destroy())
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [pendingClose, busy, error, current, saveDraft, transition])
 
   useEffect(() => {
     const writing = () => document.body.classList.add('writing')
@@ -225,20 +404,31 @@ export function App() {
     {modal === 'files' && <FilePicker vault={vault} error={pickerError} select={select} close={close} />}
     {modal === 'palette' && <Palette hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
       run={action => { flushSync(close); run(action) }} />}
+    {current && vault && <InlineLinks key={`links-${editorVersion}`} editor={file} entities={catalog.entities} files={vault.files} open={select} />}
+    {current && <LinkCompletion key={editorVersion} editor={file} entities={catalog.entities} />}
+    {focused && <Focus key={editorVersion} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     <div id="workspace">
       {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       <main ref={main}>
+        {welcome && <section id="welcome">
+          <h1>Welcome to Threadmark</h1>
+          <p>Choose an empty folder for a new vault or open an existing project.</p>
+          <button disabled={busy} onClick={() => run('create')}>Create vault</button>
+          <button disabled={busy} onClick={() => run('open')}>Open vault</button>
+          <button disabled={busy} onClick={() => setWelcome(false)}>Continue with local draft</button>
+        </section>}
         <section id="writing" aria-label="Draft" hidden={!!current}>
           <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
-        {current && <section id="preview" aria-label="Vault file" inert={busy || modal === 'diff'}>
-          <EditorPane key={current.path} ref={file} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
+        {current && <section id="preview" aria-label="Vault file" inert={locked || modal === 'diff'}>
+          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} onReady={editorReady} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
         </section>}
       </main>
       {current && properties && modal !== 'diff' &&
         <Properties key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
-          results={<Entities analysis={analysis} settings={() => run('model')} />} draft={metadata} busy={busy}
+          results={<><SavedLinks catalog={catalog} current={current} files={vault?.files ?? []} go={select} />
+            <Entities analysis={analysis} settings={() => run('model')} /></>} draft={metadata} busy={busy}
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>

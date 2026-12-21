@@ -6,9 +6,14 @@ description: Open a vault, write scenes, edit chapter properties, save revisions
 ## Open a project
 
 A **vault** is a folder containing your chapters and Story Bible. In the
-desktop app, choose **More actions → Open vault** and select the folder
-that contains `Chapters/` or `StoryBible/`. Select a chapter in the explorer
-to start writing. The local draft stays separate from your vault.
+desktop app, choose **Create vault** and select an empty folder to start
+with a blank chapter. Choose **Open vault** for a folder that already contains
+`Chapters/` or `StoryBible/`. Both options are also under **More actions**.
+To create another vault while writing, choose **File → New Vault…** or
+search for **New vault** in the command palette.
+
+Threadmark reopens the last vault and its most recently modified chapter
+or Story Bible file. Edits outside Threadmark count too. The local draft stays separate from your vault.
 
 To try a sample project, [install the CLI](https://christopherscottdenny.github.io/threadmark/cli/#installation)
 and run the following command in a terminal.
@@ -23,8 +28,17 @@ time. The command preserves existing files.
 
 ## Write and save
 
-Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save the open file.
-Switching files also saves pending edits. Check the footer for save errors.
+Vault files and property changes save automatically after one second without
+edits. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
+Switching files also saves pending edits. Check the footer for save errors;
+automatic saving stops after an error until you save successfully.
+
+When an open file changes outside Threadmark, a clean document reloads
+automatically. If you have unsaved edits, Threadmark keeps them and reports
+the conflict instead of overwriting either version. Copy your edits before
+discarding them and reopening the file. A moved, deleted, unreadable, or
+invalid file is reported in the footer. Reopen the vault to discover files
+added or renamed outside Threadmark.
 
 The centered title shows the current document. Use the left and right
 sidebar icons for the explorer and properties. Open **More actions** (…)
@@ -51,8 +65,8 @@ Open a chapter or Story Bible sheet and choose the right sidebar icon
 or **Toggle document properties** in the command palette. Edit chapter details, writing
 goals and beats in the right sidebar. List fields take one entry per line.
 **Reset properties** drops pending metadata edits and keeps your prose edits.
-Closing the sidebar retains changes. Save with Cmd+S or Ctrl+S, or switch files
-to save both together. Editing properties may reformat YAML. Prose-only edits
+Closing the sidebar retains changes. Autosave, Cmd+S or Ctrl+S, or switching files
+saves prose and properties together. Editing properties may reformat YAML. Prose-only edits
 keep the original frontmatter formatting.
 
 ## Save a revision
@@ -108,3 +122,26 @@ the dictionary remains available and settings offer reinstallation.
 
 See the [vault schema](https://christopherscottdenny.github.io/threadmark/schema/)
 for chapter and Story Bible examples.
+
+### Wikilinks and backlinks
+
+In a vault document, type `[[` and part of a name or alias. Use the arrow
+keys to select a suggestion, Enter or Tab to insert it, or Escape to dismiss.
+Open **Properties → Entities** in a chapter and expand a saved wikilink to
+see references across the vault. Select a line to jump to the link or a
+properties reference to open its metadata. Files outside the explorer's
+supported folders appear as disabled references.
+
+The list reflects saved Markdown, including frontmatter links. Manual
+analysis of unsaved prose stays separate. If the local index is unavailable,
+you can continue editing and saving.
+
+The editor hides the brackets around complete wikilinks. A link such as
+`[[Ada Lovelace#notes|Ada]]` displays as **Ada**. Place the caret inside the
+name to reveal the source. Move it outside to hide the brackets again.
+Dotted underlines distinguish characters, places, and organizations.
+Focus Mode hides the underlines.
+
+Hover over a reference to preview a matching Story Bible sheet. Use
+Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Right-click
+to edit the link or remove it while keeping the visible text.

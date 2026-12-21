@@ -32,7 +32,7 @@ interface Props {
 
 export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Props) {
   const entries: Entry[] = []
-  if (desktop) entries.push(['explorer', 'Toggle file explorer', mod+'\\'], ['open', 'Open vault', mod+'O'], ['files', 'Switch file', mod+'P'])
+  if (desktop) entries.push(['explorer', 'Toggle file explorer', mod+'\\'], ['create', 'New vault'], ['open', 'Open vault', mod+'O'], ['files', 'Switch file', mod+'P'])
   entries.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
   if (desktop) entries.push(['model', 'Entity model settings (GLiNER)'])
   if (hasVault) entries.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''])
@@ -40,6 +40,7 @@ export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Prop
   if (hasVault) entries.push(['revision', 'Save revision (Git commit)'])
   if (inFile) entries.push(['properties', 'Toggle document properties'], ['diff', 'Review changes (diff)'], ['draft', 'Return to draft'])
   entries.push(
+    ['focus', 'Toggle focus mode', mod+shift+'F'],
     ['theme', 'Toggle dark mode', mod+shift+'D'],
     ['scene', 'Insert scene break', 'Enter ×2'],
     ...(!chapter ? [['chapter', 'Insert chapter heading', 'Enter ×3'] as Entry] : []),

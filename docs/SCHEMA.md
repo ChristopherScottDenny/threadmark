@@ -246,13 +246,13 @@ reported and skipped.
 ## 4. Disposable SQLite Cache (`.threadmark/index.sqlite`)
 
 Derived data, Git-ignored, safe to delete at any time. Source Markdown is only
-read. Entity and document ids are assigned in sorted canonical-name / path order
+read. On a full rebuild, entity and document ids are assigned in sorted canonical-name / path order
 so identical sources give identical content (only `last_rebuild_unix` differs).
 
 ```sql
 meta(key PRIMARY KEY, value)   -- schema_version, indexer_version, parser_version,
                                -- normalization_version, last_rebuild_unix
-documents(id PRIMARY KEY, path UNIQUE, title, frontmatter_json, fingerprint)
+documents(id PRIMARY KEY, path UNIQUE, title, frontmatter_json, input_json, fingerprint)
 entities(id PRIMARY KEY, canonical_name UNIQUE, display_name, kind,
          kind_source CHECK IN ('discovered','correction'))
 entity_aliases(alias_key PRIMARY KEY, entity_id -> entities, alias_display)
@@ -265,6 +265,15 @@ conflicts(entity_key, field, document_path, value)
 `fingerprint` is an FNV-1a 64-bit hex digest of the file bytes (change
 detection only). `frontmatter_json` is the frontmatter as JSON with sorted keys.
 The full DDL is in `crates/core/src/index/schema.rs`.
+
+Schema version 2 caches extracted links and corrections in `input_json`.
+For character and place sheets without an explicit `entities` list, the
+title (or filename), type and aliases supply the entity declaration.
+The editor compares fingerprints and only parses changed documents. It
+updates tags and document metadata in place, preserving document IDs.
+When resolution inputs change, it resolves the complete set of cached
+inputs in one transaction because aliases and conflicts are vault-wide.
+Use paths and canonical names across refreshes, since numeric IDs can change.
 
 ### Rebuild
 

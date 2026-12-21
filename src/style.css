@@ -357,3 +357,86 @@ footer:has(.error) { opacity: 1 }
 #entities .finding { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid #8883 }
 .finding small { display: block; text-transform: capitalize }
 #entities .model-link { margin-top: 24px; padding: 0; border: none; text-decoration: underline; text-underline-offset: 3px }
+
+#root:has(#focus-controls) :is(#writer-header, #workspace > aside, .milkdown-block-handle, footer:not(:has(.error))) {
+  display: none;
+}
+#root:has(#focus-controls) #workspace { grid-row: 2 }
+#focus-controls {
+  position: fixed;
+  top: 8px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px;
+  background: inherit;
+  border-radius: 6px;
+}
+.writing #focus-controls:not(:hover, :focus-within) { opacity: 0 }
+::highlight(unfocused) { color: #888 }
+
+.wikilinks {
+  position: fixed; z-index: 20; width: min(252px, 96vw); padding: 4px;
+  background: white; color: #252522; border: 1px solid #8885;
+  border-radius: 9px; box-shadow: 0 6px 24px #0002; font-size: 14px;
+}
+.dark .wikilinks { background: #222; color: #eee }
+.wikilinks [role=option] {
+  line-height: 36px; padding: 0 10px; border-radius: 5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.wikilinks [aria-selected=true], .wikilinks [role=option]:hover { background: #8883 }
+
+.ProseMirror .wiki-syntax { display: none }
+.ProseMirror:focus .wiki-syntax.editing { display: inline; opacity: .6 }
+#root:not(:has(#focus-controls)) .wiki-reference {
+  text-decoration: underline dotted var(--reference-color, #ba832d);
+  text-underline-offset: .21em;
+}
+.wiki-person { --reference-color: #9981ca }
+.wiki-place { --reference-color: #639c80 }
+.wiki-organization { --reference-color: #6699ce }
+#root:not(:has(#focus-controls)) .wiki-reference:hover { background: #8882 }
+.wiki-menu {
+  position: fixed; z-index: 30; display: grid; width: 180px; padding: 5px;
+  background: white; border: 1px solid #8885; border-radius: 9px; box-shadow: 0 6px 24px #0002;
+}
+.dark .wiki-menu { background: #222 }
+.wiki-menu button { padding: 8px; text-align: left; border: 0 }
+.wiki-menu button:hover { background: #8882 }
+
+body.nord, body.nord #root {
+  color-scheme: dark;
+  background: #2e3440;
+  color: #eceff4;
+  accent-color: #88c0d0;
+}
+.nord main .milkdown {
+  --crepe-color-background: #2e3440;
+  --crepe-color-on-background: #eceff4;
+  --crepe-color-surface: #3b4252;
+  --crepe-color-on-surface: #eceff4;
+  --crepe-color-on-surface-variant: #d8dee9;
+  --crepe-color-hover: #434c5e;
+  --crepe-color-primary: #88c0d0;
+}
+.nord :is(#actions, dialog, .wikilinks, .wiki-menu) {
+  background: #3b4252;
+  color: #eceff4;
+}
+.nord :is(#explorer, #properties) { background: #3b4252 }
+.nord .revision-buttons .primary { background: #88c0d0; color: #2e3440 }
+.nord .wiki-person { --reference-color: #b48ead }
+.nord .wiki-place { --reference-color: #a3be8c }
+.nord .wiki-organization { --reference-color: #81a1c1 }
+.nord ::selection { background: #4c566a; color: #eceff4 }
+
+#welcome { max-width: 460px; margin: 7vh auto 0; padding: 0 24px; text-align: center }
+#welcome h1 { font: 32px Georgia, serif }
+#welcome p { line-height: 1.6; margin-bottom: 24px }
+#welcome button { margin: 5px; padding: 9px 16px }
+#welcome button:first-of-type { background: #306657; color: white }
+.nord #welcome button:first-of-type { background: #88c0d0; color: #2e3440 }
+#welcome button:last-child { display: block; margin: 12px auto; border: none; text-decoration: underline }

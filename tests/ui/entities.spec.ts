@@ -8,10 +8,20 @@ test.beforeEach(async ({ page }) => {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
       async invoke(command: string, args: { index: number, text: string }) {
+        if (command === 'restore_vault') return null
         if (command === 'plugin:event|listen') return 1
+        if (command === 'refresh_file') return null
         if (command === 'open_vault') return { name: 'Novel', files: [
           { path:'Chapters/a.md', navigation:{ title:'Arrival' }, words: 2, frontmatter:'title: Arrival', body:'**Ada** arrived.' },
-          { path:'Chapters/b.md', navigation:{ title:'Departure' }, words: 0, frontmatter:'', body:'' },
+          { path:'Chapters/b.md', navigation:{ title:'Departure' }, words: 0, frontmatter:'', body:'Intro\n\n[[Ada Lovelace]]' },
+          { path:'StoryBible/Characters/ada.md', navigation:{ title:'Ada Lovelace' }, words: 2, frontmatter:'', body:'Mathematician and writer.' },
+        ] }
+        if (command === 'save_file') { Object.assign(window, { saved: Reflect.get(args, 'body') }); return 2 }
+        if (command === 'editor_index') return { skipped: [], entities: [
+          { name:'Ada Lovelace', kind:'person', key:'ada lovelace', aliases:['Countess'], links:[
+            { path:'Chapters/a.md', target:'Ada Lovelace', line:4 },
+            { path:'Chapters/b.md', target:'Ada Lovelace', line:3 },
+          ] },
         ] }
         if (command === 'model_status') return {runtime:true, installed}
         if (command === 'install_model') return {runtime:true, installed: installed = true}
@@ -100,3 +110,70 @@ test('download can continue with settings closed and failures allow retry', asyn
   await expect(settings.getByRole('alert')).toContainText('Could not verify model')
   await expect(settings.getByText('Download GLiNER', {exact:false})).toBeEnabled()
 })
+
+test('completes an alias, saves a wikilink and follows a backlink', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('[[Count')
+  await expect(page.getByRole('option', { name: 'Ada Lovelace' })).toBeVisible()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('[[Ada Lovelace]]')
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', {name:'Entities', exact:true}).click()
+  await page.locator('#properties summary').filter({hasText:'Ada Lovelace'}).click()
+  await page.getByRole('button', {name:'Departure · Line 3'}).click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Ada Lovelace]]')
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('Ada Lovelace')
+})
+
+test('renders and edits references without exposing delimiters while reading', async ({ page }) => {
+  await page.locator('#explorer').getByText('Departure').click()
+  const editor = page.locator('#preview .ProseMirror')
+  const link = editor.locator('.wiki-person')
+  await expect(link).toHaveText('Ada Lovelace')
+  await expect(editor).toHaveText('Intro Ada Lovelace', { useInnerText: true })
+  await link.click({ button: 'right' })
+  await page.getByRole('button', { name:'Edit link' }).click()
+  await expect(editor.locator('.wiki-syntax').first()).toBeVisible()
+  await page.keyboard.press('End')
+  await expect(editor.locator('.wiki-syntax').first()).toBeHidden()
+  await link.click({ button: 'right' })
+  await page.getByRole('button', { name:'Remove link' }).click()
+  await expect(link).toHaveCount(0)
+  await expect(editor).toHaveText('IntroAda Lovelace')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(link).toBeVisible()
+  await link.click({ modifiers: ['ControlOrMeta'] })
+  await expect(editor).toHaveText('Mathematician and writer.')
+})
+
+test('shows captions and keeps unfinished links editable', async ({ page }) => {
+  const editor = page.locator('#preview .ProseMirror')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Meet [[Countess#notes|Ada]] and [[London]] here. [[unfinished')
+  await expect(editor).toHaveText('Meet Ada and London here. [[unfinished', { useInnerText: true })
+  await expect(editor.locator('.wiki-person')).toHaveAttribute('title', /Mathematician/)
+  await editor.locator('.wiki-person').click()
+  await expect(editor).toHaveText('Meet [[Countess#notes|Ada]] and London here. [[unfinished', { useInnerText: true })
+  await page.locator('#explorer').getByText('Departure').click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Countess#notes|Ada]]')
+})
+
+for (const existing of [false, true]) {
+  test('keeps typing after a completed person ' + (existing ? 'inside brackets' : 'at paragraph end'), async ({ page }) => {
+    const editor = page.locator('#preview .ProseMirror')
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('I saw [[Ad')
+    if (existing) {
+      await page.keyboard.type(']]')
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowLeft')
+    }
+    await expect(page.getByRole('option', { name: 'Ada Lovelace' })).toBeVisible()
+    await page.keyboard.press('Enter')
+    await page.keyboard.type(' walking')
+    await expect(editor).toHaveText('I saw [[Ada Lovelace]] walking')
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Ada Lovelace]] walking')
+    await page.keyboard.type(' home.')
+    await expect(editor).toHaveText('I saw [[Ada Lovelace]] walking home.')
+  })
+}

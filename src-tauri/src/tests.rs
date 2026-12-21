@@ -70,6 +70,31 @@ fn edits_preserve_yaml_and_refuse_stale_writes() -> Result<(), String> {
 }
 
 #[test]
+fn external_refresh_updates_baseline_only_after_valid_read() -> Result<(), String> {
+    let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join("a.md");
+    fs::write(&path, "Original").map_err(|e| e.to_string())?;
+    let state = VaultState::default();
+    select_vault(&state, Some(tmp.path()))?;
+    assert!(refresh_selected(&state, 0)?.is_none());
+    save_selected(&state, 0, "Saved here")?;
+    assert!(refresh_selected(&state, 0)?.is_none());
+    fs::write(&path, "---\nunclosed").map_err(|e| e.to_string())?;
+    assert!(refresh_selected(&state, 0).is_err());
+    assert!(save_selected(&state, 0, "Local").is_err());
+    fs::write(&path, "---\ntitle: Outside\n---\nExternal edit").map_err(|e| e.to_string())?;
+    let refreshed = refresh_selected(&state, 0)?.expect("external edit");
+    assert_eq!(refreshed.body, "External edit");
+    assert_eq!(refreshed.navigation.title.as_deref(), Some("Outside"));
+    assert_eq!(save_selected(&state, 0, "After reload")?, 2);
+    fs::remove_file(&path).map_err(|e| e.to_string())?;
+    assert!(refresh_selected(&state, 0).is_err());
+    Ok(())
+}
+
+#[test]
 fn switching_vaults_and_saving_only_the_selected_file() -> Result<(), String> {
     let state = VaultState::default();
     assert!(save_selected(&state, 0, "no vault").is_err());
@@ -109,12 +134,14 @@ fn rejects_linked_manuscript_directories() -> std::io::Result<()> {
 #[test]
 fn save_ipc_checks_selection_and_returns_body_count() {
     use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::Listener;
     let tmp = tempfile::tempdir().expect("vault");
     let dir = tmp.path().join("Chapters");
     fs::create_dir(&dir).expect("chapters");
     fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("fixture");
     let selection = Mutex::new(Some(rfd::FileHandle::from(tmp.path().to_owned())));
     let app = analysis::tests::mock_download(configure(mock_builder()), tmp.path())
+        .manage(LastVault(Some(tmp.path().join("settings"))))
         .manage(FolderPicker(Box::new(move |_| {
             Box::pin(std::future::ready(selection.lock().expect("picker").take()))
         })))
@@ -149,9 +176,39 @@ fn save_ipc_checks_selection_and_returns_body_count() {
             .deserialize::<serde_json::Value>()
             .expect("vault JSON")
     };
+    assert!(invoke("editor_index", serde_json::json!({})).is_err());
     assert!(save().is_err());
     assert!(invoke("file_history", serde_json::json!({"index":0})).is_err());
+    let refresh = || invoke("refresh_file", serde_json::json!({"index":0}));
+    assert!(refresh().is_err());
+    let restore = || {
+        invoke("restore_vault", serde_json::json!({}))
+            .expect("restore")
+            .deserialize::<serde_json::Value>()
+            .expect("snapshot")
+    };
+    assert!(restore().is_null());
     let snapshot = open();
+    assert_eq!(restore(), snapshot);
+    assert!(refresh()
+        .expect("unchanged file")
+        .deserialize::<serde_json::Value>()
+        .expect("refresh JSON")
+        .is_null());
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let listener = app.listen("vault-changed", move |_| {
+        let _ = sender.send(());
+    });
+    fs::write(dir.join("a.md"), "Outside").expect("external edit");
+    receiver
+        .recv_timeout(std::time::Duration::from_secs(8))
+        .expect("watcher reports the external edit");
+    assert!(invoke("file_changed", serde_json::json!({"index":0}))
+        .expect("change status")
+        .deserialize::<bool>()
+        .expect("boolean"));
+    fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("restore fixture");
+    app.unlisten(listener);
     let status = invoke("model_status", serde_json::json!({}))
         .expect("status")
         .deserialize::<serde_json::Value>()
@@ -240,6 +297,24 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         fs::read_to_string(dir.join("a.md")).expect("reread"),
         "---\ntitle: Revised\nposition: 2\n---\nNew words"
     );
+    let links = || {
+        invoke("editor_index", serde_json::json!({}))
+            .expect("index selected vault")
+            .deserialize::<serde_json::Value>()
+            .expect("editor index JSON")
+    };
+    assert_eq!(links()["entities"], serde_json::json!([]));
+    invoke(
+        "save_file",
+        serde_json::json!({"index":0,"body":"Hello [[Ada]]"}),
+    )
+    .expect("save link");
+    let indexed = links();
+    assert_eq!(indexed["entities"][0]["name"], "Ada");
+    assert_eq!(indexed["entities"][0]["links"][0]["path"], "Chapters/a.md");
+    assert_eq!(indexed["entities"][0]["links"][0]["line"], 5);
+    save().expect("remove link");
+    assert_eq!(links()["entities"], serde_json::json!([]));
 }
 
 #[test]
@@ -414,5 +489,46 @@ fn creates_unique_editable_chapters() -> Result<(), String> {
     let reopened = read_vault(root.path())?;
     assert_eq!(reopened.files[0].body, "Keep");
     assert_eq!(reopened.files[1].body, "Opening");
+    Ok(())
+}
+
+#[test]
+fn restores_fresh_files_and_handles_missing_vaults() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let last = LastVault(Some(tmp.path().join("settings")));
+    let root = tmp.path().join("novel");
+    fs::create_dir_all(root.join("Chapters"))?;
+    last.remember(&root)?;
+    fs::write(root.join("Chapters/a.md"), "New text")?;
+    let snapshot = last.restore().expect("restore").expect("vault");
+    assert_eq!(snapshot.files[0].body, "New text");
+    assert_eq!(snapshot.root, root.canonicalize()?);
+    fs::rename(&root, tmp.path().join("moved"))?;
+    assert!(last.restore().is_err());
+    Ok(())
+}
+
+#[test]
+fn new_vault_starts_with_a_chapter_and_resumes_latest_edit() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let vault = create_vault(root).expect("create");
+    assert_eq!(vault.resume_index, Some(0));
+    assert_eq!(vault.files.len(), 1);
+    assert!(create_vault(root).is_err());
+    let other = root.join("StoryBible/Places/Harbor.md");
+    fs::write(&other, "Harbor")?;
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000000000);
+    fs::File::options()
+        .write(true)
+        .open(&other)?
+        .set_modified(old)?;
+    let last = LastVault(Some(root.join("settings")));
+    last.remember(root)?;
+    let restored = last.restore().expect("restore").expect("snapshot");
+    assert_eq!(restored.resume_index, Some(0));
+    fs::remove_file(&vault.files[0].disk_path)?;
+    fs::remove_file(other)?;
+    assert_eq!(read_vault(root).expect("empty").resume_index, None);
     Ok(())
 }

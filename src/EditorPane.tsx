@@ -4,7 +4,7 @@ import { Crepe } from '@milkdown/crepe'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { editorViewCtx, parserCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
-import { manuscript, runFormat } from './manuscript'
+import { manuscript, proseInput, runFormat } from './manuscript'
 
 export interface EditorHandle {
   focus(): void
@@ -23,22 +23,45 @@ interface Props {
   createChapter?: () => void
   chapter?: boolean
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
+  onReady?: () => void
   onError: (error: string) => void
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, chapter, createChapter, onUpdate, onError }: Props) {
+export const EditorPane = memo(function EditorPane({ ref, initial, chapter, createChapter, onUpdate, onReady, onError }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const initialText = useRef(initial)
   const update = useEffectEvent(onUpdate)
   const create = useEffectEvent(() => createChapter?.())
+  const mounted = useEffectEvent(() => onReady?.())
   const fail = useEffectEvent(onError)
 
   useLayoutEffect(() => {
     const element = host.current!
-    const editor = new Crepe({ root: element, defaultValue: initialText.current })
-    if (chapter) editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
-      ...options, rule: '-' as const, ruleRepetition: 3, ruleSpaces: false,
+    const editor = new Crepe({
+      root: element,
+      defaultValue: initialText.current,
+      featureConfigs: {
+        [Crepe.Feature.BlockEdit]: {
+          advancedGroup: { codeBlock: null, math: null },
+        },
+      },
+    })
+    if (chapter !== undefined) editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
+      ...options,
+      ...(chapter ? { rule: '-' as const, ruleRepetition: 3, ruleSpaces: false } : {}),
+      handlers: {
+        ...options.handlers,
+        // Keep vault links readable by the Markdown indexer without touching code nodes.
+        text(node, parent, state, info) {
+          const siblings = parent?.children ?? []
+          const index = state.indexStack[state.indexStack.length - 1]
+          const escaped = state.safe(node.value, {
+            ...info, beforeNode: siblings[index - 1], afterNode: siblings[index + 1],
+          })
+          return escaped.replace(/(?<!\\)\\\[\\\[([^\[\]\n]+)\]\]/g, '[[$1]]')
+        },
+      },
     })))
     let disposed = false
     let baseline = ''
@@ -64,6 +87,8 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
     const ready = editor.create().then(() => {
       if (disposed) return
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))
+      const parse = editor.editor.action(ctx => ctx.get(parserCtx))
+      proseInput(view, parse)
       manuscript(view, chapter, create)
       baseline = markdown()
       ref.current = {
@@ -78,10 +103,11 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
         format: action => runFormat(action, view),
         markdown,
         view,
-        parse: editor.editor.action(ctx => ctx.get(parserCtx)),
+        parse,
         changed,
         markSaved: value => { baseline = value },
       }
+      mounted()
       notify()
       if (!element.closest('[hidden]') && !document.querySelector('dialog[open]')) view.focus()
     }).catch(error => { if (!disposed) fail(String(error)) })

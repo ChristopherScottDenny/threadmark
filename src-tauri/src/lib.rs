@@ -1,10 +1,13 @@
 mod analysis;
+use notify::{RecursiveMode, Watcher};
 use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
     sync::Mutex,
 };
+use tauri::Emitter;
+use tauri::Manager;
 use threadmark_core::parser::{body_and_word_count, navigation_document, Navigation};
 
 #[derive(Clone, serde::Serialize)]
@@ -13,6 +16,7 @@ struct VaultSnapshot {
     root: PathBuf,
     name: String,
     files: Vec<VaultFile>,
+    resume_index: Option<usize>,
     wpm: f64,
 }
 
@@ -56,29 +60,24 @@ fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
                 continue;
             }
             let path = format!("{folder}/{}", entry.file_name().to_string_lossy());
-            let original = fs::read_to_string(entry.path()).map_err(|e| format!("{path}: {e}"))?;
-            let text = original.trim_start_matches('\u{feff}');
-            let (navigation, body, words) =
-                navigation_document(text).map_err(|e| format!("{path}: {e}"))?;
-            let mut header = text[..text.len() - body.len()].split_inclusive('\n');
-            header.next();
-            header.next_back();
-            files.push(VaultFile {
-                frontmatter: header.collect::<String>().replace("\r\n", "\n"),
-                navigation,
-                path,
-                words,
-                body: body.to_owned(),
-                original,
-                disk_path: entry.path(),
-            });
+            files.push(read_file(entry.path(), path)?);
         }
     }
     if !found {
         return Err("Choose a vault containing Chapters or StoryBible.".into());
     }
     files.sort_by(|a, b| a.path.cmp(&b.path));
+    let resume_index = files
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, file)| {
+            fs::metadata(&file.disk_path)
+                .and_then(|m| m.modified())
+                .ok()
+        })
+        .map(|(index, _)| index);
     Ok(VaultSnapshot {
+        resume_index,
         name: root
             .file_name()
             .unwrap_or_default()
@@ -91,7 +90,70 @@ fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
     })
 }
 
+fn read_file(disk_path: PathBuf, path: String) -> Result<VaultFile, String> {
+    if disk_path.canonicalize().as_ref().ok() != Some(&disk_path) {
+        return Err(format!("{path}: file changed, moved, or is a link"));
+    }
+    let original = fs::read_to_string(&disk_path).map_err(|e| format!("{path}: {e}"))?;
+    let text = original.trim_start_matches('\u{feff}');
+    let (navigation, body, words) =
+        navigation_document(text).map_err(|e| format!("{path}: {e}"))?;
+    let mut header = text[..text.len() - body.len()].split_inclusive('\n');
+    header.next();
+    header.next_back();
+    Ok(VaultFile {
+        frontmatter: header.collect::<String>().replace("\r\n", "\n"),
+        navigation,
+        path,
+        words,
+        body: body.to_owned(),
+        original,
+        disk_path,
+    })
+}
+
 type VaultState = Mutex<Option<VaultSnapshot>>;
+type WatchState = Mutex<Option<notify::RecommendedWatcher>>;
+
+fn externally_changed(file: &VaultFile) -> Result<bool, String> {
+    if file.disk_path.canonicalize().as_ref().ok() != Some(&file.disk_path) {
+        return Err(format!("{}: file changed, moved, or is a link", file.path));
+    }
+    let disk = fs::read_to_string(&file.disk_path).map_err(|e| format!("{}: {e}", file.path))?;
+    Ok(disk != file.original)
+}
+
+#[tauri::command]
+async fn file_changed(state: tauri::State<'_, VaultState>, index: usize) -> Result<bool, String> {
+    let guard = state.lock().map_err(|_| "Vault unavailable")?;
+    let file = guard
+        .as_ref()
+        .and_then(|v| v.files.get(index))
+        .ok_or("Select a vault file first")?;
+    externally_changed(file)
+}
+
+fn refresh_selected(state: &VaultState, index: usize) -> Result<Option<VaultFile>, String> {
+    let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+    let file = guard
+        .as_mut()
+        .and_then(|v| v.files.get_mut(index))
+        .ok_or("Select a vault file first")?;
+    if !externally_changed(file)? {
+        return Ok(None);
+    }
+    let refreshed = read_file(file.disk_path.clone(), file.path.clone())?;
+    *file = refreshed.clone();
+    Ok(Some(refreshed))
+}
+
+#[tauri::command]
+async fn refresh_file(
+    state: tauri::State<'_, VaultState>,
+    index: usize,
+) -> Result<Option<VaultFile>, String> {
+    refresh_selected(&state, index)
+}
 
 #[tauri::command]
 async fn create_chapter(state: tauri::State<'_, VaultState>) -> Result<VaultFile, String> {
@@ -385,21 +447,149 @@ async fn revision_body(
         .map_err(|e| e.to_string())?
 }
 
+// Keep the path native so the webview cannot request arbitrary folders.
+struct LastVault(Option<PathBuf>);
+
+impl LastVault {
+    fn remember(&self, root: &Path) -> std::io::Result<()> {
+        let Some(dir) = &self.0 else { return Ok(()) };
+        let path = root.to_str().ok_or(std::io::ErrorKind::InvalidData)?;
+        fs::create_dir_all(dir)?;
+        let mut file = tempfile::NamedTempFile::new_in(dir)?;
+        file.write_all(path.as_bytes())?;
+        file.persist(dir.join("last-vault"))?;
+        Ok(())
+    }
+
+    fn restore(&self) -> Result<Option<VaultSnapshot>, String> {
+        let Some(dir) = &self.0 else { return Ok(None) };
+        let path = match fs::read_to_string(dir.join("last-vault")) {
+            Ok(path) => PathBuf::from(path),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e.to_string()),
+        };
+        if !path.is_absolute() {
+            return Err("Invalid saved vault path".into());
+        }
+        read_vault(&path).map(Some)
+    }
+}
+
+#[tauri::command]
+fn startup_theme() -> Result<Option<String>, String> {
+    threadmark_core::settings::Settings::load_default()
+        .map(|settings| settings.theme)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+async fn restore_vault<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    watch: tauri::State<'_, WatchState>,
+    state: tauri::State<'_, VaultState>,
+    last: tauri::State<'_, LastVault>,
+) -> Result<Option<VaultSnapshot>, String> {
+    last.restore()?
+        .map(|vault| watch_vault(&state, &watch, app, vault))
+        .transpose()
+}
+
 // The folder is supplied by the native picker, never by a webview path.
 type FolderChoice =
     std::pin::Pin<Box<dyn std::future::Future<Output = Option<rfd::FileHandle>> + Send>>;
 struct FolderPicker(Box<dyn Fn(rfd::AsyncFileDialog) -> FolderChoice + Send + Sync>);
 
-#[tauri::command]
-async fn open_vault(
-    state: tauri::State<'_, VaultState>,
-    picker: tauri::State<'_, FolderPicker>,
-) -> Result<Option<VaultSnapshot>, String> {
-    let dialog = rfd::AsyncFileDialog::new().set_title("Open Threadmark vault");
-    let folder = (picker.0)(dialog).await;
-    select_vault(&state, folder.as_ref().map(|handle| handle.path()))
+fn create_vault(root: &Path) -> Result<VaultSnapshot, String> {
+    if fs::read_dir(root)
+        .map_err(|e| e.to_string())?
+        .next()
+        .is_some()
+    {
+        return Err("Choose an empty folder for a new vault.".into());
+    }
+    threadmark_core::Vault::init(root).map_err(|e| e.to_string())?;
+    let mut vault = read_vault(root)?;
+    append_chapter(&mut vault)?;
+    vault.resume_index = Some(0);
+    Ok(vault)
 }
 
+#[tauri::command]
+async fn open_vault<R: tauri::Runtime>(
+    create: Option<bool>,
+    state: tauri::State<'_, VaultState>,
+    watch: tauri::State<'_, WatchState>,
+    picker: tauri::State<'_, FolderPicker>,
+    app: tauri::AppHandle<R>,
+    last: tauri::State<'_, LastVault>,
+) -> Result<Option<VaultSnapshot>, String> {
+    let create = create.unwrap_or(false);
+    let dialog = rfd::AsyncFileDialog::new().set_title(if create {
+        "Choose an empty folder for your new vault"
+    } else {
+        "Open Threadmark vault"
+    });
+    let folder = (picker.0)(dialog).await;
+    let Some(folder) = folder else {
+        return Ok(None);
+    };
+    let vault = if create {
+        create_vault(folder.path())?
+    } else {
+        read_vault(folder.path())?
+    };
+    let vault = watch_vault(&state, &watch, app, vault)?;
+    if let Err(error) = last.remember(&vault.root) {
+        eprintln!("Could not remember the last vault: {error}");
+    }
+    Ok(Some(vault))
+}
+
+fn watch_vault<R: tauri::Runtime>(
+    state: &VaultState,
+    watch: &WatchState,
+    app: tauri::AppHandle<R>,
+    vault: VaultSnapshot,
+) -> Result<VaultSnapshot, String> {
+    let root = vault.root.clone();
+    let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
+        let emitted = match result {
+            Ok(event)
+                if !event.kind.is_access()
+                    && event.paths.iter().any(|path| {
+                        path == &root
+                            || [
+                                "Chapters",
+                                "StoryBible",
+                                "StoryBible/Characters",
+                                "StoryBible/Places",
+                            ]
+                            .iter()
+                            .any(|folder| *path == root.join(folder))
+                            || path
+                                .extension()
+                                .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+                    }) =>
+            {
+                app.emit("vault-changed", ())
+            }
+            Err(error) => app.emit("vault-watch-error", error.to_string()),
+            _ => return,
+        };
+        if let Err(error) = emitted {
+            eprintln!("Could not deliver vault watcher event: {error}");
+        }
+    })
+    .map_err(|e| format!("Cannot watch vault: {e}"))?;
+    watcher
+        .watch(&vault.root, RecursiveMode::Recursive)
+        .map_err(|e| format!("Cannot watch vault: {e}"))?;
+    *state.lock().map_err(|_| "Vault unavailable")? = Some(vault.clone());
+    *watch.lock().map_err(|_| "Vault watcher unavailable")? = Some(watcher);
+    Ok(vault)
+}
+
+#[cfg(test)]
 fn select_vault(
     state: &VaultState,
     folder: Option<&Path>,
@@ -418,15 +608,21 @@ pub mod macos;
 fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(VaultState::default())
+        .manage(WatchState::default())
         .manage(analysis::Engine::default())
         .invoke_handler(tauri::generate_handler![
+            editor_index,
             analysis::model_status,
             analysis::install_model,
             analysis::analyze_chapter,
             open_vault,
+            startup_theme,
+            restore_vault,
             create_chapter,
             save_file,
             save_properties,
+            file_changed,
+            refresh_file,
             preview_revision,
             save_revision,
             file_history,
@@ -442,20 +638,25 @@ pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = builder
         .menu(|app| {
             use tauri::menu::{Menu, MenuItem, Submenu};
+            let vault = MenuItem::with_id(app, "writer-create", "New Vault…", true, None::<&str>)?;
             let new =
                 MenuItem::with_id(app, "writer-new-chapter", "New Chapter", true, None::<&str>)?;
-            let file = Submenu::with_items(app, "File", true, &[&new])?;
+            let file = Submenu::with_items(app, "File", true, &[&vault, &new])?;
             Menu::with_items(app, &[&file])
         })
         .on_menu_event(|app, event| {
             use tauri::Emitter;
-            if event.id().as_ref() == "writer-new-chapter" {
-                if let Err(error) = app.emit("writer-action", "new-chapter") {
+            if let Some(action) = event.id().as_ref().strip_prefix("writer-") {
+                if let Err(error) = app.emit("writer-action", action) {
                     eprintln!("Could not deliver menu action: {error}");
                 }
             }
         });
     configure(builder)
+        .setup(|app| {
+            app.manage(LastVault(app.path().app_config_dir().ok()));
+            Ok(())
+        })
         .manage(ureq::Agent::new())
         .manage(FolderPicker(Box::new(|dialog| {
             Box::pin(dialog.pick_folder())
@@ -464,3 +665,17 @@ pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 #[cfg(test)]
 mod tests;
+
+#[tauri::command]
+async fn editor_index(
+    state: tauri::State<'_, VaultState>,
+) -> Result<threadmark_core::index::EditorIndex, String> {
+    let root = revision_root(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        static LOCK: Mutex<()> = Mutex::new(());
+        let _guard = LOCK.lock().map_err(|_| "Index unavailable")?;
+        threadmark_core::index::refresh_editor(&root).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
