@@ -1,6 +1,6 @@
 import { Fragment, Slice, type Node } from '@milkdown/kit/prose/model'
 import { closeHistory, undo, redo } from '@milkdown/kit/prose/history'
-import { setBlockType, toggleMark } from '@milkdown/kit/prose/commands'
+import { setBlockType, toggleMark, wrapIn } from '@milkdown/kit/prose/commands'
 import type { Command } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { TextSelection } from "@milkdown/kit/prose/state"
@@ -36,6 +36,8 @@ export function runFormat(action: string, view: EditorView) {
   const { schema } = view.state
   const commands: Record<string, Command> = {
     undo, redo,
+    strike: toggleMark(schema.marks.strike_through),
+    quote: wrapIn(schema.nodes.blockquote),
     bold: toggleMark(schema.marks.strong),
     italic: toggleMark(schema.marks.emphasis),
     code: toggleMark(schema.marks.inlineCode),
@@ -56,7 +58,9 @@ function formatShortcut(event: KeyboardEvent, view: EditorView) {
   if (event.altKey && !event.shiftKey && /^Digit[0-6]$/.test(event.code)) {
     action = event.code.slice(-1)
   } else if (!event.altKey) {
-    if (key === 'z') action = event.shiftKey ? 'redo' : 'undo'
+    if (event.shiftKey && event.code === 'KeyX') action = 'strike'
+    else if (event.shiftKey && event.code === 'Period') action = 'quote'
+    else if (key === 'z') action = event.shiftKey ? 'redo' : 'undo'
     else if (!event.shiftKey) action = new Map([['b','bold'], ['i','italic'], ['e','code']]).get(key)
   }
   if (!action) return false
@@ -127,6 +131,7 @@ export function proseInput(view: EditorView, parse: (text: string) => Node) {
 }
 
 export function manuscript(view: EditorView, singleChapter = false, createChapter?: () => void) {
+  const listeners = new AbortController()
   view.dom.spellcheck = false
   // Track the exact document so a later edit cannot replace an existing scene.
   let scene: { doc: typeof view.state.doc, pos: number } | undefined
@@ -137,7 +142,7 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
     const previous = scene
     scene = undefined
     if (!selection.empty || $from.depth !== 1 || $from.parent.type !== schema.nodes.paragraph) return
-    if (singleChapter && event.key === '-' && $from.parentOffset === 2 && $from.parent.textContent === '--') {
+    if (event.key === '-' && $from.parentOffset === 2 && $from.parent.textContent === '--') {
       event.preventDefault()
       event.stopImmediatePropagation()
       const pos = $from.before()
@@ -168,7 +173,7 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
     tr.setSelection(TextSelection.create(tr.doc, start + divider.nodeSize + 1))
     view.dispatch(tr.scrollIntoView())
     if (!chapter) scene = { doc: view.state.doc, pos: start + divider.nodeSize }
-  }, true)
+  }, { capture: true, signal: listeners.signal })
 
   view.dom.addEventListener('beforeinput', event => {
     if (event.isComposing || event.inputType !== 'insertText' || !event.cancelable) return
@@ -183,7 +188,7 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
     if (event.data === '"') replacement = opening ? '“' : '”'
     if (event.data === "'") replacement = opening ? '‘' : '’'
     // Leave two leading hyphens available for a typed scene break.
-    if (singleChapter && event.data === '-' && $from.parentOffset === 1 && prefix === '-') return
+    if (event.data === '-' && $from.parentOffset === 1 && prefix === '-') return
     if (event.data === '-' && prefix.endsWith('-')) {
       replacement = '—'
       back = 1
@@ -196,5 +201,6 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
       event.preventDefault()
       view.dispatch(tr.insertText(replacement, from - back, from).scrollIntoView())
     }
-  })
+  }, { signal: listeners.signal })
+  return () => listeners.abort()
 }

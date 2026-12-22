@@ -60,11 +60,13 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         &[
             &item("bold", "Bold", "Cmd+B")?,
             &item("italic", "Italic", "Cmd+I")?,
+            &item("strike", "Strikethrough", "Cmd+Shift+X")?,
+            &item("quote", "Blockquote", "Cmd+Shift+Period")?,
             &item("code", "Inline Code", "Cmd+E")?,
             &item("0", "Paragraph", "Cmd+Alt+0")?,
         ],
     )?;
-    for level in 1..=6 {
+    for level in 1..=3 {
         format.append(&item(
             &level.to_string(),
             &format!("Heading {level}"),

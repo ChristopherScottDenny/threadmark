@@ -22,7 +22,7 @@ body.writing :is(#writer-header, footer):not(:hover, :focus-within, :has(.error)
 @media (prefers-reduced-motion: reduce) {
   header, footer { transition: none }
 }
-strong { font: 18px Georgia, serif }
+header strong { font: 18px Georgia, serif }
 button {
   margin-left: auto;
   background: transparent;
@@ -38,8 +38,8 @@ main { overflow: auto }
 main .milkdown {
   --crepe-color-background: white;
   --crepe-color-on-background: #222;
-  --crepe-font-default: Georgia, serif;
-  --crepe-font-title: Georgia, serif;
+  --crepe-font-default: var(--threadmark-font-family);
+  --crepe-font-title: var(--threadmark-font-family);
 }
 .dark main .milkdown {
   --crepe-color-background: #181818;
@@ -51,25 +51,27 @@ main .milkdown {
   --crepe-color-primary: #cec1aa;
 }
 main .milkdown .ProseMirror {
-  max-width: 640px;
+  font: var(--threadmark-font-size)/var(--threadmark-line-height) var(--threadmark-font-family);
+  box-sizing: content-box;
+  max-width: var(--threadmark-line-width);
   margin: auto;
   padding: 9vh clamp(46px, 8vw, 90px) 35vh;
   min-height: 50vh;
 }
+main .milkdown .ProseMirror :is(p, li, blockquote) { font: inherit }
 main .milkdown .ProseMirror > p {
-  font: 20px/1.65 Georgia, serif;
   margin: 0;
   padding: 0;
 }
 main .milkdown .ProseMirror > p + p { text-indent: 1.6em }
 main .milkdown .ProseMirror > h1 {
   text-align: center;
-  font: 28px Georgia, serif;
+  font: 1.4em var(--threadmark-font-family);
   margin: 2em 0;
 }
 main .milkdown .ProseMirror > :is(p:first-child, .prosemirror-virtual-cursor:first-child + p, h1 + p):not(:has(> br:only-child))::first-letter {
   float: left;
-  font: 64px/.95 Georgia, serif;
+  font: 3.2em/.95 var(--threadmark-font-family);
   margin: 4px 6px 0 0;
 }
 main .milkdown .ProseMirror hr {
@@ -274,7 +276,7 @@ main { flex: 1; min-width: 0 }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#actions {
+#appearance, #actions {
   position: fixed;
   inset: 48px clamp(10px, 2vw, 28px) auto auto;
   margin: 0;
@@ -287,7 +289,7 @@ main { flex: 1; min-width: 0 }
   color: inherit;
   box-shadow: 0 8px 32px #0002;
 }
-.dark #actions { background: #242424 }
+.dark #appearance, .dark #actions { background: #242424 }
 #writer-header #actions button {
   width: 100%;
   justify-content: space-between;
@@ -422,7 +424,7 @@ body.nord, body.nord #root {
   --crepe-color-hover: #434c5e;
   --crepe-color-primary: #88c0d0;
 }
-.nord :is(#actions, dialog, .wikilinks, .wiki-menu) {
+.nord :is(#appearance, #actions, dialog, .wikilinks, .wiki-menu) {
   background: #3b4252;
   color: #eceff4;
 }
@@ -450,3 +452,15 @@ body.nord, body.nord #root {
 .ProseMirror [data-beat]::before { content: '◆ '; opacity: .6 }
 dialog .beat-form { display: grid; gap: 1em; margin: 0; float: none }
 .beat-form input { display: block; width: 100% }
+
+#appearance { padding: 16px }
+#appearance label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+#appearance input { grid-column: 1 / -1; margin: 0; accent-color: currentColor }
+#appearance span { font-variant-numeric: tabular-nums }
+#appearance select { font: inherit; padding: 4px }
