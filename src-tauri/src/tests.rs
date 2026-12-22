@@ -343,6 +343,21 @@ fn save_ipc_checks_selection_and_returns_body_count() {
             println!("{words} words, mock IPC + disk p95: {:?}", times[18]);
         }
     }
+
+    let chapter = invoke("create_chapter", serde_json::json!({}))
+        .expect("create chapter")
+        .deserialize::<serde_json::Value>()
+        .expect("chapter JSON");
+    assert_eq!(chapter["path"], "Chapters/chapter-003.md");
+    let path = dir.join("chapter-003.md");
+    assert!(path.is_file());
+    fs::write(&path, "External revision").expect("external edit");
+    let refreshed = invoke("refresh_file", serde_json::json!({"index":1}))
+        .expect("refresh new chapter")
+        .deserialize::<serde_json::Value>()
+        .expect("refreshed chapter JSON");
+    assert_eq!(refreshed["body"], "External revision");
+    assert_eq!(refreshed["words"], 2);
 }
 
 #[test]
