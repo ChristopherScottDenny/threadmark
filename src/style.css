@@ -6,7 +6,7 @@ body { margin: 0 }
   grid-template-rows: auto minmax(0, 1fr) auto;
   background: white;
   color: #222;
-  font: 13px system-ui, sans-serif;
+  font: 13px "Inter Variable", system-ui, sans-serif;
 }
 body.dark, body.dark #root { background: #181818; color: #eee }
 header, footer {
@@ -22,7 +22,7 @@ body.writing :is(#writer-header, footer):not(:hover, :focus-within, :has(.error)
 @media (prefers-reduced-motion: reduce) {
   header, footer { transition: none }
 }
-header strong { font: 18px Georgia, serif }
+header strong { font: 550 17px "Inter Variable", sans-serif }
 button {
   margin-left: auto;
   background: transparent;
@@ -36,10 +36,11 @@ footer { font-size: 12px }
 #count { white-space: nowrap }
 main { overflow: auto }
 main .milkdown {
+  --editor-font-family: var(--threadmark-font-family);
   --crepe-color-background: white;
   --crepe-color-on-background: #222;
-  --crepe-font-default: var(--threadmark-font-family);
-  --crepe-font-title: var(--threadmark-font-family);
+  --crepe-font-default: var(--editor-font-family);
+  --crepe-font-title: var(--editor-font-family);
 }
 .dark main .milkdown {
   --crepe-color-background: #181818;
@@ -51,7 +52,7 @@ main .milkdown {
   --crepe-color-primary: #cec1aa;
 }
 main .milkdown .ProseMirror {
-  font: var(--threadmark-font-size)/var(--threadmark-line-height) var(--threadmark-font-family);
+  font: var(--threadmark-font-size)/var(--threadmark-line-height) var(--editor-font-family);
   box-sizing: content-box;
   max-width: var(--threadmark-line-width);
   margin: auto;
@@ -66,12 +67,12 @@ main .milkdown .ProseMirror > p {
 main .milkdown .ProseMirror > p + p { text-indent: 1.6em }
 main .milkdown .ProseMirror > h1 {
   text-align: center;
-  font: 1.4em var(--threadmark-font-family);
+  font: 1.4em var(--editor-font-family);
   margin: 2em 0;
 }
 main .milkdown .ProseMirror > :is(p:first-child, .prosemirror-virtual-cursor:first-child + p, h1 + p):not(:has(> br:only-child))::first-letter {
   float: left;
-  font: 3.2em/.95 var(--threadmark-font-family);
+  font: 3.2em/.95 var(--editor-font-family);
   margin: 4px 6px 0 0;
 }
 main .milkdown .ProseMirror hr {
@@ -96,7 +97,7 @@ dialog {
 }
 dialog::backdrop { background: #1115 }
 dialog form { float: right; margin-left: 1em }
-dialog h2 { font: 24px Georgia, serif; margin: 0 }
+dialog h2 { font: 550 22px "Inter Variable", sans-serif; margin: 0 }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 10px }
 dd { text-align: right; font-variant-numeric: tabular-nums }
 dt button {
@@ -118,7 +119,7 @@ dt button:hover, dt button:focus-visible { text-decoration: underline }
 #palette input {
   background: transparent;
   color: inherit;
-  font: 17px system-ui, sans-serif;
+  font: 17px "Inter Variable", system-ui, sans-serif;
   padding: 16px 20px;
   border: none;
   border-bottom: 1px solid #8884;
@@ -155,7 +156,7 @@ main { flex: 1; min-width: 0 }
 #explorer h2 {
   margin: 0;
   padding: 18px 16px;
-  font: 19px Georgia, serif;
+  font: 600 18px "Inter Variable", sans-serif;
   overflow-wrap: anywhere;
 }
 #explorer nav { overflow: auto; padding: 0 10px 16px }
@@ -232,7 +233,7 @@ main { flex: 1; min-width: 0 }
   margin-top: 5px;
   width: 100%;
   box-sizing: border-box;
-  font: 14px/1.45 system-ui, sans-serif;
+  font: 14px/1.45 "Inter Variable", system-ui, sans-serif;
   border: 1px solid #8886;
   background: #8881;
   color: inherit;
@@ -339,7 +340,7 @@ footer:has(.error) { opacity: 1 }
   padding: 9px 10px;
   background: transparent;
   color: inherit;
-  font: 14px/1.5 system-ui, sans-serif;
+  font: 14px/1.5 "Inter Variable", system-ui, sans-serif;
   border: 1px solid #8887;
   border-radius: 7px;
   resize: vertical;
@@ -352,7 +353,7 @@ footer:has(.error) { opacity: 1 }
 #revision-dialog [role=alert] { border-left: 3px solid #c67244; padding-left: 10px }
 
 .sidebar-tabs { display: flex; gap: 12px }
-.sidebar-tabs button { font: 16px Georgia, serif; padding: 6px 0; border-radius: 0; opacity: .6 }
+.sidebar-tabs button { font: 550 15px "Inter Variable", sans-serif; padding: 6px 0; border-radius: 0; opacity: .6 }
 .sidebar-tabs button[aria-pressed=true] { opacity: 1; border-bottom: 2px solid #589488 }
 #entities, #model-settings { line-height: 1.55 }
 #entities h3 { margin: 20px 0 4px; font-weight: 600; font-size: 13px }
@@ -436,7 +437,7 @@ body.nord, body.nord #root {
 .nord ::selection { background: #4c566a; color: #eceff4 }
 
 #welcome { max-width: 460px; margin: 7vh auto 0; padding: 0 24px; text-align: center }
-#welcome h1 { font: 32px Georgia, serif }
+#welcome h1 { font: 32px "Literata Variable", Georgia, serif }
 #welcome p { line-height: 1.6; margin-bottom: 24px }
 #welcome button { margin: 5px; padding: 9px 16px }
 #welcome button:first-of-type { background: #306657; color: white }
@@ -446,7 +447,7 @@ body.nord, body.nord #root {
 .ProseMirror [data-beat] {
   width: fit-content; max-width: 100%; overflow-wrap: anywhere;
   margin: 1em 0; padding: .3em .9em; border-radius: 1em;
-  font: 500 14px/1.5 system-ui; text-indent: 0; cursor: grab;
+  font: 500 14px/1.5 "Inter Variable", system-ui; text-indent: 0; cursor: grab;
   background: #829b9830; border: 1px solid #829b9866;
 }
 .ProseMirror [data-beat]::before { content: '◆ '; opacity: .6 }
@@ -464,3 +465,49 @@ dialog .beat-form { display: grid; gap: 1em; margin: 0; float: none }
 #appearance input { grid-column: 1 / -1; margin: 0; accent-color: currentColor }
 #appearance span { font-variant-numeric: tabular-nums }
 #appearance select { font: inherit; padding: 4px }
+
+#db-status { display: inline-flex; gap: 5px; align-items: center; font: inherit; padding: 4px 6px; margin: 0; border: 0; border-radius: 6px }
+#db-status:hover, #db-status:focus-visible { background: #8882 }
+#db-status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #45937b }
+#db-status[data-phase="indexing"]::before { background: #c68726 }
+#db-status[data-phase="error"]::before { background: #dc514a }
+@media (prefers-reduced-motion: no-preference) {
+  #db-status[data-phase="indexing"]::before { animation: syncing 1s ease-in-out infinite alternate }
+}
+@keyframes syncing { to { opacity: .35 } }
+#db-info {
+  position: fixed; inset: auto auto 54px 2vw; margin: 0; padding: 18px;
+  color: inherit; background: white; border: 1px solid #8885; border-radius: 12px;
+  width: min(275px, 82vw); overflow-wrap: anywhere; line-height: 1.5;
+}
+.dark #db-info { background: #242424 }
+.nord #db-info { background: #2e3440 }
+#db-info button { font: inherit; padding: 6px 10px }
+#db-info [role=alert] { color: #b03b29 }
+.dark #db-info [role=alert] { color: #ff9988 }
+main .milkdown .ProseMirror > :is(h1, h2, h3) { font-family: var(--editor-font-family); font-weight: 650 }
+
+.ProseMirror :is([data-note], [data-scene]) {
+  font: 14px/1.5 "Inter Variable", sans-serif; margin: 1em 0; padding: .45em 1em;
+  border-inline-start: 3px solid #ae874e; background: #ae874e15; cursor: pointer; overflow-wrap: anywhere;
+}
+.ProseMirror [data-note]::before { content: 'Note · '; font-weight: bold }
+.ProseMirror [data-beat] button { margin-right: 6px; color: inherit; cursor: pointer }
+.ProseMirror [data-beat] button::before { content: '▸' }
+.ProseMirror [data-beat] button[aria-expanded=true]::before { content: '▾' }
+.story-picker { position: fixed; inset: auto; margin: 0; width: min(270px, 76vw); max-height: 280px; padding: 12px }
+.story-picker :is(button, input) { display: block; width: 100%; box-sizing: border-box; padding: 8px; text-align: left; border-radius: 5px }
+.story-picker button { border: none }
+.story-picker button:is([aria-pressed=true], :hover) { background: #8883 }
+@media print { [data-note], [data-beat], [data-scene] { display: none } }
+
+#root :is(input, select, textarea, button) { font-family: "Inter Variable", system-ui, sans-serif }
+#db-info :is(dt, dd) { margin: 0 }
+#db-info { max-height: calc(100dvh - 110px); overflow: auto }
+#db-info dl { grid-template-columns: auto 1fr }
+#db-info strong { font-size: 14px }
+#db-status[data-phase=ready] { opacity: .8 }
+#db-status[data-phase=error] { font-weight: 600 }
+.story-picker button { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+dialog .beat-form input:not([type=checkbox]) { box-sizing: border-box; padding: 7px; margin-top: 4px }
+dialog .beat-form input[type=checkbox] { display: inline; width: auto }

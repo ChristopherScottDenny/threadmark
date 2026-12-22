@@ -297,6 +297,17 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         fs::read_to_string(dir.join("a.md")).expect("reread"),
         "---\ntitle: Revised\nposition: 2\n---\nNew words"
     );
+    let status = || {
+        invoke("get_db_status", serde_json::json!({}))
+            .expect("status")
+            .deserialize::<serde_json::Value>()
+            .expect("db status")
+    };
+    let (events, phases) = std::sync::mpsc::channel();
+    app.listen("db-status-changed", move |event| {
+        let state: serde_json::Value = serde_json::from_str(event.payload()).expect("event");
+        let _ = events.send(state["phase"].clone());
+    });
     let links = || {
         invoke("editor_index", serde_json::json!({}))
             .expect("index selected vault")
@@ -304,6 +315,10 @@ fn save_ipc_checks_selection_and_returns_body_count() {
             .expect("editor index JSON")
     };
     assert_eq!(links()["entities"], serde_json::json!([]));
+    assert_eq!(phases.try_recv().expect("start"), "indexing");
+    assert_eq!(phases.try_recv().expect("end"), "ready");
+    assert_eq!(status()["chapters"], 1);
+    assert!(status()["bytes"].as_u64().is_some_and(|n| n > 0));
     invoke(
         "save_file",
         serde_json::json!({"index":0,"body":"Hello [[Ada]]"}),
@@ -358,6 +373,30 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         .expect("refreshed chapter JSON");
     assert_eq!(refreshed["body"], "External revision");
     assert_eq!(refreshed["words"], 2);
+    let bad = dir.join("invalid.md");
+    fs::write(&bad, [0xff]).expect("invalid fixture");
+    assert_eq!(links()["skipped"][0], "Chapters/invalid.md");
+    assert_eq!(status()["phase"], "error");
+    fs::remove_file(bad).expect("remove invalid fixture");
+    invoke("rebuild_db_index", serde_json::json!({})).expect("rebuild");
+    assert_eq!(status()["phase"], "ready");
+    assert_eq!(status()["chapters"], 2);
+    #[cfg(unix)]
+    {
+        let cache = tmp.path().join(".threadmark/index.sqlite");
+        fs::remove_file(&cache).expect("remove fixture cache");
+        std::os::unix::fs::symlink(&path, &cache).expect("linked cache");
+        assert!(invoke("rebuild_db_index", serde_json::json!({})).is_err());
+        assert_eq!(status()["phase"], "error");
+        assert!(status()["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("Linked cache path")));
+    }
+    assert!(status()["synced"].is_number());
+    assert_eq!(
+        fs::read_to_string(path).expect("unchanged"),
+        "External revision"
+    );
 }
 
 #[test]

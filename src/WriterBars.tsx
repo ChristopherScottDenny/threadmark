@@ -88,6 +88,7 @@ export function WriterHeader({ hasVault, file, explorer, properties, dark, busy,
 }
 
 interface FooterProps {
+  database?: React.ReactNode
   file?: VaultFile
   metadata: Document | null
   count: number
@@ -97,7 +98,7 @@ interface FooterProps {
   discard: () => void
 }
 
-export function StatusBar({ file, metadata, count, wpm = 240, status, failed, discard }: FooterProps) {
+export function StatusBar({ database, file, metadata, count, wpm = 240, status, failed, discard }: FooterProps) {
   const goal = useMemo(() => {
     if (!file?.path.startsWith('Chapters/')) return
     const doc = metadata ?? parseDocument(file.frontmatter ?? '')
@@ -109,6 +110,7 @@ export function StatusBar({ file, metadata, count, wpm = 240, status, failed, di
   return <footer>
     <div className="save-state">
       <span id={file ? 'file-status' : 'status'} role="status" className={failed ? 'error' : ''}>{status}</span>
+      {database}
       {failed && file && <button id="discard" onClick={discard}>Discard edits</button>}
     </div>
     <div className="word-progress">
