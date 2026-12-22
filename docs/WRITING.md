@@ -71,14 +71,45 @@ line height (1.5–2), and maximum width (60–80 ch). These preferences
 apply to drafts and vault files on this device. They never enter your
 Markdown or Git history. **Reset typography** restores the defaults.
 
+The bundled fonts are **Literata** (default), **Lora**, **Inter**, and
+**JetBrains Mono**. They work offline. Inter also appears in the interface.
+The app ships the SIL Open Font License and copyright notices for all four
+in `THIRD_PARTY_LICENSES/`.
+
+## Story & Vault commands
+
+Type `/` at the start of a blank paragraph. Filter by typing a command,
+move with the arrow keys, press Enter to choose, or Escape to dismiss.
+
+| Command | Result |
+| --- | --- |
+| `/beat` | Add a draggable beat. Use the disclosure arrow to hide or show its note. |
+| `/scene` | Insert a `***` scene break with optional goal, POV and location. |
+| `/note` | Add an editorial reminder. Click it to edit. |
+| `/epigraph` | Insert a Markdown quote with optional attribution. |
+| `/character`, `/location`, `/link` | Find indexed people, places or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
+| `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
+| `/snapshot` | Save pending vault edits and open the named Git revision dialog. Local drafts are outside vault history. |
+| `/export` | Preview the planned export controls. This placeholder writes no files. |
+
+Beat, note and scene details use Markdown comments. The editor hides these
+markers when printing. They remain in the source file.
+
+## Check the local index
+
+With a vault open, select **DB Ready**, **Indexing…** or **DB Error** in
+the footer. The panel shows the SQLite file size, chapter and entity counts,
+last successful sync and any errors. **Rebuild Index** reads the saved
+Markdown files and replaces the disposable index. Save pending edits first
+if you want them included. Fix any reported invalid files before rebuilding.
+
 ## Navigate scenes
 
 Each chapter holds its prose beneath optional YAML frontmatter. Press Enter
 twice or use **Insert scene break** to start the next scene. Threadmark
 writes a standalone `---` surrounded by blank lines. The explorer lists
 scenes under the open chapter. Selecting a scene moves the caret without
-saving or opening another file. Beats belong to the chapter and stay out of the
-editor, word count, and prose diff.
+saving or opening another file. Beat markers appear inline and do not add to the word count.
 
 ## Document properties
 

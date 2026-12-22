@@ -4,24 +4,32 @@ import { TextSelection } from '@milkdown/kit/prose/state'
 import type { EditorHandle } from './EditorPane'
 import type { Backlink, EditorEntity, EditorIndex, VaultFile, VaultSnapshot } from './types/vault'
 
-export function useVaultLinks(vault: VaultSnapshot | null, signal: number) {
+export function useVaultLinks(vault: VaultSnapshot | null, signal: number, session: number) {
+  const request = useRef(0)
   const [data, setData] = useState<EditorIndex>()
   const [warning, setWarning] = useState('')
+  useEffect(() => { setData(undefined); setWarning('') }, [session])
+
+  async function load(command: 'editor_index' | 'rebuild_db_index') {
+    const token = ++request.current
+    try {
+      const result = await invoke<EditorIndex>(command)
+      if (token !== request.current) return
+      setData(result)
+      setWarning(result.skipped.length ? 'Skipped files: ' + result.skipped.join(', ') : '')
+    } catch (reason) {
+      if (token !== request.current) return
+      setData(undefined)
+      setWarning('Link index unavailable. ' + String(reason))
+      if (command === 'rebuild_db_index') throw reason
+    }
+  }
   useEffect(() => {
     if (!vault) return
-    let active = true
-    const timer = setTimeout(() => {
-      invoke<EditorIndex>('editor_index').then(result => {
-        if (!active) return
-        setData(result)
-        setWarning(result.skipped.length ? 'Skipped files: ' + result.skipped.join(', ') : '')
-      }).catch(reason => {
-        if (active) { setData(undefined); setWarning('Link index unavailable. ' + String(reason)) }
-      })
-    }, 150)
-    return () => { active = false; clearTimeout(timer) }
+    const timer = setTimeout(() => void load('editor_index'), 150)
+    return () => { request.current++; clearTimeout(timer) }
   }, [vault, signal])
-  return { entities: data?.entities ?? [], warning }
+  return { entities: data?.entities ?? [], warning, rebuild: () => load('rebuild_db_index') }
 }
 
 export function SavedLinks({ catalog, current, files, go }: {

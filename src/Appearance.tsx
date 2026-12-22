@@ -1,10 +1,12 @@
 import { useLayoutEffect, useState } from 'react'
 
 const fonts = {
-  Serif: 'Georgia, serif',
-  'Sans serif': 'system-ui, sans-serif',
-  Monospace: 'ui-monospace, monospace',
+  Serif: '"Literata Variable", Georgia, serif',
+  Lora: '"Lora Variable", Georgia, serif',
+  'Sans serif': '"Inter Variable", system-ui, sans-serif',
+  Monospace: '"JetBrains Mono Variable", monospace',
 }
+const labels = { Serif: 'Literata', Lora: 'Lora', 'Sans serif': 'Inter', Monospace: 'JetBrains Mono' }
 const ranges = [
   ['Font size', 'size', 14, 24, 1, 'px'],
   ['Line height', 'height', 1.5, 2, 0.05, ''],
@@ -26,6 +28,12 @@ function readPreferences() {
   return settings
 }
 
+// Prime the bundled Latin faces before first paint and subsequent font changes.
+export function loadWritingFonts() {
+  return Promise.allSettled(Object.values(labels).flatMap(name =>
+    ['normal', 'italic'].map(style => document.fonts.load(style + ' 20px "' + name + ' Variable"'))))
+}
+
 export function Appearance() {
   const [settings, set] = useState(readPreferences)
   useLayoutEffect(() => {
@@ -43,7 +51,7 @@ export function Appearance() {
       <label>Font family
         <select value={settings.family} onChange={event =>
           set({ ...settings, family: event.target.value as keyof typeof fonts })}>
-          {Object.keys(fonts).map(name => <option key={name}>{name}</option>)}
+          {Object.keys(fonts).map(name => <option key={name} value={name}>{labels[name as keyof typeof labels]}</option>)}
         </select>
       </label>
       {ranges.map(([label, name, min, max, step, unit]) =>

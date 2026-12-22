@@ -54,13 +54,17 @@ Rain collected against the glass.
 Each chapter contains its own prose. Its stable `id` identifies the chapter
 and `position` determines chapter order. Only the opening YAML block is
 metadata. The body starts with scene 1. A top-level Markdown thematic break
-(written as `---` with blank lines on both sides) starts the next scene.
+(written as `---` or `***` with blank lines on both sides) starts the next scene.
 Blank lines prevent Markdown from interpreting the dashes as a heading
 underline. Rules inside code blocks or blockquotes do not split scenes.
 Scene numbers follow reading order and are not persistent IDs.
 
 Story beats are standalone, single-line HTML comments in reading order.
 Use `<!-- beat: Label -->` or `<!-- beat: Label | Optional note -->`.
+Editorial notes use `<!-- note: Check the date -->`. Optional scene details
+follow the rule, for example `<!-- scene: Scene goal: Escape | POV: Ada | Location: Port -->`.
+These single-line comments cannot contain double hyphens in their values.
+Collapsing a beat changes only its presentation.
 Older chapters may still have a YAML `beats` sequence with IDs, positions and
 statuses. Threadmark preserves these entries separately when editing prose.
 

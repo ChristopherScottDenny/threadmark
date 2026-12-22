@@ -1,0 +1,158 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixture'
+
+async function slash(page: Page, query: string, label: string) {
+  await page.keyboard.type('/' + query)
+  await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
+  await page.keyboard.press('Enter')
+}
+
+test('story commands save comments and attributed quotes without slash text', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  await expect(editor).toBeFocused()
+  await slash(page, 'scene', 'Scene break')
+  await page.getByLabel('Scene goal').fill('Get home')
+  await page.getByLabel('POV').fill('Marin')
+  await page.keyboard.press('Enter')
+  await expect(editor.locator('hr')).toHaveCount(1)
+  await expect(editor).toBeFocused()
+  await slash(page, 'note', 'Editorial note')
+  await page.getByLabel('Text', { exact: true }).fill('Check the date')
+  await page.keyboard.press('Enter')
+  await expect(editor).toBeFocused()
+  await slash(page, 'epigraph', 'Epigraph')
+  await page.getByLabel('Quotation').fill('Listen')
+  await page.getByLabel('Attribution').fill('Ava')
+  await page.keyboard.press('Enter')
+  await expect(editor.locator('blockquote')).toContainText('— Ava')
+  await page.keyboard.type('Prose')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft'))).toContain('Prose')
+  const md = await page.evaluate(() => localStorage.getItem('threadmark.draft'))
+  expect(md).toContain('***')
+  expect(md).toContain('<!-- scene: Scene goal: Get home | POV: Marin -->')
+  expect(md).toContain('<!-- note: Check the date -->')
+  expect(md).not.toContain('/')
+  await page.reload()
+  await expect(editor.locator('[data-note]')).toHaveText('Check the date')
+  await expect(editor.locator('[data-scene]')).toContainText('Marin')
+})
+
+test('keyboard navigation and export placeholder do not write a file', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
+  await page.keyboard.type('/')
+  await expect(page.getByRole('heading', {name:'Story & Vault'})).toBeAttached()
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Backspace')
+  await slash(page, 'export', 'Export')
+  await expect(page.getByRole('dialog')).toContainText('No files will be written')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('four local variable fonts keep the document and caret intact', async ({ page }) => {
+  const external: string[] = []
+  page.on('request', req => { if (req.resourceType() === 'font' && !req.url().startsWith('http://127.0.0.1:1438/')) external.push(req.url()) })
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('First')
+  await page.keyboard.press('ControlOrMeta+Alt+1')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Second')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Third')
+  await page.keyboard.press('ArrowLeft')
+  await page.getByRole('button', { name: 'Writing appearance' }).click()
+  for (const family of ['Literata', 'Inter', 'JetBrains Mono', 'Lora']) {
+    await page.getByLabel('Font family').selectOption({ label: family })
+    await expect(editor).toHaveCSS('font-family', new RegExp(family))
+    await expect(editor.locator('h1')).toHaveCSS('font-weight', '650')
+    await expect(editor.locator('p').last()).toHaveCSS('line-height', '33px')
+    await expect(editor.locator('p').last()).toHaveCSS('text-indent', '32px')
+    expect(await page.evaluate(async name => (await document.fonts.load('20px "' + name + ' Variable"')).length, family)).toBeGreaterThan(0)
+  }
+  await page.keyboard.press('Escape')
+  await editor.focus()
+  await page.keyboard.type('!')
+  await expect(editor.locator('p').last()).toHaveText('Thir!d')
+  expect(external).toEqual([])
+})
+
+test.describe('vault tools', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const handlers = new Map<number, (event: unknown) => void>()
+      const subscriptions = new Map<string, number>()
+      const status = { phase: 'ready', chapters: 1, entities: 2, bytes: 4096, synced: Math.floor(Date.now()/1000), error: null }
+      const signal = (phase: string, error?: string) => handlers.get(subscriptions.get('db-status-changed')!)?.({ payload: { ...status, phase, error } })
+      const file = { path: 'Chapters/a.md', navigation: { title: 'Arrival' }, words: 0, body: '', frontmatter: '' }
+      const data = { chapters: 1, skipped: [], entities: [
+        { kind: 'person', name: 'Ada', key: 'ada', aliases: ['Countess'], links: [] },
+        { kind: 'place', name: 'Paris', key: 'paris', aliases: [], links: [] },
+      ] }
+      Object.assign(window, { signal, isTauri: true, __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback(callback: (event: unknown) => void) {
+          const id = handlers.size + 1
+          handlers.set(id, callback)
+          return id
+        },
+        async invoke(command: string, args: { handler: number, event: string, frontmatter: string }) {
+          if (command === 'plugin:event|listen') { subscriptions.set(args.event, args.handler); return args.handler }
+          if (command === 'restore_vault') return { name: 'Novel', files: [file], resume_index: 0 }
+          if (command === 'get_db_status') return status
+          if (command === 'editor_index') return data
+          if (command === 'rebuild_db_index') { signal('ready'); return data }
+          if (command === 'save_file') return 1
+          if (command === 'save_properties') return { ...file, frontmatter: args.frontmatter }
+          if (command === 'preview_revision') return { token: '1', files: [{ path: file.path, change: 'modified' }] }
+          return null
+        },
+      } })
+    })
+    await page.goto('/')
+    await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  })
+
+  test('index events, diagnostics and recovery', async ({ page }) => {
+    const db = page.locator('#db-status')
+    await expect(db).toHaveText('DB Ready')
+    await db.click()
+    await expect(page.locator('#db-info')).toContainText('index.sqlite · 4 KB')
+    await page.evaluate(() => Reflect.get(window, 'signal')('indexing'))
+    await expect(db).toContainText('Indexing')
+    const rebuild = page.getByRole('button', { name: 'Rebuild Index' })
+    await expect(rebuild).toBeDisabled()
+    await page.evaluate(() => Reflect.get(window, 'signal')('error', 'database locked'))
+    await expect(db).toHaveText('DB Error')
+    await expect(page.getByRole('alert')).toHaveText('database locked')
+    await rebuild.click()
+    await expect(db).toHaveText('DB Ready')
+  })
+
+  for (const [query, label, search, name] of [['character', 'Character', 'cts', 'Ada'], ['location', 'Location', 'prs', 'Paris'], ['link', 'Link', 'ad', 'Ada']]) {
+    test('indexed /' + query, async ({ page }) => {
+      await slash(page, query, label)
+      await page.getByLabel('Search Story Bible').fill(search)
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
+      await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('Enter')
+      await expect(page.locator('#preview .ProseMirror')).toHaveText('[[' + name + ']]')
+    })
+  }
+
+  test('goal and snapshot use the existing YAML and Git workflows', async ({ page }) => {
+    await slash(page, 'goal', 'Word goal')
+    const field = page.getByLabel('Word target')
+    await expect(field).toBeFocused()
+    await field.fill('1300')
+    await expect(page.locator('#count')).toContainText('1,300')
+    await page.locator('#preview .ProseMirror').focus()
+    await slash(page, 'snapshot', 'Snapshot')
+    await expect(page.getByLabel('Revision name')).toBeVisible()
+  })
+})

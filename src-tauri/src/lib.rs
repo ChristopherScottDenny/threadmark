@@ -1,4 +1,5 @@
 mod analysis;
+mod database;
 use notify::{RecursiveMode, Watcher};
 use std::{
     fs,
@@ -578,6 +579,7 @@ fn watch_vault<R: tauri::Runtime>(
     vault: VaultSnapshot,
 ) -> Result<VaultSnapshot, String> {
     let root = vault.root.clone();
+    let db = app.state::<database::Database>().inner().clone();
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let emitted = match result {
             Ok(event)
@@ -610,7 +612,9 @@ fn watch_vault<R: tauri::Runtime>(
     watcher
         .watch(&vault.root, RecursiveMode::Recursive)
         .map_err(|e| format!("Cannot watch vault: {e}"))?;
-    *state.lock().map_err(|_| "Vault unavailable")? = Some(vault.clone());
+    let mut current = state.lock().map_err(|_| "Vault unavailable")?;
+    db.reset()?;
+    *current = Some(vault.clone());
     *watch.lock().map_err(|_| "Vault watcher unavailable")? = Some(watcher);
     Ok(vault)
 }
@@ -634,10 +638,13 @@ pub mod macos;
 fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(VaultState::default())
+        .manage(database::Database::default())
         .manage(WatchState::default())
         .manage(analysis::Engine::default())
         .invoke_handler(tauri::generate_handler![
-            editor_index,
+            database::editor_index,
+            database::rebuild_db_index,
+            database::get_db_status,
             analysis::model_status,
             analysis::install_model,
             analysis::analyze_chapter,
@@ -691,17 +698,3 @@ pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
 
 #[cfg(test)]
 mod tests;
-
-#[tauri::command]
-async fn editor_index(
-    state: tauri::State<'_, VaultState>,
-) -> Result<threadmark_core::index::EditorIndex, String> {
-    let root = revision_root(&state)?;
-    tauri::async_runtime::spawn_blocking(move || {
-        static LOCK: Mutex<()> = Mutex::new(());
-        let _guard = LOCK.lock().map_err(|_| "Index unavailable")?;
-        threadmark_core::index::refresh_editor(&root).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}

@@ -65,6 +65,16 @@ export interface EditorEntity {
 }
 
 export interface EditorIndex {
+  chapters: number
   entities: EditorEntity[]
   skipped: string[]
+}
+
+export interface DbStatus {
+  phase: 'indexing' | 'ready' | 'error'
+  bytes: number
+  chapters: number
+  entities: number
+  synced: number | null
+  error: string | null
 }

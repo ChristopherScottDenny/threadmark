@@ -59,7 +59,7 @@ export function Properties({ editor, markers, showEntities, switchTab, results, 
       {kind === 'long' || kind === 'list'
         ? <textarea rows={kind === 'long' ? 3 : 2} value={value}
             placeholder={kind === 'list' ? 'One per line' : undefined} onChange={e => edit(e.target.value)} />
-        : <input type={kind} min={kind === 'number' ? 1 : undefined} value={value} onChange={e => edit(e.target.value)} />}
+        : <input id={path[0] === 'writing_goals' && path[1] === 'words' ? 'word-target' : undefined} type={kind} min={kind === 'number' ? 1 : undefined} value={value} onChange={e => edit(e.target.value)} />}
     </label>
   }
 

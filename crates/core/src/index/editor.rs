@@ -38,6 +38,8 @@ pub struct EditorEntity {
 /// Saved index state.
 #[derive(Serialize, Debug)]
 pub struct EditorIndex {
+    /// Number of successfully indexed chapter files.
+    pub chapters: usize,
     /// Indexed entities.
     pub entities: Vec<EditorEntity>,
     /// Files with invalid Markdown metadata.
@@ -46,6 +48,15 @@ pub struct EditorIndex {
 
 /// Reconcile the cache and return one consistent snapshot for local UI queries.
 pub fn refresh_editor(root: &Path) -> Result<EditorIndex> {
+    update_editor(root, false)
+}
+
+/// Atomically rebuild the cache before returning the editor projection.
+pub fn rebuild_editor(root: &Path) -> Result<EditorIndex> {
+    update_editor(root, true)
+}
+
+fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
     for path in [
         ".gitignore",
         ".threadmark",
@@ -58,7 +69,11 @@ pub fn refresh_editor(root: &Path) -> Result<EditorIndex> {
             return Err(ThreadmarkError::Cache(format!("Linked cache path: {path}")));
         }
     }
-    super::ensure(root)?;
+    if rebuild {
+        super::rebuild(root)?;
+    } else {
+        super::ensure(root)?;
+    }
     let mut db = Connection::open(root.join(CACHE_PATH))?;
     db.pragma_update(None, "foreign_keys", true)?;
     let tx = db.transaction()?;
@@ -155,7 +170,15 @@ pub fn refresh_editor(root: &Path) -> Result<EditorIndex> {
     }
     let entities = query(&tx)?;
     tx.commit()?;
-    Ok(EditorIndex { entities, skipped })
+    let chapters = ids
+        .keys()
+        .filter(|path| path.starts_with("Chapters/"))
+        .count();
+    Ok(EditorIndex {
+        chapters,
+        entities,
+        skipped,
+    })
 }
 
 fn query(db: &Connection) -> Result<Vec<EditorEntity>> {

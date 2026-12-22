@@ -1,3 +1,4 @@
+import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LinkCompletion, SavedLinks, jumpToLink, useVaultLinks } from './VaultLinks'
@@ -27,6 +28,7 @@ type Dialog = 'files' | 'palette' | 'diff' | 'revision' | 'model' | null
 export function App() {
   const [welcome, setWelcome] = useState(false)
   const [vault, setVault] = useState<VaultSnapshot | null>(null)
+  const [vaultSession, setVaultSession] = useState(0)
   const [index, setIndex] = useState<number | null>(null)
   const current = index === null ? undefined : vault?.files[index]
   const chapter = current?.path.startsWith('Chapters/')
@@ -53,7 +55,7 @@ export function App() {
   const busy = locked || autosaving
   const [editVersion, setEditVersion] = useState(0)
   const [externalSignal, setExternalSignal] = useState(0)
-  const catalog = useVaultLinks(vault, externalSignal)
+  const catalog = useVaultLinks(vault, externalSignal, vaultSession)
   const pendingLink = useRef<Backlink | null>(null)
   const [reloadVersion, setReloadVersion] = useState(0)
   const [pendingClose, setPendingClose] = useState(false)
@@ -272,6 +274,7 @@ export function App() {
   function enterVault(result: VaultSnapshot, resume = true) {
     const next = resume ? result.resume_index : null
     setReloadVersion(value => value + 1)
+    setVaultSession(id => id + 1)
     setVault(result)
     setWelcome(false)
     setIndex(next)
@@ -335,6 +338,14 @@ export function App() {
       case 'properties':
         setEntities(false)
         return setProperties(value => !value)
+      case 'goal':
+        if (!chapter) return setError('Open a chapter to set a word goal.')
+        flushSync(() => { setFocused(false); setProperties(true); setEntities(false) })
+        document.querySelector<HTMLInputElement>('#word-target')?.select()
+        return
+      case 'snapshot':
+        if (!current) return setError('Open a vault file to save a Git snapshot. Local drafts are outside Git.')
+        return run('revision')
       case 'revision':
         if (!vault) return setError('Open a vault to save a revision.')
         return transition(() => setModal('revision'))
@@ -420,10 +431,10 @@ export function App() {
           <button disabled={busy} onClick={() => setWelcome(false)}>Continue with local draft</button>
         </section>}
         <section id="writing" aria-label="Draft" hidden={!!current}>
-          <EditorPane ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
+          <EditorPane onCommand={run} entities={catalog.entities} ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
         </section>
         {current && <section id="preview" aria-label="Vault file" inert={locked || modal === 'diff'}>
-          <EditorPane key={`${current.path}:${reloadVersion}`} ref={file} onBeats={chapter ? setBeats : undefined} onReady={editorReady} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
+          <EditorPane onCommand={run} entities={catalog.entities} key={`${current.path}:${reloadVersion}`} ref={file} onBeats={chapter ? setBeats : undefined} onReady={editorReady} createChapter={() => run('new-chapter')} chapter={chapter} initial={current.body} onUpdate={updateFile} onError={setError} />
         </section>}
       </main>
       {current && properties && modal !== 'diff' &&
@@ -433,7 +444,7 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
-    <StatusBar file={current} count={current ? fileWords : draftWords} metadata={metadata}
+    <StatusBar database={vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />} file={current} count={current ? fileWords : draftWords} metadata={metadata}
       wpm={current ? vault?.wpm : undefined}
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
       status={error || (!current ? draftStatus : busy ? 'Saving…' : dirty || metadata ? 'Unsaved changes' : 'Saved')}

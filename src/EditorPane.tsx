@@ -1,6 +1,9 @@
+import { flushSync } from 'react-dom'
+import { commands, consumeQuery, StoryDialog, type StoryCommand } from './StoryCommands'
+import type { EditorEntity } from './types/vault'
 import { editedProse } from './proseSerialization'
 import { beats, insertBeat } from './beats'
-import { memo, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
+import { memo, useState, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@milkdown/kit/prose/model'
 import { CrepeBuilder } from '@milkdown/crepe/builder'
 import { blockEdit } from '@milkdown/crepe/feature/block-edit'
@@ -9,6 +12,7 @@ import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip'
 import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { editorViewCtx, parserCtx, serializerCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
+import { hrSchema } from '@milkdown/kit/preset/commonmark'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { manuscript, proseInput, runFormat } from './manuscript'
 
@@ -25,6 +29,8 @@ export interface EditorHandle {
 
 interface Props {
   ref: RefObject<EditorHandle | null>
+  entities?: EditorEntity[]
+  onCommand?: (action: string) => void
   initial: string
   createChapter?: () => void
   chapter?: boolean
@@ -35,7 +41,9 @@ interface Props {
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, chapter, createChapter, onUpdate, onBeats, onReady, onError }: Props) {
+export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onUpdate, onBeats, onReady, onError }: Props) {
+  const [dialog, setDialog] = useState<StoryCommand>()
+  const action = useEffectEvent((id: string) => onCommand?.(id))
   const host = useRef<HTMLDivElement>(null)
   const initialText = useRef(initial)
   const update = useEffectEvent(onUpdate)
@@ -58,16 +66,40 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
         },
       })
       .addFeature(blockEdit, {
-        textGroup: { h4: null, h5: null, h6: null, divider: { label: 'Scene break' } },
+        textGroup: { h4: null, h5: null, h6: null, divider: null },
         advancedGroup: { codeBlock: null, math: null, table: null },
         buildMenu(builder) {
-          builder.addGroup('story', 'Story').addItem('beat', {
-            label: 'Story Beat', icon: '<span>◆</span>', onRun: ctx => insertBeat(ctx.get(editorViewCtx)),
-          })
+          const group = builder.addGroup('story', 'Story & Vault')
+          const icons = { beat: '◆', scene: '⁂', note: '✎', epigraph: '“', character: '@', location: '⌖', link: '↗', snapshot: '◉', goal: '◎', export: '⇧' }
+          for (const id of Object.keys(commands) as StoryCommand[]) {
+            group.addItem(id, {
+              label: commands[id], icon: '<span>' + icons[id] + '</span>', onRun(ctx) {
+                const view = ctx.get(editorViewCtx)
+                if (!consumeQuery(view)) return
+                if (id === 'beat' || id === 'note') insertBeat(view, id)
+                else if (id === 'snapshot' || id === 'goal') action(id)
+                else setDialog(id)
+              },
+            })
+          }
         },
       })
     editor.editor.config(ctx => ctx.set(listenerConfigCtx, { debounce: 500 }))
     editor.editor.use(beats)
+    // Both rule spellings share scene navigation and keyboard handling.
+    editor.editor.config(ctx => ctx.update(hrSchema.key, previous => context => {
+      const rule = previous(context)
+      return {
+        ...rule,
+        attrs: { stars: { default: false } },
+        toMarkdown: {
+          ...rule.toMarkdown,
+          runner(state, node) {
+            state.addNode('thematicBreak', undefined, undefined, { stars: node.attrs.stars })
+          },
+        },
+      }
+    }))
     editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
       ...options,
       emphasis: '*' as const,
@@ -77,6 +109,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
       ruleSpaces: false,
       handlers: {
         ...options.handlers,
+        thematicBreak(node) { return 'stars' in node && node.stars ? '***' : '---' },
         // Keep vault links readable by the Markdown indexer without touching code nodes.
         text(node, parent, state, info) {
           const siblings = parent?.children ?? []
@@ -162,5 +195,9 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
       void ready.then(() => editor.destroy())
     }
   }, [ref, chapter, onBeats])
-  return <div ref={host} />
+  return <>
+    <div ref={host} />
+    {dialog && ref.current && <StoryDialog command={dialog} view={ref.current.view} entities={entities ?? []}
+      close={() => { flushSync(() => setDialog(undefined)); ref.current?.focus() }} />}
+  </>
 })

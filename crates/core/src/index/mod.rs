@@ -11,7 +11,7 @@
 //! plain data; parsing and resolution know nothing about SQLite.
 
 mod editor;
-pub use editor::{refresh_editor, Backlink, EditorEntity, EditorIndex};
+pub use editor::{rebuild_editor, refresh_editor, Backlink, EditorEntity, EditorIndex};
 mod rebuild;
 pub mod schema;
 mod store;
