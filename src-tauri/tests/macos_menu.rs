@@ -42,12 +42,14 @@ fn main() -> tauri::Result<()> {
         "1",
         "2",
         "3",
-        "4",
-        "5",
-        "6",
+        "strike",
+        "quote",
     ] {
         assert!(actions.iter().any(|a| a == id), "missing {id}");
     }
+    assert!(!actions
+        .iter()
+        .any(|a| matches!(a.as_str(), "4" | "5" | "6")));
     let (sender, receiver) = std::sync::mpsc::channel();
     app.listen("writer-action", move |event| {
         sender.send(event.payload().to_owned()).expect("menu event");

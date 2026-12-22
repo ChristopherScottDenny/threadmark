@@ -12,7 +12,8 @@
     "docs:dev": "pnpm --filter @threadmark/docs dev",
     "docs:build": "pnpm --filter @threadmark/docs build",
     "build": "tsc --noEmit && vite build",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "benchmark": "playwright test --config playwright.benchmark.ts"
   },
   "dependencies": {
     "@milkdown/crepe": "^7.15.0",

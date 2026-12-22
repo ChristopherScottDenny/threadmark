@@ -146,11 +146,28 @@ export function InlineLinks({ editor, entities, files, open }: {
         return
       }
     }
+    // End must clear the editing decoration even when the closing brackets
+    // are at the very end of the line and the browser stops inside the span.
+    function endLink(event: KeyboardEvent) {
+      if (!view || event.key !== 'End' || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return
+      const { selection, doc, tr } = view.state
+      if (!selection.empty || !selection.$from.parent.isTextblock) return
+      const end = selection.$from.end()
+      for (const link of locations.values()) {
+        if (link.to !== end || selection.from <= link.from || selection.from >= end) continue
+        if (view.coordsAtPos(selection.from).top !== view.coordsAtPos(end).top) return
+        event.preventDefault()
+        view.dispatch(tr.setSelection(TextSelection.create(doc, end)).scrollIntoView())
+        return
+      }
+    }
     view.setProps(props)
+    view.dom.addEventListener('keydown', endLink)
     view.dom.addEventListener('beforeinput', insert, true)
     view.dom.addEventListener('click', click)
     view.dom.addEventListener('contextmenu', context)
     return () => {
+      view.dom.removeEventListener('keydown', endLink)
       view.dom.removeEventListener('beforeinput', insert, true)
       view.dom.removeEventListener('click', click)
       view.dom.removeEventListener('contextmenu', context)

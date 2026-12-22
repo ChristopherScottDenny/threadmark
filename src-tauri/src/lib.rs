@@ -112,7 +112,18 @@ fn read_file(disk_path: PathBuf, path: String) -> Result<VaultFile, String> {
     })
 }
 
-type VaultState = Mutex<Option<VaultSnapshot>>;
+type VaultState = std::sync::Arc<Mutex<Option<VaultSnapshot>>>;
+
+// Keep filesystem access, YAML parsing and contention on the vault lock off IPC workers.
+async fn vault_io<T: Send + 'static>(
+    state: &VaultState,
+    task: impl FnOnce(&VaultState) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let state = state.clone();
+    tauri::async_runtime::spawn_blocking(move || task(&state))
+        .await
+        .map_err(|error| error.to_string())?
+}
 type WatchState = Mutex<Option<notify::RecommendedWatcher>>;
 
 fn externally_changed(file: &VaultFile) -> Result<bool, String> {
@@ -125,12 +136,15 @@ fn externally_changed(file: &VaultFile) -> Result<bool, String> {
 
 #[tauri::command]
 async fn file_changed(state: tauri::State<'_, VaultState>, index: usize) -> Result<bool, String> {
-    let guard = state.lock().map_err(|_| "Vault unavailable")?;
-    let file = guard
-        .as_ref()
-        .and_then(|v| v.files.get(index))
-        .ok_or("Select a vault file first")?;
-    externally_changed(file)
+    vault_io(&state, move |state| {
+        let guard = state.lock().map_err(|_| "Vault unavailable")?;
+        let file = guard
+            .as_ref()
+            .and_then(|v| v.files.get(index))
+            .ok_or("Select a vault file first")?;
+        externally_changed(file)
+    })
+    .await
 }
 
 fn refresh_selected(state: &VaultState, index: usize) -> Result<Option<VaultFile>, String> {
@@ -152,13 +166,16 @@ async fn refresh_file(
     state: tauri::State<'_, VaultState>,
     index: usize,
 ) -> Result<Option<VaultFile>, String> {
-    refresh_selected(&state, index)
+    vault_io(&state, move |state| refresh_selected(state, index)).await
 }
 
 #[tauri::command]
 async fn create_chapter(state: tauri::State<'_, VaultState>) -> Result<VaultFile, String> {
-    let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
-    append_chapter(guard.as_mut().ok_or("Open a vault first")?)
+    vault_io(&state, move |state| {
+        let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+        append_chapter(guard.as_mut().ok_or("Open a vault first")?)
+    })
+    .await
 }
 
 fn append_chapter(vault: &mut VaultSnapshot) -> Result<VaultFile, String> {
@@ -308,14 +325,17 @@ async fn save_properties(
     body: Option<String>,
     frontmatter: String,
 ) -> Result<VaultFile, String> {
-    let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
-    let file = guard
-        .as_mut()
-        .and_then(|vault| vault.files.get_mut(index))
-        .ok_or("Select a vault file first")?;
-    let prose = body.unwrap_or_else(|| file.body.clone());
-    file.write_document(&prose, Some(&frontmatter))?;
-    Ok(file.clone())
+    vault_io(&state, move |state| {
+        let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+        let file = guard
+            .as_mut()
+            .and_then(|vault| vault.files.get_mut(index))
+            .ok_or("Select a vault file first")?;
+        let prose = body.unwrap_or_else(|| file.body.clone());
+        file.write_document(&prose, Some(&frontmatter))?;
+        Ok(file.clone())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -324,7 +344,7 @@ async fn save_file(
     index: usize,
     body: String,
 ) -> Result<usize, String> {
-    save_selected(&state, index, &body)
+    vault_io(&state, move |state| save_selected(state, index, &body)).await
 }
 
 fn save_selected(state: &VaultState, index: usize, body: &str) -> Result<usize, String> {
@@ -487,9 +507,11 @@ async fn restore_vault<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     watch: tauri::State<'_, WatchState>,
     state: tauri::State<'_, VaultState>,
-    last: tauri::State<'_, LastVault>,
 ) -> Result<Option<VaultSnapshot>, String> {
-    last.restore()?
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || handle.state::<LastVault>().restore())
+        .await
+        .map_err(|error| error.to_string())??
         .map(|vault| watch_vault(&state, &watch, app, vault))
         .transpose()
 }
@@ -533,11 +555,15 @@ async fn open_vault<R: tauri::Runtime>(
     let Some(folder) = folder else {
         return Ok(None);
     };
-    let vault = if create {
-        create_vault(folder.path())?
-    } else {
-        read_vault(folder.path())?
-    };
+    let vault = tauri::async_runtime::spawn_blocking(move || {
+        if create {
+            create_vault(folder.path())
+        } else {
+            read_vault(folder.path())
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     let vault = watch_vault(&state, &watch, app, vault)?;
     if let Err(error) = last.remember(&vault.root) {
         eprintln!("Could not remember the last vault: {error}");

@@ -315,6 +315,34 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     assert_eq!(indexed["entities"][0]["links"][0]["line"], 5);
     save().expect("remove link");
     assert_eq!(links()["entities"], serde_json::json!([]));
+
+    // Opt in to timing the real save command through the mock IPC transport.
+    if std::env::var_os("PROFILE_EDITOR").is_some() {
+        let sentence = "Beyond the *silent* valley [[Marin]] watched the **silver** river flowing beneath the ancient bridge. ";
+        for words in [3000, 15000, 30000] {
+            let chapter = (0..words / 75)
+                .map(|i| {
+                    let prefix = match i % 10 {
+                        0 => "---\n\n## ",
+                        5 => "> ",
+                        _ => "",
+                    };
+                    format!("{prefix}{}", sentence.repeat(5).trim())
+                })
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            let mut times = Vec::new();
+            for i in 0..20 {
+                let body = chapter.replacen("Marin", &format!("Marin{i}"), 1);
+                let start = std::time::Instant::now();
+                invoke("save_file", serde_json::json!({"index":0,"body":body}))
+                    .expect("benchmark save");
+                times.push(start.elapsed());
+            }
+            times.sort();
+            println!("{words} words, mock IPC + disk p95: {:?}", times[18]);
+        }
+    }
 }
 
 #[test]

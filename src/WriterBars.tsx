@@ -1,3 +1,4 @@
+import { Appearance } from './Appearance'
 import { useEffect, useMemo, useRef } from 'react'
 import { parseDocument, type Document } from 'yaml'
 import { title, words } from './Explorer'
@@ -62,6 +63,7 @@ export function WriterHeader({ hasVault, file, explorer, properties, dark, busy,
         title="Document properties" aria-label="Toggle document properties" onClick={() => run('properties')}>
         <SidebarIcon right />
       </button>}
+      <Appearance />
       <button id="more" aria-label="More actions" title="More actions" popoverTarget="actions" disabled={busy}>
         <svg width="20" height="16" fill="currentColor" aria-hidden="true">
           {[3,10,17].map(x => <circle key={x} cx={x} cy="8" r="1.6"/>)}

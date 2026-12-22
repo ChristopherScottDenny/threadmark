@@ -1,9 +1,14 @@
+import { editedProse } from './proseSerialization'
 import { beats, insertBeat } from './beats'
 import { memo, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@milkdown/kit/prose/model'
-import { Crepe } from '@milkdown/crepe'
+import { CrepeBuilder } from '@milkdown/crepe/builder'
+import { blockEdit } from '@milkdown/crepe/feature/block-edit'
+import { toolbar } from '@milkdown/crepe/feature/toolbar'
+import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip'
+import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
 import type { EditorView } from '@milkdown/kit/prose/view'
-import { editorViewCtx, parserCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
+import { editorViewCtx, parserCtx, serializerCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { manuscript, proseInput, runFormat } from './manuscript'
 
@@ -40,24 +45,36 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
 
   useLayoutEffect(() => {
     const element = host.current!
-    const editor = new Crepe({
+    const editor = new CrepeBuilder({
       root: element,
       defaultValue: initialText.current,
-      featureConfigs: {
-        [Crepe.Feature.BlockEdit]: {
-          advancedGroup: { codeBlock: null, math: null },
-          buildMenu(builder) {
-            builder.addGroup('story', 'Story').addItem('beat', {
-              label: 'Story Beat', icon: '<span>◆</span>', onRun: ctx => insertBeat(ctx.get(editorViewCtx)),
-            })
-          },
-        },
-      },
+      preserveSource: true,
     })
+      .addFeature(linkTooltip)
+      .addFeature(toolbar, {
+        buildToolbar(builder) {
+          const { group } = builder.getGroup('function')
+          group.items = group.items.filter(item => item.key === 'link')
+        },
+      })
+      .addFeature(blockEdit, {
+        textGroup: { h4: null, h5: null, h6: null, divider: { label: 'Scene break' } },
+        advancedGroup: { codeBlock: null, math: null, table: null },
+        buildMenu(builder) {
+          builder.addGroup('story', 'Story').addItem('beat', {
+            label: 'Story Beat', icon: '<span>◆</span>', onRun: ctx => insertBeat(ctx.get(editorViewCtx)),
+          })
+        },
+      })
+    editor.editor.config(ctx => ctx.set(listenerConfigCtx, { debounce: 500 }))
     editor.editor.use(beats)
-    if (chapter !== undefined) editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
+    editor.editor.config(ctx => ctx.update(remarkStringifyOptionsCtx, options => ({
       ...options,
-      ...(chapter ? { rule: '-' as const, ruleRepetition: 3, ruleSpaces: false } : {}),
+      emphasis: '*' as const,
+      strong: '*' as const,
+      rule: '-' as const,
+      ruleRepetition: 3,
+      ruleSpaces: false,
       handlers: {
         ...options.handlers,
         // Keep vault links readable by the Markdown indexer without touching code nodes.
@@ -72,11 +89,22 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
       },
     })))
     let disposed = false
-    let baseline = ''
+    let removeListeners: (() => void) | undefined
+    let baseline = initialText.current
+    let original: Node
+    let cachedDoc: Node
+    let cachedBody: string
     function markdown() {
-      const body = editor.getMarkdown()
+      const doc = ref.current!.view.state.doc
+      if (doc === cachedDoc) return cachedBody
+      if (doc.eq(original)) return initialText.current
+      const body = editor.editor.action(ctx =>
+        editedProse(ctx.get(editorViewCtx).state, ctx.get(serializerCtx), ctx.get(parserCtx))
+      ) ?? editor.getMarkdown()
+      cachedDoc = doc
       // A rule at byte zero would be parsed as the start of YAML on reopen.
-      return chapter && /^---(?:\n|$)/.test(body) ? '\n' + body : body
+      cachedBody = chapter && /^---(?:\n|$)/.test(body) ? '\n' + body : body
+      return cachedBody
     }
     const changed = () => markdown() !== baseline
     function sceneStarts() {
@@ -95,11 +123,8 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
         })
         onBeats(items)
       }
-      const root = element.querySelector<HTMLElement>('.ProseMirror')
       const doc = ref.current.view.state.doc
-      const text = root?.querySelector('[data-beat]')
-        ? doc.textBetween(0, doc.content.size, ' ', ' ')
-        : root?.innerText ?? ''
+      const text = doc.textBetween(0, doc.content.size, ' ', ' ')
       update(text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, changed(), sceneStarts().length)
     }
     editor.on(listener => listener.updated(notify))
@@ -108,8 +133,8 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))
       const parse = editor.editor.action(ctx => ctx.get(parserCtx))
       proseInput(view, parse)
-      manuscript(view, chapter, create)
-      baseline = markdown()
+      removeListeners = manuscript(view, chapter, create)
+      original = view.state.doc
       ref.current = {
         focus: () => view.focus(),
         jumpToScene: index => {
@@ -132,6 +157,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, chapter, crea
     }).catch(error => { if (!disposed) fail(String(error)) })
     return () => {
       disposed = true
+      removeListeners?.()
       ref.current = null
       void ready.then(() => editor.destroy())
     }

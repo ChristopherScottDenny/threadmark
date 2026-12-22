@@ -46,13 +46,15 @@ export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Prop
     ...(!chapter ? [['chapter', 'Insert chapter heading', 'Enter ×3'] as Entry] : []),
     ['bold', 'Toggle bold', mod+'B'],
     ['italic', 'Toggle italic', mod+'I'],
+    ['strike', 'Toggle strikethrough', mod+shift+'X'],
+    ['quote', 'Blockquote', mod+shift+'.'],
     ['code', 'Toggle inline code', mod+'E'],
     ['undo', 'Undo', mod+'Z'],
     ['redo', 'Redo', mod+shift+'Z'],
     ['0', 'Paragraph', mod+alt+'0'],
     ['help', 'Show keyboard shortcuts'],
   )
-  for (let i = 1; i <= 6; i++) entries.push([String(i), 'Heading '+i, mod+alt+i])
+  for (let i = 1; i <= 3; i++) entries.push([String(i), 'Heading '+i, mod+alt+i])
 
   const [shortcuts, setShortcuts] = useState(false)
   const [search, setSearch] = useState('')

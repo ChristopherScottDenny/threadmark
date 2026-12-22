@@ -50,6 +50,27 @@ and estimated reading time rounded up to whole minutes. Reading speed comes
 from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
 The header and footer fade as you type. Move the pointer to reveal them.
 
+## Format your manuscript
+
+Select text to show **Bold**, **Italic**, **Strikethrough**, and **Link**.
+Type `/` in a blank paragraph for headings 1–3, quotes, lists, and scene
+breaks. Existing deeper headings remain readable. Use Cmd on macOS and
+Ctrl elsewhere.
+
+| Action | Markdown | Shortcut |
+| --- | --- | --- |
+| Italic | `*text*` | Cmd/Ctrl+I |
+| Bold | `**text**` | Cmd/Ctrl+B |
+| Strikethrough | `~~text~~` | Cmd/Ctrl+Shift+X |
+| Blockquote | `> text` | Cmd/Ctrl+Shift+. |
+| Headings | `# `, `## `, `### ` | Cmd/Ctrl+Alt+1–3 |
+| Scene break | `---` on a new line | Enter twice |
+
+Choose **Aa** in the header to adjust the font family, size (14–24 px),
+line height (1.5–2), and maximum width (60–80 ch). These preferences
+apply to drafts and vault files on this device. They never enter your
+Markdown or Git history. **Reset typography** restores the defaults.
+
 ## Navigate scenes
 
 Each chapter holds its prose beneath optional YAML frontmatter. Press Enter
