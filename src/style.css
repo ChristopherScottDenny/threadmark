@@ -516,3 +516,6 @@ dialog .beat-form input[type=checkbox] { display: inline; width: auto }
 .proof-grammar { text-decoration: underline wavy #4089cc 1px; text-underline-offset: 3px }
 .proof-menu { position: fixed; inset: auto; margin: 0; padding: 12px; width: min(280px, 85vw); border: 1px solid #8886; border-radius: 8px; box-shadow: 0 5px 20px #0002; font-size: 14px }
 .proof-menu button { display: block; width: 100%; text-align: left; margin-top: 6px }
+
+main[data-typewriter] .milkdown .ProseMirror { padding-block: 50vh }
+footer button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 14%, transparent) }

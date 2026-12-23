@@ -50,7 +50,15 @@ export function App() {
   const [editorVersion, setEditorVersion] = useState(0)
   const editorReady = useCallback(() => setEditorVersion(version => version + 1), [])
   const [focused, setFocused] = useState(false)
-  const [highlight, setHighlight] = useState<HighlightMode>('none')
+  const [typewriter, setTypewriter] = useState(() => localStorage.getItem('threadmark.typewriter') === 'true')
+  const [highlight, setHighlight] = useState<HighlightMode>(() => {
+    const mode = localStorage.getItem('threadmark.highlight')
+    return mode === 'paragraph' || mode === 'sentence' || mode === 'line' ? mode : 'none'
+  })
+  useEffect(() => {
+    localStorage.setItem('threadmark.typewriter', String(typewriter))
+    localStorage.setItem('threadmark.highlight', highlight)
+  }, [typewriter, highlight])
   const [locked, setBusy] = useState(desktop)
   const [autosaving, setAutosaving] = useState(false)
   const busy = locked || autosaving
@@ -314,6 +322,7 @@ export function App() {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
     if (!current && ['diff', 'draft', 'properties'].includes(action)) return
+    if (action === 'typewriter') return setTypewriter(value => !value)
     if (action === 'focus') return setFocused(value => !value)
     if (['explorer', 'properties', 'analyze', 'diff', 'files', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
@@ -423,7 +432,7 @@ export function App() {
     <div id="workspace">
       {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
-      <main ref={main}>
+      <main ref={main} data-typewriter={typewriter || undefined}>
         {welcome && <section id="welcome">
           <h1>Welcome to Threadmark</h1>
           <p>Choose an empty folder for a new vault or open an existing project.</p>
@@ -446,6 +455,8 @@ export function App() {
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
     <StatusBar database={<>
+      <button aria-pressed={typewriter} title="Typewriter scrolling (Cmd/Ctrl + Shift + T)"
+        onClick={() => { run('typewriter'); active.current?.focus() }}>Typewriter</button>
       {desktop && <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
         localStorage.setItem('proofing', event.target.value)
         refreshProofing()
