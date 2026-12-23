@@ -1,9 +1,10 @@
 import { Appearance } from './Appearance'
-import { useEffect, useMemo, useRef } from 'react'
+import { invoke } from '@tauri-apps/api/core'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { parseDocument, type Document } from 'yaml'
 import { title, words } from './Explorer'
 import { desktop } from './useCommands'
-import type { VaultFile } from './types/vault'
+import type { Revision, VaultFile } from './types/vault'
 
 interface HeaderProps {
   hasVault: boolean
@@ -93,33 +94,80 @@ interface FooterProps {
   file?: VaultFile
   metadata: Document | null
   count: number
+  historyIndex: number | null
+  review: (id: string) => void
   wpm?: number
   status: string
   failed: boolean
   discard: () => void
 }
 
-export function StatusBar({ database, file, metadata, count, wpm = 240, status, failed, discard }: FooterProps) {
-  const goal = useMemo(() => {
-    if (!file?.path.startsWith('Chapters/')) return
+function SavedHistory({ index, review }: { index: number, review: FooterProps['review'] }) {
+  const [items, setItems] = useState<Revision[]>([])
+  const [message, setMessage] = useState('')
+  const request = useRef(0)
+  function load() {
+    const id = ++request.current
+    setMessage('Loading history…')
+    setItems([])
+    void invoke<Revision[]>('file_history', { index }).then(rows => {
+      if (id !== request.current) return
+      setItems(rows)
+      setMessage(rows.length ? '' : 'No Git revisions for this file yet.')
+    }).catch(error => { if (id === request.current) setMessage(String(error)) })
+  }
+  return <>
+    <button id="file-status" popoverTarget="saved-history" title="Show revision history"
+      onClick={() => { if (!document.querySelector('#saved-history:popover-open')) load() }}>Saved</button>
+    <section id="saved-history" className="footer-panel" popover="auto" aria-label="Revision history">
+      <strong>Revision history</strong>
+      {message && <p role="status">{message}</p>}
+      {items.map(item => <button key={item.id} onClick={() => review(item.id)}>
+        <code>{item.id.slice(0, 7)}</code> {item.summary}
+      </button>)}
+    </section>
+  </>
+}
+
+function Goal({ label, value, target, unit }: { label: string, value: number, target: number, unit: string }) {
+  const percent = Math.min(100, value / target * 100)
+  const display = percent > 0 && percent < 0.1 ? '<0.1' : (Math.floor(percent * 10) / 10).toLocaleString()
+  return <div className="summary-goal">
+    <div>{label} · {target.toLocaleString()} {unit} <strong>{display}%</strong></div>
+    <progress aria-label={label} max={target} value={Math.min(value, target)} />
+  </div>
+}
+
+export function StatusBar({ database, file, metadata, count, wpm = 240, status, failed, discard, historyIndex, review }: FooterProps) {
+  const goals = useMemo(() => {
+    if (!file?.path.startsWith('Chapters/')) return {}
     const doc = metadata ?? parseDocument(file.frontmatter ?? '')
-    const raw = doc.getIn(['writing_goals', 'words'])
-    const target = typeof raw === 'bigint' || typeof raw === 'number' ? Number(raw) : 0
-    return Number.isSafeInteger(target) && target > 0 ? target : undefined
+    function target(key: string) {
+      const raw = doc.getIn(['writing_goals', key])
+      const value = typeof raw === 'bigint' || typeof raw === 'number' ? Number(raw) : 0
+      return Number.isSafeInteger(value) && value > 0 ? value : undefined
+    }
+    return { words: target('words'), seconds: target('reading_time_seconds') }
   }, [file, metadata])
-  const minutes = Math.ceil(count / wpm)
+  const seconds = count * 60 / wpm
   return <footer>
     <div className="save-state">
-      <span id={file ? 'file-status' : 'status'} role="status" className={failed ? 'error' : ''}>{status}</span>
+      {historyIndex !== null && file && status === 'Saved'
+        ? <SavedHistory key={file.path} index={historyIndex} review={review} />
+        : <span id={file ? 'file-status' : 'status'} role="status" className={failed ? 'error' : ''}>{status}</span>}
       {database}
       {failed && file && <button id="discard" onClick={discard}>Discard edits</button>}
     </div>
-    <div className="word-progress">
-      <span id="count">{goal ? `${count.toLocaleString()} / ${words(goal)}` : words(count)}</span>
-      {goal && <progress aria-label="Chapter word goal" max={goal} value={Math.min(count, goal)} />}
-    </div>
-    <span id="reading-time" title={`Estimated reading time at ${wpm} words per minute`}>
-      {minutes} min read
-    </span>
+    <button id="count" popoverTarget="writing-summary" title="Show writing summary">{words(count)}</button>
+    <section id="writing-summary" className="footer-panel" popover="auto" aria-label="Writing summary">
+      <strong>Writing summary</strong>
+      <p>{words(count)} · <span id="reading-time" title={`Estimated reading time at ${wpm} words per minute`}>
+        {Math.ceil(seconds / 60)} min read
+      </span></p>
+      {goals.words && <Goal label="Word goal" target={goals.words} value={count} unit="words" />}
+      {goals.seconds && <Goal label="Reading goal" target={goals.seconds} value={seconds} unit="sec" />}
+      {!goals.words && !goals.seconds && <p>{file?.path.startsWith('Chapters/')
+        ? 'Set a goal in document properties.' : 'Goals are available for vault chapters.'}</p>}
+    </section>
   </footer>
 }

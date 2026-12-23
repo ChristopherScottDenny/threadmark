@@ -259,7 +259,7 @@ main { flex: 1; min-width: 0 }
   gap: 6px;
 }
 #writer-header > div:not(#actions) { display: flex; align-items: center; gap: 4px }
-#writer-header .header-actions, #reading-time { justify-self: end }
+#writer-header .header-actions { justify-self: end }
 #writer-header button {
   display: flex;
   align-items: center;
@@ -304,17 +304,27 @@ footer:has(.error) { opacity: 1 }
 .save-state .error { color: #b03b29 }
 .dark .save-state .error { color: #ff9988 }
 #discard { margin: 0; font-size: inherit }
-.word-progress { display: flex; gap: 10px; align-items: center }
-.word-progress progress {
-  width: 68px;
-  height: 4px;
-  accent-color: #589488;
+footer button:is(#file-status, #count) { margin: 0; border: 0; font: inherit; padding: 5px 6px; border-radius: 6px }
+footer button:is(#file-status, #count):hover, .footer-panel button:hover { background: #8882 }
+#count { grid-column: 2; justify-self: center }
+.footer-panel {
+  position: fixed; inset: auto 0 48px; margin: 0 auto; box-sizing: border-box;
+  width: min(300px, 94vw); max-height: 60vh; overflow: auto;
+  border: 1px solid #8885; border-radius: 12px; padding: 16px;
+  background: white; color: inherit; box-shadow: 0 6px 24px #0002; font-size: 13px;
 }
+.footer-panel p { margin: 10px 0 0 }
+.dark .footer-panel { background: #252525 }
+.nord .footer-panel { background: #3b4252 }
+.summary-goal { margin-top: 14px }
+.summary-goal strong { float: right }
+.summary-goal progress { width: 100%; height: 8px; accent-color: #589488 }
+#saved-history { margin-left: 2vw; width: min(360px, 94vw) }
+#saved-history button { display: block; margin: 6px 0 0; padding: 8px 0; text-align: left; width: 100%; border: none; border-radius: 4px; overflow-wrap: anywhere }
+#saved-history code { opacity: .75; margin-right: 6px }
 @media (max-width: 540px) {
-  .word-progress progress { display: none }
   footer { font-size: 11px; grid-template-columns: 1fr auto 1fr }
   footer:has(.error) .save-state { grid-column: 1 / -1 }
-  footer:has(.error) #reading-time { grid-column: 3 }
 }
 
 #revision-dialog { width: min(450px, 80vw); line-height: 1.5 }
@@ -525,3 +535,20 @@ main[data-typewriter] .milkdown .ProseMirror { padding-block: 50vh }
 #preferences label { padding: 6px 0 }
 #preferences p { margin: 0 0 8px; font-size: 13px; opacity: .8 }
 #preferences input { width: 17px; height: 17px }
+
+body.nord-light, body.nord-light #root {
+  color-scheme: light; background: #eceff4; color: #2e3440; accent-color: #5e81ac;
+}
+.nord-light main .milkdown {
+  --crepe-color-background: #eceff4;
+  --crepe-color-on-background: #2e3440;
+  --crepe-color-surface: #e5e9f0;
+  --crepe-color-on-surface: #2e3440;
+  --crepe-color-on-surface-variant: #434c5e;
+  --crepe-color-hover: #d8dee9;
+  --crepe-color-primary: #5e81ac;
+}
+.nord-light :is(#appearance, #actions, dialog, .wikilinks, .wiki-menu, #db-info, .footer-panel, #explorer, #properties) {
+  background: #e5e9f0; color: #2e3440;
+}
+.nord-light ::selection { background: #b6d6e3; color: #2e3440 }

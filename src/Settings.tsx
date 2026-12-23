@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react'
 import type { HighlightMode } from './Focus'
 import { desktop } from './useCommands'
 
-export type ThemeChoice = 'default' | 'light' | 'dark' | 'nord'
+export type ThemeChoice = 'default' | 'light' | 'dark' | 'nord-light' | 'nord-dark'
 
 interface Props {
   typewriter: boolean
@@ -40,7 +40,8 @@ export function Settings({ typewriter, theme, chooseTheme, highlight, changeHigh
         <option value="default">Default</option>
         <option value="light">Crepe Light</option>
         <option value="dark">Crepe Dark</option>
-        <option value="nord">Nord</option>
+        <option value="nord-light">Nord</option>
+        <option value="nord-dark">Nord Dark</option>
       </select>
     </label>
     <button onClick={() => {
