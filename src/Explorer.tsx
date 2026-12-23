@@ -1,3 +1,4 @@
+import { refreshProofing } from './proofing'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { VaultFile, VaultSnapshot } from './types/vault'
 
@@ -89,6 +90,15 @@ export const Explorer = memo(function Explorer({ createChapter, vault, visible, 
     <nav aria-label="Vault files">
       {vault && <button onClick={createChapter}>New chapter</button>}
       <Tree vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+    <label className="sidebar-proofing">Proofing
+      <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
+        localStorage.setItem('proofing', event.target.value)
+        refreshProofing()
+      }}>
+        <option value="">Off</option>
+        {['US', 'UK', 'CA', 'AU', 'IN'].map(code => <option key={code} value={code}>English ({code})</option>)}
+      </select>
+    </label>
     <div id="manuscript-total">{total !== null && 'Manuscript · ' + words(total)}</div>
     <div id="resize" role="separator" aria-label="Explorer width" aria-orientation="vertical"
       aria-valuemin={180} aria-valuemax={420} aria-valuenow={width} tabIndex={0}

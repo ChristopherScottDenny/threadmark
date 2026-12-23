@@ -207,3 +207,15 @@ Focus Mode hides the underlines.
 Hover over a reference to preview a matching Story Bible sheet. Use
 Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Right-click
 to edit the link or remove it while keeping the visible text.
+
+## Writing preferences
+
+Open **More actions → Settings** to change the focus highlight, switch dark
+mode, adjust typography, or enable **Typewriter scrolling**. Press
+**Cmd/Ctrl + Shift + T** while writing to toggle centering. You can scroll
+away to review earlier paragraphs until you type or move the cursor again.
+
+In the desktop app, open the left file explorer and choose an English
+dialect under **Proofing**. Select **Off** to hide the underlines. Click an
+underlined word or press **Cmd/Ctrl + .** at the cursor to review suggestions.
+With a vault open, you can add unfamiliar words to its dictionary.

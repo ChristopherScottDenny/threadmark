@@ -404,3 +404,13 @@ test('New vault in the command palette opens a blank chapter', async ({ page }) 
   await expect(page.locator('#preview .ProseMirror')).toBeEditable()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('proofing language is saved from the explorer', async ({ page }) => {
+  await page.locator('#toggle-explorer').click()
+  const proofing = page.locator('#explorer').getByLabel('Proofing')
+  await proofing.selectOption('UK')
+  await page.reload()
+  await expect(proofing).toHaveValue('UK')
+  await proofing.selectOption('')
+  await expect(page.locator('footer select')).toHaveCount(0)
+})
