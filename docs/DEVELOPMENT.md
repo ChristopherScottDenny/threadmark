@@ -162,7 +162,7 @@ Configure the backend in the user settings file. Its default location is
 `$XDG_CONFIG_HOME/Threadmark/settings.toml` (or `~/.config/Threadmark/settings.toml`)
 on Linux. `THREADMARK_SETTINGS` overrides the path.
 
-To start the desktop editor in Nord, add `theme = "nord"` above all TOML
+With **Settings → Theme** set to **Default**, start the desktop editor in Nord by adding `theme = "nord"` above all TOML
 sections and restart Threadmark. You can also set `"light"` or `"dark"`.
 The theme shortcut switches modes for the session. Remove the setting to
 resume remembering the last locally saved mode.
