@@ -1,5 +1,6 @@
 mod analysis;
 mod database;
+mod proofing;
 use notify::{RecursiveMode, Watcher};
 use std::{
     fs,
@@ -641,7 +642,12 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         .manage(database::Database::default())
         .manage(WatchState::default())
         .manage(analysis::Engine::default())
+        .manage(std::sync::Arc::new(proofing::Proofing::default()))
         .invoke_handler(tauri::generate_handler![
+            proofing::lint_range,
+            proofing::lint_document,
+            proofing::ignore_lint,
+            proofing::add_to_dictionary,
             database::editor_index,
             database::rebuild_db_index,
             database::get_db_status,

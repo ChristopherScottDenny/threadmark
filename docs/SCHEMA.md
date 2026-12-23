@@ -14,7 +14,7 @@ my-novel/
 │   │   └── elena-rostova.md
 │   └── Places/
 │       └── blackwood-harbor.md
-└── .threadmark/               # Ignored by Git (.gitignore)
+└── .threadmark/               # Ignored except dictionary.txt, explicitly staged by Threadmark snapshots
     └── index.sqlite           # Rebuildable SQLite read-cache
 ```
 

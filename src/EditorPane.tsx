@@ -1,3 +1,4 @@
+import { proofing, refreshProofing } from './proofing'
 import { flushSync } from 'react-dom'
 import { commands, consumeQuery, StoryDialog, type StoryCommand } from './StoryCommands'
 import type { EditorEntity } from './types/vault'
@@ -50,6 +51,8 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
   const create = useEffectEvent(() => createChapter?.())
   const mounted = useEffectEvent(() => onReady?.())
   const fail = useEffectEvent(onError)
+  const names = useEffectEvent(() => (entities ?? []).flatMap(e => [e.name, ...e.aliases]))
+  useLayoutEffect(() => { refreshProofing() }, [entities])
 
   useLayoutEffect(() => {
     const element = host.current!
@@ -86,6 +89,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       })
     editor.editor.config(ctx => ctx.set(listenerConfigCtx, { debounce: 500 }))
     editor.editor.use(beats)
+    editor.editor.use(proofing(names, fail))
     // Both rule spellings share scene navigation and keyboard handling.
     editor.editor.config(ctx => ctx.update(hrSchema.key, previous => context => {
       const rule = previous(context)

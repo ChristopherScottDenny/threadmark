@@ -1,3 +1,4 @@
+import { refreshProofing } from './proofing'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -444,7 +445,15 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
-    <StatusBar database={vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />} file={current} count={current ? fileWords : draftWords} metadata={metadata}
+    <StatusBar database={<>
+      {desktop && <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
+        localStorage.setItem('proofing', event.target.value)
+        refreshProofing()
+      }}>
+        <option value="">Proofing off</option>
+        {['US', 'UK', 'CA', 'AU', 'IN'].map(code => <option key={code} value={code}>English ({code})</option>)}
+      </select>}
+      {vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />}</>} file={current} count={current ? fileWords : draftWords} metadata={metadata}
       wpm={current ? vault?.wpm : undefined}
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
       status={error || (!current ? draftStatus : busy ? 'Saving…' : dirty || metadata ? 'Unsaved changes' : 'Saved')}
