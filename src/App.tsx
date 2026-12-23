@@ -1,4 +1,4 @@
-import { refreshProofing } from './proofing'
+import { Settings } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -24,7 +24,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'files' | 'palette' | 'diff' | 'revision' | 'model' | null
+type Dialog = 'files' | 'palette' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [welcome, setWelcome] = useState(false)
@@ -339,6 +339,7 @@ export function App() {
           setDirty(false)
           if (matchMedia('(max-width: 680px)').matches) setVisible(false)
         })
+      case 'settings': return setModal('settings')
       case 'model': return setModal('model')
       case 'analyze':
         if (!chapter) return
@@ -421,6 +422,8 @@ export function App() {
     {modal === 'diff' && file.current && index !== null ?
       <DiffReview editor={file.current} index={index} close={close} /> :
       <WriterHeader hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
+    {modal === 'settings' && <Settings typewriter={typewriter} dark={dark} highlight={highlight}
+      changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
     {modal === 'revision' && vault && <SaveRevision vault={vault.name} inDraft={!current} close={close} />}
     {modal === 'files' && <FilePicker vault={vault} error={pickerError} select={select} close={close} />}
@@ -454,17 +457,7 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
-    <StatusBar database={<>
-      <button aria-pressed={typewriter} title="Typewriter scrolling (Cmd/Ctrl + Shift + T)"
-        onClick={() => { run('typewriter'); active.current?.focus() }}>Typewriter</button>
-      {desktop && <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
-        localStorage.setItem('proofing', event.target.value)
-        refreshProofing()
-      }}>
-        <option value="">Proofing off</option>
-        {['US', 'UK', 'CA', 'AU', 'IN'].map(code => <option key={code} value={code}>English ({code})</option>)}
-      </select>}
-      {vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />}</>} file={current} count={current ? fileWords : draftWords} metadata={metadata}
+    <StatusBar database={vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />} file={current} count={current ? fileWords : draftWords} metadata={metadata}
       wpm={current ? vault?.wpm : undefined}
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
       status={error || (!current ? draftStatus : busy ? 'Saving…' : dirty || metadata ? 'Unsaved changes' : 'Saved')}

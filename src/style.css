@@ -152,7 +152,7 @@ main { flex: 1; min-width: 0 }
   border-right: 1px solid #8883;
   box-sizing: border-box;
 }
-#explorer:not([hidden]) { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+#explorer:not([hidden]) { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto }
 #explorer h2 {
   margin: 0;
   padding: 18px 16px;
@@ -518,4 +518,10 @@ dialog .beat-form input[type=checkbox] { display: inline; width: auto }
 .proof-menu button { display: block; width: 100%; text-align: left; margin-top: 6px }
 
 main[data-typewriter] .milkdown .ProseMirror { padding-block: 50vh }
-footer button[aria-pressed="true"] { background: color-mix(in srgb, currentColor 14%, transparent) }
+.sidebar-proofing, #preferences label { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.sidebar-proofing { padding: 12px 14px; border-top: 1px solid #8883; font-size: 13px; flex-wrap: wrap }
+.sidebar-proofing select, #preferences select { font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 6px; padding: 5px }
+#preferences h3 { margin: 22px 0 8px; font-size: 13px; opacity: .75; border-bottom: 1px solid #8884; padding-bottom: 6px }
+#preferences label { padding: 6px 0 }
+#preferences p { margin: 0 0 8px; font-size: 13px; opacity: .8 }
+#preferences input { width: 17px; height: 17px }
