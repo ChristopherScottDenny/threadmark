@@ -39,7 +39,8 @@ export function App() {
   const [visible, setVisible] = useState(() => localStorage.getItem(visibilityKey) === 'true')
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => {
     const value = localStorage.getItem('threadmark.themeChoice')
-    return value === 'light' || value === 'dark' || value === 'nord' ? value : 'default'
+    if (value === 'nord') return 'nord-dark'
+    return value === 'light' || value === 'dark' || value === 'nord-light' || value === 'nord-dark' ? value : 'default'
   })
   const [sessionDark, setSessionDark] = useState<boolean | null>(null)
   const [initialDraft] = useState(() => localStorage.getItem(draftKey) ?? '')
@@ -88,12 +89,14 @@ export function App() {
   useEffect(() => {
     if (!desktop) return
     void invoke<string | null>('startup_theme').then(theme => {
-      if (theme === 'nord' || theme === 'light' || theme === 'dark') setConfiguredTheme(theme)
+      if (theme === 'nord') setConfiguredTheme('nord-dark')
+      else if (theme === 'nord-dark' || theme === 'nord-light' || theme === 'light' || theme === 'dark') setConfiguredTheme(theme)
     }).catch(reason => console.warn('Could not load theme', reason))
   }, [])
 
   const theme = themeChoice === 'default' ? configuredTheme ?? (localDark ? 'dark' : 'light') : themeChoice
-  const dark = sessionDark ?? (theme !== 'light')
+  const nord = theme === 'nord-light' || theme === 'nord-dark'
+  const dark = sessionDark ?? (theme === 'dark' || theme === 'nord-dark')
   function chooseTheme(choice: ThemeChoice) {
     setSessionDark(null)
     setThemeChoice(choice)
@@ -104,15 +107,14 @@ export function App() {
     if (themeChoice === 'default') {
       setLocalDark(!dark)
       localStorage.setItem('threadmark.theme', dark ? 'light' : 'dark')
-    } else {
-      if (dark) localStorage.setItem('threadmark.lastDark', theme)
-      chooseTheme(dark ? 'light' : localStorage.getItem('threadmark.lastDark') === 'nord' ? 'nord' : 'dark')
-    }
+    } else if (nord) chooseTheme(dark ? 'nord-light' : 'nord-dark')
+    else chooseTheme(dark ? 'light' : 'dark')
   }
   useLayoutEffect(() => {
     document.body.classList.toggle('dark', dark)
-    document.body.classList.toggle('nord', dark && theme === 'nord')
-  }, [dark, theme])
+    document.body.classList.toggle('nord', nord && dark)
+    document.body.classList.toggle('nord-light', nord && !dark)
+  }, [dark, nord])
   useEffect(() => {
     localStorage.setItem(visibilityKey, String(visible))
   }, [visible])
@@ -435,10 +437,14 @@ export function App() {
     }
   }, [])
 
-  const close = () => setModal(null)
+  const [reviewRevision, setReviewRevision] = useState('')
+  const close = () => {
+    setReviewRevision('')
+    setModal(null)
+  }
   return <>
     {modal === 'diff' && file.current && index !== null ?
-      <DiffReview editor={file.current} index={index} close={close} /> :
+      <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
       <WriterHeader hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
     {modal === 'settings' && <Settings typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
@@ -476,6 +482,8 @@ export function App() {
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
     <StatusBar database={vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />} file={current} count={current ? fileWords : draftWords} metadata={metadata}
+      historyIndex={modal === null ? index : null}
+      review={id => { setReviewRevision(id); run('diff') }}
       wpm={current ? vault?.wpm : undefined}
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
       status={error || (!current ? draftStatus : busy ? 'Saving…' : dirty || metadata ? 'Unsaved changes' : 'Saved')}

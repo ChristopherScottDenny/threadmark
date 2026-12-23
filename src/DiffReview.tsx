@@ -7,9 +7,9 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import type { EditorHandle } from './EditorPane'
 import type { Revision } from './types/vault'
 
-type Props = { editor: EditorHandle, index: number, close: () => void }
+type Props = { initialRevision: string, editor: EditorHandle, index: number, close: () => void }
 
-export function DiffReview({ editor, index, close }: Props) {
+export function DiffReview({ initialRevision, editor, index, close }: Props) {
   const [versions, setVersions] = useState<Revision[]>([])
   const [revision, setRevision] = useState('')
   const [original, setOriginal] = useState<Node>()
@@ -29,11 +29,11 @@ export function DiffReview({ editor, index, close }: Props) {
     invoke<Revision[]>('file_history', { index }).then(items => {
       if (!active) return
       setVersions(items)
-      if (items.length) setRevision(items[0].id)
+      if (items.length) setRevision(items.find(item => item.id === initialRevision)?.id ?? items[0].id)
       else setError('No Git history for this file.')
     }).catch(reason => { if (active) setError(String(reason)) })
     return () => { active = false }
-  }, [index])
+  }, [index, initialRevision])
 
   useEffect(() => {
     if (!revision) return

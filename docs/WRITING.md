@@ -45,8 +45,13 @@ sidebar icons for the explorer and properties. Open **More actions** (…)
 for file commands, Git review, and theme switching. Press **Cmd+Shift+P**
 on Mac or **Ctrl+Shift+P** elsewhere to search the command palette.
 
-The footer shows save status, live word count, chapter word goal when set,
-and estimated reading time rounded up to whole minutes. Reading speed comes
+Click **Saved** in the footer to see the current vault file’s Git revisions.
+Choose a revision to compare it with the current text. Autosaving a file
+does not create a Git revision.
+
+Click the centered word count for estimated reading time and percentage
+complete for each chapter goal. Reading time rounds up to whole minutes.
+Reading speed comes
 from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
 The header and footer fade as you type. Move the pointer to reveal them.
 
@@ -220,6 +225,7 @@ dialect under **Proofing**. Select **Off** to hide the underlines. Click an
 underlined word or press **Cmd/Ctrl + .** at the cursor to review suggestions.
 With a vault open, you can add unfamiliar words to its dictionary.
 
-Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, or **Nord**.
+Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, **Nord**, or **Nord Dark**.
+The light/dark shortcut switches within the selected palette.
 **Default** follows the desktop startup theme in `settings.toml` when configured,
 or your last default light/dark preference otherwise.
