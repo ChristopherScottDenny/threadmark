@@ -383,6 +383,16 @@ impl GitStore {
         tracing::info!("creating Git snapshot");
         let mut index = self.repository.index()?;
         index.add_all(["*"].iter(), IndexAddOption::DEFAULT, None)?;
+        let dictionary = Path::new(".threadmark/dictionary.txt");
+        if !self.root.join(".threadmark").is_symlink()
+            && self
+                .root
+                .join(dictionary)
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_file())
+        {
+            index.add_path(dictionary)?;
+        }
 
         // A previously tracked cache must not leak into future snapshots.
         let cache_paths: Vec<PathBuf> = index
@@ -435,5 +445,6 @@ impl GitStore {
 }
 
 fn is_cache_path(path: &str) -> bool {
-    path == ".threadmark" || path.starts_with(".threadmark/")
+    path == ".threadmark"
+        || (path.starts_with(".threadmark/") && path != ".threadmark/dictionary.txt")
 }

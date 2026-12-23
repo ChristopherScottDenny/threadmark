@@ -511,3 +511,8 @@ main .milkdown .ProseMirror > :is(h1, h2, h3) { font-family: var(--editor-font-f
 .story-picker button { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 dialog .beat-form input:not([type=checkbox]) { box-sizing: border-box; padding: 7px; margin-top: 4px }
 dialog .beat-form input[type=checkbox] { display: inline; width: auto }
+
+.proof-spelling { text-decoration: underline wavy #d24c42 1px; text-underline-offset: 3px }
+.proof-grammar { text-decoration: underline wavy #4089cc 1px; text-underline-offset: 3px }
+.proof-menu { position: fixed; inset: auto; margin: 0; padding: 12px; width: min(280px, 85vw); border: 1px solid #8886; border-radius: 8px; box-shadow: 0 5px 20px #0002; font-size: 14px }
+.proof-menu button { display: block; width: 100%; text-align: left; margin-top: 6px }
