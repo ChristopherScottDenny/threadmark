@@ -1,4 +1,4 @@
-import { Settings } from './Settings'
+import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -37,7 +37,11 @@ export function App() {
   const [modal, setModal] = useState<Dialog>(null)
   const [pickerError, setPickerError] = useState('')
   const [visible, setVisible] = useState(() => localStorage.getItem(visibilityKey) === 'true')
-  const [dark, setDark] = useState(() => localStorage.getItem('threadmark.theme') === 'dark')
+  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => {
+    const value = localStorage.getItem('threadmark.themeChoice')
+    return value === 'light' || value === 'dark' || value === 'nord' ? value : 'default'
+  })
+  const [sessionDark, setSessionDark] = useState<boolean | null>(null)
   const [initialDraft] = useState(() => localStorage.getItem(draftKey) ?? '')
   const [draftStatus, setDraftStatus] = useState(initialDraft ? 'Saved locally' : 'Local draft')
   const [draftWords, setDraftWords] = useState(0)
@@ -80,21 +84,35 @@ export function App() {
   const active = current ? file : draft
 
   const [configuredTheme, setConfiguredTheme] = useState<string | null>(null)
+  const [localDark, setLocalDark] = useState(() => localStorage.getItem('threadmark.theme') === 'dark')
   useEffect(() => {
+    if (!desktop) return
     void invoke<string | null>('startup_theme').then(theme => {
-      if (theme === 'nord' || theme === 'light' || theme === 'dark') {
-        setConfiguredTheme(theme)
-        setDark(theme !== 'light')
-      }
+      if (theme === 'nord' || theme === 'light' || theme === 'dark') setConfiguredTheme(theme)
     }).catch(reason => console.warn('Could not load theme', reason))
   }, [])
 
+  const theme = themeChoice === 'default' ? configuredTheme ?? (localDark ? 'dark' : 'light') : themeChoice
+  const dark = sessionDark ?? (theme !== 'light')
+  function chooseTheme(choice: ThemeChoice) {
+    setSessionDark(null)
+    setThemeChoice(choice)
+    localStorage.setItem('threadmark.themeChoice', choice)
+  }
+  function toggleTheme() {
+    if (themeChoice === 'default' && configuredTheme) return setSessionDark(!dark)
+    if (themeChoice === 'default') {
+      setLocalDark(!dark)
+      localStorage.setItem('threadmark.theme', dark ? 'light' : 'dark')
+    } else {
+      if (dark) localStorage.setItem('threadmark.lastDark', theme)
+      chooseTheme(dark ? 'light' : localStorage.getItem('threadmark.lastDark') === 'nord' ? 'nord' : 'dark')
+    }
+  }
   useLayoutEffect(() => {
     document.body.classList.toggle('dark', dark)
-    document.body.classList.toggle('nord', dark && configuredTheme === 'nord')
-    if (configuredTheme) return
-    localStorage.setItem('threadmark.theme', dark ? 'dark' : 'light')
-  }, [dark, configuredTheme])
+    document.body.classList.toggle('nord', dark && theme === 'nord')
+  }, [dark, theme])
   useEffect(() => {
     localStorage.setItem(visibilityKey, String(visible))
   }, [visible])
@@ -363,7 +381,7 @@ export function App() {
       case 'diff': if (file.current) setModal('diff')
         return
       case 'palette': return setModal('palette')
-      case 'theme': return setDark(value => !value)
+      case 'theme': return toggleTheme()
       case 'explorer': return setVisible(value => !value)
       case 'create':
       case 'open':
@@ -422,7 +440,7 @@ export function App() {
     {modal === 'diff' && file.current && index !== null ?
       <DiffReview editor={file.current} index={index} close={close} /> :
       <WriterHeader hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
-    {modal === 'settings' && <Settings typewriter={typewriter} dark={dark} highlight={highlight}
+    {modal === 'settings' && <Settings typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
     {modal === 'revision' && vault && <SaveRevision vault={vault.name} inDraft={!current} close={close} />}

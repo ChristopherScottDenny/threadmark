@@ -3,16 +3,19 @@ import { useLayoutEffect, useRef } from 'react'
 import type { HighlightMode } from './Focus'
 import { desktop } from './useCommands'
 
+export type ThemeChoice = 'default' | 'light' | 'dark' | 'nord'
+
 interface Props {
   typewriter: boolean
-  dark: boolean
+  theme: ThemeChoice
+  chooseTheme: (theme: ThemeChoice) => void
   highlight: HighlightMode
   changeHighlight: (mode: HighlightMode) => void
   run: (action: string) => void
   close: () => void
 }
 
-export function Settings({ typewriter, dark, highlight, changeHighlight, run, close }: Props) {
+export function Settings({ typewriter, theme, chooseTheme, highlight, changeHighlight, run, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
   return <dialog ref={dialog} id="preferences" aria-labelledby="settings-title" onClose={close}>
@@ -32,8 +35,13 @@ export function Settings({ typewriter, dark, highlight, changeHighlight, run, cl
       </select>
     </label>
     <h3>Appearance</h3>
-    <label>Dark mode
-      <input type="checkbox" checked={dark} onChange={() => run('theme')} />
+    <label>Theme
+      <select value={theme} onChange={event => chooseTheme(event.target.value as ThemeChoice)}>
+        <option value="default">Default</option>
+        <option value="light">Crepe Light</option>
+        <option value="dark">Crepe Dark</option>
+        <option value="nord">Nord</option>
+      </select>
     </label>
     <button onClick={() => {
       flushSync(close)
