@@ -615,3 +615,78 @@ fn new_vault_starts_with_a_chapter_and_resumes_latest_edit() -> std::io::Result<
     assert_eq!(read_vault(root).expect("empty").resume_index, None);
     Ok(())
 }
+
+#[test]
+fn proofing_commands_respect_vault_and_session_scope() -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::{json, Value};
+    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    let tmp = tempfile::tempdir()?;
+    let app = configure(mock_builder()).build(mock_context(noop_assets()))?;
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
+    let invoke = |cmd: &str, body| {
+        get_ipc_response(
+            &window,
+            tauri::webview::InvokeRequest {
+                cmd: cmd.into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "tauri://localhost".parse().expect("local url"),
+                body: tauri::ipc::InvokeBody::Json(body),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.into(),
+            },
+        )
+        .map_err(|e| e.to_string())?
+        .deserialize::<Value>()
+        .map_err(|e| e.to_string())
+    };
+    let word = "Zzqvornix";
+    let text = "😀 Zzqvornix walked home.";
+    let add = || invoke("add_to_dictionary", json!({"word":word}));
+    let lint = || {
+        invoke(
+            "lint_document",
+            json!({"text":text,"dialect":"US","names":[]}),
+        )
+    };
+    let spelling = |rows: &Value| {
+        rows.as_array()
+            .and_then(|items| {
+                items
+                    .iter()
+                    .find(|d| d["category"] == "Spelling" && d["start"] == 3)
+            })
+            .map(|d| d["rule"].clone())
+    };
+    assert!(add().is_err());
+    let state = app.state::<VaultState>();
+    *state.lock().expect("vault") = Some(create_vault(tmp.path())?);
+    let rule = spelling(&lint()?).ok_or("missing spelling diagnostic")?;
+    let blocks = invoke(
+        "lint_range",
+        json!({"blocks":[text,"Hello world."],"dialect":"US","names":[word]}),
+    )?;
+    assert_eq!(blocks.as_array().map(Vec::len), Some(2));
+    assert!(spelling(&blocks[0]).is_none());
+    assert!(invoke("add_to_dictionary", json!({"word":"two words"})).is_err());
+    add()?;
+    add()?;
+    assert_eq!(
+        fs::read_to_string(tmp.path().join(".threadmark/dictionary.txt"))?,
+        format!("{word}\n")
+    );
+    *state.lock().expect("vault") = Some(read_vault(tmp.path())?);
+    assert!(spelling(&lint()?).is_none());
+    *state.lock().expect("vault") = None;
+    assert!(spelling(&lint()?).is_some());
+    invoke("ignore_lint", json!({"rule":rule}))?;
+    assert!(spelling(&lint()?).is_none());
+    for dialect in ["UK", "AU", "CA", "IN"] {
+        let result = invoke(
+            "lint_range",
+            json!({"blocks":[text],"dialect":dialect,"names":[]}),
+        )?;
+        assert!(spelling(&result[0]).is_none(), "ignored rule in {dialect}");
+    }
+    Ok(())
+}
