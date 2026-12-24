@@ -50,7 +50,7 @@ export function Settings({ typewriter, theme, chooseTheme, highlight, changeHigh
     }}>Writing typography…</button>
     {desktop && <>
       <h3>Language tools</h3>
-      <button onClick={() => run('model')}>Entity model settings…</button>
+      <button onClick={() => run('model')}>Entity recognition (NER)…</button>
       <p>Choose your proofing language in the file explorer.</p>
     </>}
   </dialog>

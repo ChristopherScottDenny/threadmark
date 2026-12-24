@@ -78,3 +78,17 @@ export interface DbStatus {
   synced: number | null
   error: string | null
 }
+
+export interface EntityExtractionSettings {
+  backend: 'dictionary' | 'gliner'
+  model_path: string | null
+  tokenizer_path: string | null
+  labels: string[]
+  minimum_confidence: number
+  ort_library_path: string | null
+}
+
+export interface NerPreferences {
+  configured: EntityExtractionSettings | null
+  managed: EntityExtractionSettings
+}

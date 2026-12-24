@@ -552,3 +552,11 @@ body.nord-light, body.nord-light #root {
   background: #e5e9f0; color: #2e3440;
 }
 .nord-light ::selection { background: #b6d6e3; color: #2e3440 }
+
+#model-settings { max-height: 80vh; overflow: auto }
+#ner-options { float: none; margin: 16px 0; padding-block: 12px; border-block: 1px solid #8884 }
+#ner-options label { display: grid; gap: 4px; margin-top: 8px }
+#ner-options :is(input, select) { font: inherit; color: inherit; background: transparent; border: 1px solid #8887; padding: 6px; border-radius: 6px; min-width: 0 }
+#ner-options small { display: block; opacity: .8 }
+#ner-options summary { cursor: pointer; margin-top: 12px }
+#ner-options button { margin: 12px 0 0 }

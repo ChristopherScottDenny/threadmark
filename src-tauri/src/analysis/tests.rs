@@ -104,6 +104,16 @@ fn dictionary_uses_aliases_and_preserves_discoveries_when_model_is_corrupt(
         fs::File::create(root.join(asset.name))?.set_len(asset.size)?;
     }
     assert!(analyze(&paths, &engine, text, &entities)?.warning.is_some());
+    let dictionary_only = analyze_configured(
+        &paths,
+        &engine,
+        text,
+        &entities,
+        Ok(Some(EntityExtractionSettings::default())),
+    )?;
+    assert!(!dictionary_only.gliner);
+    assert!(dictionary_only.warning.is_none());
+    assert_eq!(dictionary_only.findings.len(), result.findings.len());
     fs::write(&paths.runtime, "test")?;
     let fallback = analyze(&paths, &engine, text, &entities)?;
     assert!(fallback.warning.is_some_and(|e| e.contains("verification")));

@@ -229,3 +229,17 @@ Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, **Nord**
 The light/dark shortcut switches within the selected palette.
 **Default** follows the desktop startup theme in `settings.toml` when configured,
 or your last default light/dark preference otherwise.
+
+## Configure entity recognition
+
+In the desktop app, open **More actions → Settings → Entity recognition (NER)**.
+Choose **Dictionary only** for Story Bible names, aliases and capitalized
+phrases, or **GLiNER + dictionary** for additional offline model predictions.
+Download the managed model once or provide your own compatible ONNX model
+and tokenizer under **Model and runtime paths**. Use only trusted native
+runtime libraries and restart after changing the library path.
+
+Enter comma-separated labels and a minimum confidence from 0 to 1.
+**Save NER settings** updates the user-level `settings.toml` shared with the
+CLI. Run chapter analysis again to see the effects. Until you configure
+entity extraction, the desktop app uses the managed model when installed.

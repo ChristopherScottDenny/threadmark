@@ -21,6 +21,7 @@ sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
 rfd = "0.15"
 tempfile = "3"
+toml_edit = "0.25"
 notify = "8"
 harper-core = { version = "3.2", default-features = false, features = ["concurrent"] }
 
