@@ -193,3 +193,25 @@ fn model_location_is_versioned_and_outside_the_vault() -> Result<(), String> {
     );
     Ok(())
 }
+
+#[test]
+fn ner_preferences_validate_before_replacing_existing_settings(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let file = tmp.path().join("config/settings.toml");
+    assert!(preferences::read(&file)?.1.is_none());
+    let mut settings = EntityExtractionSettings::default();
+    preferences::save(&file, settings.clone())?;
+    assert_eq!(preferences::read(&file)?.1, Some(settings.clone()));
+    let original = fs::read(&file)?;
+    settings.labels = vec![" ".into()];
+    assert!(preferences::save(&file, settings.clone()).is_err());
+    settings.labels = vec!["person".into()];
+    settings.model_path = Some(PathBuf::new());
+    assert!(preferences::save(&file, settings).is_err());
+    assert_eq!(fs::read(&file)?, original);
+    fs::write(&file, "[invalid")?;
+    assert!(preferences::save(&file, EntityExtractionSettings::default()).is_err());
+    assert_eq!(fs::read_to_string(&file)?, "[invalid");
+    Ok(())
+}
