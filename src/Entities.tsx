@@ -1,3 +1,4 @@
+import { NerSettings } from './NerSettings'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { Node } from '@milkdown/kit/prose/model'
@@ -105,9 +106,11 @@ export function ModelSettings({ open, close }: { open: boolean, close: () => voi
   return <Modal id="model-settings" aria-labelledby="model-heading" onCancel={close}>
     <h2 id="model-heading">Entity model settings</h2>
     <p>The built-in dictionary uses Story Bible names and aliases. GLiNER Small v2.1 also recognizes unfamiliar characters and places.</p>
+    <NerSettings busy={busy} />
+    <h3>Managed model</h3>
     <p>Download once from Hugging Face into Threadmark’s local app data. Analysis runs offline. Your writing stays on this computer.</p>
-    {status && <p role="status">{!status.runtime ? 'ONNX Runtime unavailable. Dictionary only.' :
-      busy ? 'Downloading and verifying model… You can close this window and keep writing.' : status.installed ? 'GLiNER installed · Ready for analysis' : 'Dictionary only · Model not installed'}</p>}
+    {status && <p role="status">{!status.runtime ? 'Bundled ONNX Runtime unavailable.' :
+      busy ? 'Downloading and verifying model… You can close this window and keep writing.' : status.installed ? 'GLiNER installed' : 'Managed model not installed'}</p>}
     {error && <p role="alert">{error}</p>}
     <div className="revision-buttons">
       <button onClick={close}>Close</button>

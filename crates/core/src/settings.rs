@@ -32,8 +32,8 @@ pub struct Settings {
     pub entity_extraction: EntityExtractionSettings,
 }
 
-/// Settings used by the NER CLI and future application front ends.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+/// Settings shared by the CLI and desktop entity analysis.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default)]
 pub struct EntityExtractionSettings {
     /// Selected extraction backend.

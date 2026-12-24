@@ -1,3 +1,4 @@
+mod preferences;
 use super::{VaultFile, VaultState};
 use sha2::{Digest, Sha256};
 use std::{
@@ -9,6 +10,9 @@ use std::{
     time::Duration,
 };
 use tauri::Manager;
+use threadmark_core::settings::{
+    default_settings_path, EntityExtractionBackend, EntityExtractionSettings,
+};
 use threadmark_core::{
     entity::{Alias, Entity, EntityKind, Source},
     extractor::{DictionaryExtractor, EntityExtractor, EntitySpan},
@@ -40,7 +44,7 @@ const ASSETS: [Asset; 2] = [
 ];
 
 #[derive(Default, Clone)]
-pub(super) struct Engine(Arc<Mutex<Option<GlinerNer>>>);
+pub(super) struct Engine(Arc<Mutex<Option<(EntityExtractionSettings, GlinerNer)>>>);
 
 #[derive(serde::Serialize)]
 pub(super) struct ModelStatus {
@@ -94,22 +98,36 @@ impl Paths {
         }
     }
 
-    fn load(&self) -> Result<GlinerNer, String> {
-        if !self.runtime.is_file() {
+    fn load(&self, settings: &EntityExtractionSettings) -> Result<GlinerNer, String> {
+        let runtime = std::env::var_os("ORT_DYLIB_PATH")
+            .map(PathBuf::from)
+            .or_else(|| settings.ort_library_path.clone())
+            .unwrap_or_else(|| self.runtime.clone());
+        if !runtime.is_file() {
             return Err("ONNX Runtime is unavailable.".into());
         }
-        for asset in &ASSETS {
-            verify(
-                asset,
-                fs::File::open(self.dir.join(asset.name)).map_err(|e| e.to_string())?,
-                std::io::sink(),
-            )?;
+        for (asset, path) in ASSETS
+            .iter()
+            .zip([&settings.tokenizer_path, &settings.model_path])
+        {
+            let file = path.as_ref().ok_or("Missing GLiNER file path")?;
+            if file == &self.dir.join(asset.name) {
+                verify(
+                    asset,
+                    fs::File::open(file).map_err(|e| e.to_string())?,
+                    std::io::sink(),
+                )?;
+            } else if !file.is_file() {
+                return Err(format!("Missing file: {}", file.display()));
+            }
         }
-        ort::init_from(self.runtime.to_string_lossy())
+        ort::init_from(runtime.to_string_lossy())
             .commit()
             .map_err(|e| e.to_string())?;
-        GlinerNer::load(self.dir.join(ASSETS[0].name), self.dir.join(ASSETS[1].name))
-            .map_err(|e| e.to_string())
+        // ORT is initialized above. Avoid modifying the process environment from a worker.
+        let mut config = settings.clone();
+        config.ort_library_path = None;
+        GlinerNer::from_settings(&config).map_err(|e| e.to_string())
     }
 }
 
@@ -170,6 +188,40 @@ fn download(agent: &ureq::Agent, asset: &Asset) -> Result<Box<dyn Read>, String>
             )
         })?;
     Ok(response.into_reader())
+}
+
+fn settings_path() -> Result<PathBuf, String> {
+    default_settings_path().ok_or_else(|| "Cannot locate user settings".into())
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct NerPreferences {
+    configured: Option<EntityExtractionSettings>,
+    managed: EntityExtractionSettings,
+}
+
+#[tauri::command]
+pub(super) fn ner_settings<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+) -> Result<NerPreferences, String> {
+    Ok(NerPreferences {
+        configured: preferences::read(&settings_path()?)?.1,
+        managed: Paths::new(&app)?.managed(),
+    })
+}
+
+#[tauri::command]
+pub(super) fn save_ner_settings(
+    settings: EntityExtractionSettings,
+    engine: tauri::State<'_, Engine>,
+) -> Result<(), String> {
+    let mut model = engine
+        .0
+        .try_lock()
+        .map_err(|_| "Wait for analysis or download to finish.")?;
+    preferences::save(&settings_path()?, settings)?;
+    *model = None;
+    Ok(())
 }
 
 #[tauri::command]
@@ -318,27 +370,47 @@ fn summarize(
     groups.into_values().collect()
 }
 
+#[cfg(test)]
 fn analyze(
     paths: &Paths,
     engine: &Engine,
     text: &str,
     entities: &[Entity],
 ) -> Result<Analysis, String> {
+    analyze_configured(paths, engine, text, entities, Ok(None))
+}
+
+fn analyze_configured(
+    paths: &Paths,
+    engine: &Engine,
+    text: &str,
+    entities: &[Entity],
+    configured: Result<Option<EntityExtractionSettings>, String>,
+) -> Result<Analysis, String> {
     let dictionary = DictionaryExtractor
         .extract(text, entities)
         .map_err(|e| e.to_string())?;
-    let status = paths.status();
-    let result = if !status.installed || text.trim().is_empty() {
+    let result = if text.trim().is_empty() {
         Ok(None)
     } else {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let settings = match configured? {
+                Some(settings) if settings.backend == EntityExtractionBackend::Dictionary => {
+                    return Ok(None)
+                }
+                Some(settings) => settings,
+                None if paths.status().installed => paths.managed(),
+                None => return Ok(None),
+            };
             let mut model = engine.0.lock().unwrap_or_else(|e| e.into_inner());
-            if model.is_none() {
-                *model = Some(paths.load()?);
+            if model.as_ref().is_none_or(|(key, _)| key != &settings) {
+                *model = Some((settings.clone(), paths.load(&settings)?));
             }
             model
                 .as_ref()
-                .map(|m| EntityExtractor::extract(m, text, entities).map_err(|e| e.to_string()))
+                .map(|(_, m)| {
+                    EntityExtractor::extract(m, text, entities).map_err(|e| e.to_string())
+                })
                 .transpose()
         }))
         .unwrap_or_else(|_| Err("GLiNER could not start.".to_owned()))
@@ -376,9 +448,12 @@ pub(super) async fn analyze_chapter<R: tauri::Runtime>(
         }
         catalog(&vault.files)
     };
-    tauri::async_runtime::spawn_blocking(move || analyze(&paths, &engine, &text, &entities))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let config = settings_path().and_then(|p| preferences::read(&p).map(|(_, s)| s));
+        analyze_configured(&paths, &engine, &text, &entities, config)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

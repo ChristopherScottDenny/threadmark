@@ -652,6 +652,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             database::rebuild_db_index,
             database::get_db_status,
             analysis::model_status,
+            analysis::ner_settings,
+            analysis::save_ner_settings,
             analysis::install_model,
             analysis::analyze_chapter,
             open_vault,

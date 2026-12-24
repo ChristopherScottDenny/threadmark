@@ -3,6 +3,9 @@ import { expect, test } from './fixture'
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     let installed = false
+    let configured = null as unknown
+    const managed = { backend: 'gliner', model_path: '/models/model.onnx', tokenizer_path: '/models/tokenizer.json',
+      ort_library_path: null, minimum_confidence: 0.5, labels: ['person', 'place'] }
     const requests: string[] = []
     Object.assign(window, { requests, isTauri: true, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } },
@@ -23,6 +26,8 @@ test.beforeEach(async ({ page }) => {
             { path:'Chapters/b.md', target:'Ada Lovelace', line:3 },
           ] },
         ] }
+        if (command === 'ner_settings') return { configured, managed }
+        if (command === 'save_ner_settings') { configured = Reflect.get(args, 'settings'); return }
         if (command === 'model_status') return {runtime:true, installed}
         if (command === 'install_model') return {runtime:true, installed: installed = true}
         if (command === 'analyze_chapter') {
@@ -205,4 +210,31 @@ test('creates new wikilinks from mentions and keeps literal handles on dismissal
   await page.getByRole('option', { name: 'Create [[Ada]]' }).click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved')))
     .toContain('[[Mira]] @handle [[Ada]]')
+})
+
+test('NER preferences round-trip through Settings and the model shortcut', async ({ page }) => {
+  await page.locator('#more').click()
+  await page.locator('#settings').click()
+  await page.getByRole('button', { name: /Entity recognition/ }).click()
+  const form = page.locator('#ner-options')
+  await form.getByLabel('Entity labels').fill('person, place, organization')
+  await form.getByLabel('Minimum confidence').fill('0.72')
+  await form.locator('summary').click()
+  await form.getByLabel('ONNX model').fill('/custom/model.onnx')
+  await form.getByLabel('Tokenizer JSON').fill('/custom/tokenizer.json')
+  await form.getByLabel('ONNX Runtime library').fill('/custom/runtime.dylib')
+  await form.getByText('Save NER settings').click()
+  await expect(form).toContainText('Saved to settings.toml')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('#more').click()
+  await page.locator('#model').click()
+  await expect(form.getByLabel('Minimum confidence')).toHaveValue('0.72')
+  await expect(form.getByLabel('Entity labels')).toHaveValue('person, place, organization')
+  await expect(form.getByLabel('ONNX model')).toHaveValue('/custom/model.onnx')
+  await expect(form.getByLabel('Tokenizer JSON')).toHaveValue('/custom/tokenizer.json')
+  await expect(form.getByLabel('ONNX Runtime library')).toHaveValue('/custom/runtime.dylib')
+  await form.getByLabel('NER backend').selectOption('dictionary')
+  await expect(form.getByLabel('Minimum confidence')).toBeHidden()
+  await form.getByText('Save NER settings').click()
+  await expect(form).toContainText('Saved to settings.toml')
 })
