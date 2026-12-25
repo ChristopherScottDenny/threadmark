@@ -27,3 +27,7 @@ for the desktop menus and keyboard shortcuts.
 
 Threadmark is licensed under the [GNU Affero General Public License v3.0 only](LICENSE).
 Contributions require agreement to the [Contributor License Agreement](CLA.md).
+
+## Support Threadmark
+
+If Threadmark helps you write, you can [support development on Ko-fi](https://ko-fi.com/christopherdenny).
