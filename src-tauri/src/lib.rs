@@ -1,6 +1,7 @@
 mod analysis;
 mod database;
 mod proofing;
+mod vaults;
 use notify::{RecursiveMode, Watcher};
 use std::{
     fs,
@@ -11,6 +12,7 @@ use std::{
 use tauri::Emitter;
 use tauri::Manager;
 use threadmark_core::parser::{body_and_word_count, navigation_document, Navigation};
+use vaults::LastVault;
 
 #[derive(Clone, serde::Serialize)]
 struct VaultSnapshot {
@@ -37,16 +39,11 @@ struct VaultFile {
 
 fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
     let root = root.canonicalize().map_err(|e| e.to_string())?;
+    vaults::validate(&root)?;
     let mut files = Vec::new();
     let mut found = false;
-    if root.join("StoryBible").is_symlink() {
-        return Err("Cannot read linked folder StoryBible".into());
-    }
     for folder in ["Chapters", "StoryBible/Characters", "StoryBible/Places"] {
         let dir = root.join(folder);
-        if dir.is_symlink() {
-            return Err(format!("Cannot read linked folder {folder}"));
-        }
         if !dir.try_exists().map_err(|e| e.to_string())? {
             continue;
         }
@@ -369,6 +366,7 @@ fn history_target(state: &VaultState, index: usize) -> Result<(PathBuf, PathBuf)
     let guard = state.lock().map_err(|_| "Vault unavailable")?;
     let vault = guard.as_ref().ok_or("Open a vault first")?;
     let file = vault.files.get(index).ok_or("Select a vault file first")?;
+    vaults::validate(&vault.root)?;
     Ok((vault.root.clone(), PathBuf::from(&file.path)))
 }
 
@@ -397,12 +395,14 @@ fn review_body(root: &Path, path: &Path, revision: &str) -> Result<String, Strin
 }
 
 fn revision_root(state: &VaultState) -> Result<PathBuf, String> {
-    state
+    let root = state
         .lock()
         .map_err(|_| "Vault unavailable")?
         .as_ref()
         .map(|vault| vault.root.clone())
-        .ok_or_else(|| "Open a vault first.".to_owned())
+        .ok_or_else(|| "Open a vault first.".to_owned())?;
+    vaults::validate(&root)?;
+    Ok(root)
 }
 
 #[tauri::command]
@@ -469,34 +469,6 @@ async fn revision_body(
         .map_err(|e| e.to_string())?
 }
 
-// Keep the path native so the webview cannot request arbitrary folders.
-struct LastVault(Option<PathBuf>);
-
-impl LastVault {
-    fn remember(&self, root: &Path) -> std::io::Result<()> {
-        let Some(dir) = &self.0 else { return Ok(()) };
-        let path = root.to_str().ok_or(std::io::ErrorKind::InvalidData)?;
-        fs::create_dir_all(dir)?;
-        let mut file = tempfile::NamedTempFile::new_in(dir)?;
-        file.write_all(path.as_bytes())?;
-        file.persist(dir.join("last-vault"))?;
-        Ok(())
-    }
-
-    fn restore(&self) -> Result<Option<VaultSnapshot>, String> {
-        let Some(dir) = &self.0 else { return Ok(None) };
-        let path = match fs::read_to_string(dir.join("last-vault")) {
-            Ok(path) => PathBuf::from(path),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-            Err(e) => return Err(e.to_string()),
-        };
-        if !path.is_absolute() {
-            return Err("Invalid saved vault path".into());
-        }
-        read_vault(&path).map(Some)
-    }
-}
-
 #[tauri::command]
 fn startup_theme() -> Result<Option<String>, String> {
     threadmark_core::settings::Settings::load_default()
@@ -507,15 +479,15 @@ fn startup_theme() -> Result<Option<String>, String> {
 #[tauri::command]
 async fn restore_vault<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
-    watch: tauri::State<'_, WatchState>,
-    state: tauri::State<'_, VaultState>,
 ) -> Result<Option<VaultSnapshot>, String> {
-    let handle = app.clone();
-    tauri::async_runtime::spawn_blocking(move || handle.state::<LastVault>().restore())
-        .await
-        .map_err(|error| error.to_string())??
-        .map(|vault| watch_vault(&state, &watch, app, vault))
-        .transpose()
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<LastVault>()
+            .restore()?
+            .map(|vault| watch_vault(&app, vault, None))
+            .transpose()
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // The folder is supplied by the native picker, never by a webview path.
@@ -541,82 +513,117 @@ fn create_vault(root: &Path) -> Result<VaultSnapshot, String> {
 #[tauri::command]
 async fn open_vault<R: tauri::Runtime>(
     create: Option<bool>,
-    state: tauri::State<'_, VaultState>,
-    watch: tauri::State<'_, WatchState>,
+    recent: Option<PathBuf>,
+    locate: Option<PathBuf>,
     picker: tauri::State<'_, FolderPicker>,
     app: tauri::AppHandle<R>,
-    last: tauri::State<'_, LastVault>,
 ) -> Result<Option<VaultSnapshot>, String> {
     let create = create.unwrap_or(false);
-    let dialog = rfd::AsyncFileDialog::new().set_title(if create {
-        "Choose an empty folder for your new vault"
-    } else {
-        "Open Threadmark vault"
-    });
-    let folder = (picker.0)(dialog).await;
-    let Some(folder) = folder else {
-        return Ok(None);
-    };
-    let vault = tauri::async_runtime::spawn_blocking(move || {
-        if create {
-            create_vault(folder.path())
+    let folder = if recent.is_none() {
+        let dialog = rfd::AsyncFileDialog::new().set_title(if create {
+            "Choose an empty folder for your new vault"
         } else {
-            read_vault(folder.path())
+            "Open Threadmark vault"
+        });
+        let Some(folder) = (picker.0)(dialog).await else {
+            return Ok(None);
+        };
+        Some(folder)
+    } else {
+        None
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let last = app.state::<LastVault>();
+        if let Some(old) = &locate {
+            last.registered(old)?;
         }
+        let vault = match folder {
+            Some(dir) if create => create_vault(dir.path())?,
+            Some(dir) => read_vault(dir.path())?,
+            None => last.open(&recent.ok_or("Missing vault")?)?,
+        };
+        watch_vault(&app, vault, locate.as_deref()).map(Some)
     })
     .await
-    .map_err(|error| error.to_string())??;
-    let vault = watch_vault(&state, &watch, app, vault)?;
-    if let Err(error) = last.remember(&vault.root) {
-        eprintln!("Could not remember the last vault: {error}");
+    .map_err(|e| e.to_string())?
+}
+
+fn watched_path(root: &Path, path: &Path) -> bool {
+    let Ok(relative) = path.strip_prefix(root) else {
+        return false;
+    };
+    let mut current = root.to_owned();
+    for component in relative.components() {
+        let std::path::Component::Normal(name) = component else {
+            return false;
+        };
+        current.push(name);
+        if name.to_string_lossy().starts_with('.') || current.is_symlink() {
+            return false;
+        }
     }
-    Ok(Some(vault))
+    relative.as_os_str().is_empty()
+        || [
+            "Chapters",
+            "StoryBible",
+            "StoryBible/Characters",
+            "StoryBible/Places",
+        ]
+        .iter()
+        .any(|folder| relative == Path::new(folder))
+        || relative
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
 }
 
 fn watch_vault<R: tauri::Runtime>(
-    state: &VaultState,
-    watch: &WatchState,
-    app: tauri::AppHandle<R>,
-    vault: VaultSnapshot,
+    handle: &tauri::AppHandle<R>,
+    mut vault: VaultSnapshot,
+    moved: Option<&Path>,
 ) -> Result<VaultSnapshot, String> {
+    let app = handle.clone();
+    let state = handle.state::<VaultState>();
+    let watch = handle.state::<WatchState>();
+    vaults::prepare(&mut vault)?;
     let root = vault.root.clone();
     let db = app.state::<database::Database>().inner().clone();
-    let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
-        let emitted = match result {
-            Ok(event)
-                if !event.kind.is_access()
-                    && event.paths.iter().any(|path| {
-                        path == &root
-                            || [
-                                "Chapters",
-                                "StoryBible",
-                                "StoryBible/Characters",
-                                "StoryBible/Places",
-                            ]
-                            .iter()
-                            .any(|folder| *path == root.join(folder))
-                            || path
-                                .extension()
-                                .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
-                    }) =>
-            {
-                app.emit("vault-changed", ())
+    let mut watcher = notify::RecommendedWatcher::new(
+        move |result: notify::Result<notify::Event>| {
+            let emitted = match result {
+                Ok(event)
+                    if !event.kind.is_access()
+                        && event.paths.iter().any(|path| watched_path(&root, path)) =>
+                {
+                    app.emit("vault-changed", ())
+                }
+                Err(error) => app.emit("vault-watch-error", error.to_string()),
+                _ => return,
+            };
+            if let Err(error) = emitted {
+                eprintln!("Could not deliver vault watcher event: {error}");
             }
-            Err(error) => app.emit("vault-watch-error", error.to_string()),
-            _ => return,
-        };
-        if let Err(error) = emitted {
-            eprintln!("Could not deliver vault watcher event: {error}");
-        }
-    })
+        },
+        notify::Config::default().with_follow_symlinks(false),
+    )
     .map_err(|e| format!("Cannot watch vault: {e}"))?;
     watcher
         .watch(&vault.root, RecursiveMode::Recursive)
         .map_err(|e| format!("Cannot watch vault: {e}"))?;
+    // Stage the watcher first so a failed watch leaves the old vault usable.
+    // The index lock drains any SQLite transaction before swapping active state.
     let mut current = state.lock().map_err(|_| "Vault unavailable")?;
+    let mut active = watch.lock().map_err(|_| "Vault watcher unavailable")?;
+    let _index = database::INDEX_LOCK
+        .lock()
+        .map_err(|_| "Index unavailable")?;
+    handle
+        .state::<LastVault>()
+        .remember(&mut vault, moved)
+        .map_err(|e| e.to_string())?;
+    active.take();
     db.reset()?;
     *current = Some(vault.clone());
-    *watch.lock().map_err(|_| "Vault watcher unavailable")? = Some(watcher);
+    *active = Some(watcher);
     Ok(vault)
 }
 
@@ -656,6 +663,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             analysis::save_ner_settings,
             analysis::install_model,
             analysis::analyze_chapter,
+            vaults::vault_registry,
             open_vault,
             startup_theme,
             restore_vault,

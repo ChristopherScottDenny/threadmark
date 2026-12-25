@@ -1,3 +1,5 @@
+import { Modal } from './Modal'
+import { RecentVaults } from './RecentVaults'
 import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
@@ -24,7 +26,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'split' | 'files' | 'palette' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'vaults' | 'split' | 'files' | 'palette' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [welcome, setWelcome] = useState(false)
@@ -288,6 +290,7 @@ export function App() {
   }
 
   function enterVault(result: VaultSnapshot, resume = true) {
+    pendingLink.current = null
     const next = resume ? result.resume_index : null
     right.open(null)
     setRightActive(false)
@@ -311,6 +314,14 @@ export function App() {
     }).finally(() => setBusy(false))
   }, [])
 
+  function selectRecent(path: string, locate: boolean) {
+    if (!current && !saveDraft()) return
+    void transition(async () => {
+      const result = await invoke<VaultSnapshot | null>('open_vault', locate ? { locate: path } : { recent: path })
+      if (result) enterVault(result)
+    })
+  }
+
   async function openVault(create = false) {
     try {
       const result = await invoke<VaultSnapshot | null>('open_vault', { create })
@@ -330,7 +341,7 @@ export function App() {
     if (!current && ['diff', 'draft', 'properties'].includes(action)) return
     if (action === 'typewriter') return setTypewriter(value => !value)
     if (action === 'focus') return setFocused(value => !value)
-    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
+    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
@@ -365,6 +376,7 @@ export function App() {
         return transition(() => setModal('revision'))
       case 'diff': if (file.current) setModal('diff')
         return
+      case 'vaults': return setModal('vaults')
       case 'palette': return setModal('palette')
       case 'theme': return toggleTheme()
       case 'explorer': return setVisible(value => !value)
@@ -436,6 +448,14 @@ export function App() {
     {modal === 'diff' && file.current && index !== null ?
       <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
       <WriterHeader split={split} canSplit={canSplit} hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
+    {modal === 'vaults' && <Modal aria-label="Switch vault" onCancel={close}>
+      <button style={{ float: 'right' }} onClick={close}>Close</button>
+      <h2>Switch vault</h2>
+      {error && <p role="alert">{error}</p>}
+      <RecentVaults busy={busy} select={selectRecent} rename={name => setVault(v => v && { ...v, name })} />
+      <button disabled={busy} onClick={() => { close(); run('open') }}>Open vault…</button>
+      <button disabled={busy} onClick={() => { close(); run('create') }}>Create vault…</button>
+    </Modal>}
     {modal === 'settings' && <Settings typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
@@ -471,6 +491,7 @@ export function App() {
             <p>Choose an empty folder for a new vault or open an existing project.</p>
             <button disabled={busy} onClick={() => run('create')}>Create vault</button>
             <button disabled={busy} onClick={() => run('open')}>Open vault</button>
+            <RecentVaults busy={busy} select={selectRecent} />
             <button disabled={busy} onClick={() => setWelcome(false)}>Continue with local draft</button>
           </section>}
           {side === 0 && <section id="writing" aria-label="Draft" hidden={!!current}>

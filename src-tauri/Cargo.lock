@@ -6966,6 +6966,7 @@ dependencies = [
  "threadmark-core",
  "toml_edit",
  "ureq",
+ "uuid",
 ]
 
 [[package]]

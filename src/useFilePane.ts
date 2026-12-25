@@ -10,11 +10,11 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   const current = index === null ? undefined : vault?.files[index]
   const file = useRef<EditorHandle>(null)
   const scroll = useRef<HTMLElement>(null)
-  const analysis = useAnalysis(index, file)
   const [metadata, setMetadata] = useState<Document | null>(null)
   const [dirty, setDirty] = useState(false)
   const [editVersion, setEditVersion] = useState(0)
   const [reloadVersion, setReloadVersion] = useState(0)
+  const analysis = useAnalysis(index, reloadVersion, file)
   const [sceneCount, setSceneCount] = useState(1)
   const [fileWords, setFileWords] = useState(0)
   const [beats, setBeats] = useState<{ pos: number, value: string }[]>([])

@@ -14,9 +14,18 @@ my-novel/
 │   │   └── elena-rostova.md
 │   └── Places/
 │       └── blackwood-harbor.md
-└── .threadmark/               # Ignored except dictionary.txt, explicitly staged by Threadmark snapshots
+└── .threadmark/
+    ├── config.json            # Portable desktop vault metadata
+    ├── dictionary.txt         # Optional, explicitly staged by CLI snapshots
     └── index.sqlite           # Rebuildable SQLite read-cache
 ```
+
+The desktop app creates `.threadmark/config.json` on first open. It stores
+`schema_version` (currently 1), `id` (a generated UUID), and `name` (initially
+the folder name). Moving the folder preserves this file. The desktop app
+keeps paths, display aliases, last-opened Unix timestamps in seconds, and
+the startup preference in `vaults.json` in the app configuration directory.
+These settings stay on the current device.
 
 ## 2. Markdown YAML Frontmatter Schemas
 

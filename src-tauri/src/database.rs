@@ -63,13 +63,15 @@ pub(crate) async fn rebuild_db_index<R: Runtime>(app: AppHandle<R>) -> Result<Ed
     update(app, true).await
 }
 
+pub(super) static INDEX_LOCK: Mutex<()> = Mutex::new(());
+
 async fn update<R: Runtime>(app: AppHandle<R>, rebuild: bool) -> Result<EditorIndex, String> {
     let generation = app.state::<Database>().lock()?.generation;
     let root = revision_root(&app.state::<VaultState>())?;
     tauri::async_runtime::spawn_blocking(move || {
         // Serialize rebuilds and watcher refreshes without blocking status reads.
-        static LOCK: Mutex<()> = Mutex::new(());
-        let _guard = LOCK.lock().map_err(|_| "Index unavailable")?;
+        let _guard = INDEX_LOCK.lock().map_err(|_| "Index unavailable")?;
+        super::vaults::validate(&root)?;
         let db = app.state::<Database>();
         let publish = |change: &dyn Fn(&mut DbStatus)| -> Result<(), String> {
             let mut state = db.lock()?;

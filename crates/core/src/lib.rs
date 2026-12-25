@@ -220,7 +220,8 @@ fn create_file_if_missing(path: &std::path::Path, contents: &[u8]) -> error::Res
     Ok(())
 }
 
-pub(crate) fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
+/// Keep generated cache files ignored while allowing portable vault configuration.
+pub fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
     use std::{
         fs::{self, OpenOptions},
         io::Write,
@@ -228,13 +229,23 @@ pub(crate) fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<(
 
     const IGNORE_RULE: &[u8] = b"/.threadmark/";
     let gitignore = root.join(".gitignore");
+    if gitignore.is_symlink() || root.join(".threadmark").is_symlink() {
+        return Err(error::ThreadmarkError::Cache(
+            "Linked vault metadata".into(),
+        ));
+    }
     let existing = match fs::read(&gitignore) {
         Ok(contents) => contents,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
         Err(error) => return Err(error.into()),
     };
 
-    if has_cache_ignore_rule(&existing) {
+    const PORTABLE: &[u8] = b"!/.threadmark/\n/.threadmark/*\n!/.threadmark/config.json\n";
+    let portable = root
+        .join(".threadmark/config.json")
+        .symlink_metadata()
+        .is_ok_and(|m| m.is_file());
+    if existing.ends_with(PORTABLE) || (!portable && has_cache_ignore_rule(&existing)) {
         return Ok(());
     }
 
@@ -245,8 +256,12 @@ pub(crate) fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<(
     if !existing.is_empty() && !existing.ends_with(b"\n") {
         file.write_all(b"\n")?;
     }
-    file.write_all(IGNORE_RULE)?;
-    file.write_all(b"\n")?;
+    if portable {
+        file.write_all(PORTABLE)?;
+    } else {
+        file.write_all(IGNORE_RULE)?;
+        file.write_all(b"\n")?;
+    }
     Ok(())
 }
 
