@@ -26,6 +26,19 @@ Open `my-novel` in the desktop app. The sample chapter has two scenes,
 inline story beats, and goals of 3,000 words and 15 minutes of reading
 time. The command preserves existing files.
 
+## Edit two files at once
+
+Open a chapter or Story Bible file, then choose **Split view** in the toolbar
+or command palette. Pick a second file from the same vault. The editors
+scroll independently and stack vertically in narrow windows.
+
+Click in either pane to make it active. The explorer, properties, word count,
+and revision history follow that pane. Opening a third file replaces the
+active file. Choosing a file already on screen focuses its pane.
+
+Autosave and **Save** cover both files. To return to one editor, click in
+the file you want to keep open and choose **Close other pane**.
+
 ## Write and save
 
 Vault files and property changes save automatically after one second without

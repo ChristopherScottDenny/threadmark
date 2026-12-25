@@ -192,7 +192,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       }
       mounted()
       notify()
-      if (!element.closest('[hidden]') && !document.querySelector('dialog[open]')) view.focus()
+      if (!element.closest('[hidden], main[data-active="false"]') && !document.querySelector('dialog[open]')) view.focus()
     }).catch(error => { if (!disposed) fail(String(error)) })
     return () => {
       disposed = true
