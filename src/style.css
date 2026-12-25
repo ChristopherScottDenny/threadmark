@@ -560,3 +560,30 @@ body.nord-light, body.nord-light #root {
 #ner-options small { display: block; opacity: .8 }
 #ner-options summary { cursor: pointer; margin-top: 12px }
 #ner-options button { margin: 12px 0 0 }
+
+main:not([hidden]) + main:not([hidden]) { border-inline-start: 1px solid #8885 }
+main:has(.pane-title) .milkdown .ProseMirror { padding-inline: clamp(32px, 4vw, 64px) }
+.pane-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  width: 100%;
+  padding: 9px 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border: none;
+  border-bottom: 2px solid #8883;
+  border-radius: 0;
+  background: inherit;
+  backdrop-filter: blur(16px);
+  font: inherit;
+}
+main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 600 }
+#writer-header:has([aria-pressed]) { grid-template-columns: minmax(116px, 1fr) minmax(0, auto) minmax(116px, 1fr) }
+#writer-header button[aria-pressed="true"] { background: #8882 }
+@media (max-width: 680px) {
+  #workspace:has(.pane-title) { flex-direction: column }
+  main:has(.pane-title) { min-height: 0 }
+  main:not([hidden]) + main:not([hidden]) { border-inline-start: none; border-top: 1px solid #8885 }
+}

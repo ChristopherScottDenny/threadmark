@@ -22,6 +22,8 @@ function score(label: string, query: string) {
 }
 
 interface Props {
+  split: boolean
+  canSplit: boolean
   hasVault: boolean
   desktop: boolean
   inFile: boolean
@@ -30,7 +32,7 @@ interface Props {
   close: () => void
 }
 
-export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Props) {
+export function Palette({ split, canSplit, hasVault, desktop, inFile, chapter, run, close }: Props) {
   const entries: Entry[] = []
   if (desktop) entries.push(['explorer', 'Toggle file explorer', mod+'\\'], ['create', 'New vault'], ['open', 'Open vault', mod+'O'], ['files', 'Switch file', mod+'P'])
   entries.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
@@ -38,6 +40,7 @@ export function Palette({ hasVault, desktop, inFile, chapter, run, close }: Prop
   if (hasVault) entries.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''])
   if (chapter) entries.push(['analyze', 'Analyze chapter (entities)'])
   if (hasVault) entries.push(['revision', 'Save revision (Git commit)'])
+  if (inFile && canSplit) entries.push(['split', split ? 'Close other pane' : 'Split view'])
   if (inFile) entries.push(['properties', 'Toggle document properties'], ['diff', 'Review changes (diff)'], ['draft', 'Return to draft'])
   entries.push(
     ['focus', 'Toggle focus mode', mod+shift+'F'],

@@ -7,6 +7,8 @@ import { desktop } from './useCommands'
 import type { Revision, VaultFile } from './types/vault'
 
 interface HeaderProps {
+  split: boolean
+  canSplit: boolean
   hasVault: boolean
   file?: VaultFile
   explorer: boolean
@@ -23,7 +25,7 @@ function SidebarIcon({ right = false }) {
   </svg>
 }
 
-export function WriterHeader({ hasVault, file, explorer, properties, dark, busy, run }: HeaderProps) {
+export function WriterHeader({ split, canSplit, hasVault, file, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
   const mac = /Mac/.test(navigator.platform)
   const mod = mac ? '⌘' : 'Ctrl+'
@@ -61,6 +63,13 @@ export function WriterHeader({ hasVault, file, explorer, properties, dark, busy,
       {file ? (number && title(file) !== `Chapter ${number}` ? `Chapter ${number} · ` : '') + title(file) : 'Local draft'}
     </strong>
     <div className="header-actions">
+      {file && canSplit && <button disabled={busy} aria-pressed={split} onClick={() => run('split')}
+        title={split ? 'Close other pane' : 'Split view'} aria-label={split ? 'Close other pane' : 'Split view'}>
+        <svg width="19" height="17" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+          <rect x="1" y="1" width="18" height="16" rx="3" />
+          <path d="M10 1v16" />
+        </svg>
+      </button>}
       {file && <button id="toggle-properties" aria-expanded={properties} aria-controls="properties"
         title="Document properties" aria-label="Toggle document properties" onClick={() => run('properties')}>
         <SidebarIcon right />

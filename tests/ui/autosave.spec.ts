@@ -38,20 +38,22 @@ test.beforeEach(async ({ page }) => {
           callbacks.set(++id, callback)
           return id
         },
-        async invoke(command: string, args: { event: string, handler: number, body: string, frontmatter: string }) {
+        async invoke(command: string, args: { index: number, event: string, handler: number, body: string, frontmatter: string }) {
           if (command === 'plugin:event|listen') {
             listeners.set(args.event, args.handler)
             return args.handler
           }
           if (command === 'restore_vault') return null
-          if (command === 'open_vault') return { name: 'Novel', files: [file(disk)], wpm: 240 }
+          if (command === 'open_vault') return { name: 'Novel', files: [
+            file(disk), { ...file('Second'), path: 'Chapters/b.md', navigation: { title: 'Second' } },
+          ], wpm: 240 }
           if (command === 'editor_index') {
             Object.assign(window, { indexedSaves: saves.length })
             return { entities: [], skipped: [] }
           }
-          if (command === 'file_changed') return disk !== baseline
+          if (command === 'file_changed') return args.index === 0 && disk !== baseline
           if (command === 'refresh_file') {
-            if (disk === baseline) return null
+            if (args.index !== 0 || disk === baseline) return null
             baseline = disk
             return file(disk)
           }
@@ -177,4 +179,20 @@ test('autosave keeps the caret after multiple links during a delayed write and r
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'indexedSaves'))).toBe(2)
   await page.keyboard.type(' today')
   await expect(editor).toHaveText('[[Ada]] met [[Grace]] outside the library today.')
+})
+
+test('reloading the other pane keeps the active selection', async ({ page }) => {
+  await page.getByRole('button', { name: 'Split view' }).click()
+  await page.getByRole('button', { name: 'Chapters/b.md' }).click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorOffset)).toBe(1)
+  await editor.evaluate(element => element.addEventListener('blur', () => element.setAttribute('data-blurred', 'true')))
+  await page.evaluate(() => Reflect.get(window, 'externalEdit')('Updated outside'))
+  await expect(page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible')).toHaveText('Updated outside')
+  await expect(editor).toBeFocused()
+  await expect(editor).not.toHaveAttribute('data-blurred', 'true')
+  await page.keyboard.type('X')
+  await expect(editor).toHaveText('SXecond')
 })
