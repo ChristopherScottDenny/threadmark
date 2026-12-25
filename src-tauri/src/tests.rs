@@ -228,6 +228,23 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         serde_json::json!({"index":9,"text":"Text"})
     )
     .is_err());
+    let batch = invoke("analyze_paragraphs", serde_json::json!({
+        "index":0, "paragraphs":["🌊 Éva Snow met 李. 🌙 Ada West", "", "Ada", "West", "Ada West"]
+    })).expect("paragraph analysis").deserialize::<serde_json::Value>().expect("batch");
+    let rows = &batch["paragraphs"];
+    assert_eq!(
+        rows[0][0],
+        serde_json::json!({
+            "text":"Éva Snow","name":"Éva Snow","kind":"unknown","known":false,
+            "confidence":null,"start":3,"end":11
+        })
+    );
+    assert_eq!(rows[0][1]["start"], 22);
+    assert_eq!(rows[0][1]["end"], 30);
+    for i in 1..4 {
+        assert_eq!(rows[i], serde_json::json!([]));
+    }
+    assert_eq!(rows[4][0]["start"], 0);
     let analysis = invoke("analyze_chapter", serde_json::json!({"index":0,"text":""}))
         .expect("empty analysis")
         .deserialize::<serde_json::Value>()

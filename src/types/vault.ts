@@ -50,6 +50,23 @@ export interface Analysis {
   warning: string | null
 }
 
+export interface ParagraphMention {
+  text: string
+  name: string
+  kind: Finding['kind']
+  known: boolean
+  confidence: number | null
+  /** Half-open UTF-16 offsets within the submitted paragraph. */
+  start: number
+  end: number
+}
+
+export interface ParagraphAnalysis {
+  paragraphs: ParagraphMention[][]
+  gliner: boolean
+  warning: string | null
+}
+
 export interface Backlink {
   path: string
   line: number | null

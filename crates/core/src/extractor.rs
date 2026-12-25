@@ -37,6 +37,25 @@ pub trait EntityExtractor {
     /// Extracts mentions from `text`, using `entities` as the known-name
     /// dictionary. Returned offsets are UTF-8 byte offsets into `text`.
     fn extract(&self, text: &str, entities: &[Entity]) -> Result<Vec<EntitySpan>>;
+
+    /// Analyze only the supplied paragraphs, preserving order and local byte ranges.
+    /// Empty paragraphs retain their slot without invoking the model.
+    fn extract_paragraphs(
+        &self,
+        paragraphs: &[&str],
+        entities: &[Entity],
+    ) -> Result<Vec<Vec<EntitySpan>>> {
+        paragraphs
+            .iter()
+            .map(|text| {
+                if text.trim().is_empty() {
+                    Ok(Vec::new())
+                } else {
+                    self.extract(text, entities)
+                }
+            })
+            .collect()
+    }
 }
 
 /// A deterministic, dependency-free fallback extractor.
@@ -49,23 +68,33 @@ pub struct DictionaryExtractor;
 
 impl EntityExtractor for DictionaryExtractor {
     fn extract(&self, text: &str, entities: &[Entity]) -> Result<Vec<EntitySpan>> {
-        let words = words(text);
-        if words.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let patterns = entity_patterns(entities);
-        let known = match_known(&words, &patterns, text);
-        let mut spans = known.clone();
-        spans.extend(capitalized_candidates(&words, text, &known));
-        spans.sort_by(|left, right| {
-            left.byte_start
-                .cmp(&right.byte_start)
-                .then_with(|| right.byte_end.cmp(&left.byte_end))
-                .then_with(|| left.entity_type.cmp(&right.entity_type))
-        });
-        Ok(spans)
+        Ok(dictionary_spans(text, &entity_patterns(entities)))
     }
+
+    fn extract_paragraphs(
+        &self,
+        paragraphs: &[&str],
+        entities: &[Entity],
+    ) -> Result<Vec<Vec<EntitySpan>>> {
+        let patterns = entity_patterns(entities);
+        Ok(paragraphs
+            .iter()
+            .map(|text| dictionary_spans(text, &patterns))
+            .collect())
+    }
+}
+
+fn dictionary_spans(
+    text: &str,
+    patterns: &BTreeMap<Vec<String>, BTreeSet<EntityKind>>,
+) -> Vec<EntitySpan> {
+    let words = words(text);
+    let known = match_known(&words, patterns, text);
+    let candidates = capitalized_candidates(&words, text, &known);
+    let mut spans = known;
+    spans.extend(candidates);
+    spans.sort_by_key(|hit| hit.byte_start);
+    spans
 }
 
 #[derive(Debug)]
