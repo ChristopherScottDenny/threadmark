@@ -53,5 +53,7 @@ export function Settings({ typewriter, theme, chooseTheme, highlight, changeHigh
       <button onClick={() => run('model')}>Entity recognition (NER)…</button>
       <p>Choose your proofing language in the file explorer.</p>
     </>}
+    <h3>License</h3>
+    <p>Threadmark is licensed under the GNU Affero General Public License v3.0 only. You may convey it under that license. It is provided without warranty. <a href="https://github.com/ChristopherScottDenny/threadmark/blob/main/LICENSE" target="_blank" rel="noreferrer">View the license</a>.</p>
   </dialog>
 }

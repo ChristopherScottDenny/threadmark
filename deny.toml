@@ -27,8 +27,11 @@ allow = [
     "Unlicense",
 ]
 
-# Optional GLiNER dependencies documented in THIRD_PARTY_NOTICES.md
 exceptions = [
+    # Threadmark's own crates use AGPLv3.
+    { name = "threadmark-core", allow = ["AGPL-3.0-only"] },
+    { name = "threadmark-cli", allow = ["AGPL-3.0-only"] },
+    # Optional GLiNER dependencies documented in THIRD_PARTY_NOTICES.md.
     { name = "option-ext", version = "=0.2.0", allow = ["MPL-2.0"] },
     { name = "webpki-roots", version = "=0.26.11", allow = ["CDLA-Permissive-2.0"] },
     { name = "webpki-roots", version = "=1.0.12", allow = ["CDLA-Permissive-2.0"] },

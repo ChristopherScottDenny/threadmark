@@ -22,3 +22,6 @@ to open a project or try a sample chapter.
 [Browse the documentation site](https://christopherscottdenny.github.io/threadmark/).
 
 [CLI guide](docs/CLI.md) · [Developer guide](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md)
+
+Threadmark is licensed under the [GNU Affero General Public License v3.0 only](LICENSE).
+Contributions require agreement to the [Contributor License Agreement](CLA.md).
