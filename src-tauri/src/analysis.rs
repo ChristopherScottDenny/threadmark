@@ -17,7 +17,7 @@ use threadmark_core::{
     entity::{Alias, Entity, EntityKind, Source},
     extractor::{DictionaryExtractor, EntityExtractor, EntitySpan},
     ner::GlinerNer,
-    normalize::normalize_link,
+    normalize::{normalize_link, LinkKey},
     parser::parse_entity_frontmatter,
 };
 
@@ -321,11 +321,30 @@ fn overlaps(a: &EntitySpan, b: &EntitySpan) -> bool {
     a.byte_start < b.byte_end && b.byte_start < a.byte_end
 }
 
-fn summarize(
-    entities: &[Entity],
+fn resolve<'a>(
+    names: &BTreeMap<LinkKey, Option<&'a Entity>>,
     dictionary: Vec<EntitySpan>,
     predictions: Vec<EntitySpan>,
-) -> Vec<Finding> {
+) -> Vec<(EntitySpan, Option<&'a Entity>)> {
+    let (mut hits, candidates): (Vec<_>, _) = dictionary
+        .into_iter()
+        .partition(|hit| hit.entity_type != EntityKind::Unknown);
+    // Prefer exact Story Bible matches, then model detections, then heuristics.
+    for hit in predictions.into_iter().chain(candidates) {
+        if !hits.iter().any(|seen| overlaps(seen, &hit)) {
+            hits.push(hit);
+        }
+    }
+    hits.sort_by_key(|hit| hit.byte_start);
+    hits.into_iter()
+        .map(|hit| {
+            let known = names.get(&normalize_link(&hit.text)).copied().flatten();
+            (hit, known)
+        })
+        .collect()
+}
+
+fn lookup(entities: &[Entity]) -> BTreeMap<LinkKey, Option<&Entity>> {
     let mut names = BTreeMap::new();
     for entity in entities {
         for key in
@@ -341,19 +360,16 @@ fn summarize(
                 .or_insert(Some(entity));
         }
     }
-    let (mut hits, candidates): (Vec<_>, _) = dictionary
-        .into_iter()
-        .partition(|hit| hit.entity_type != EntityKind::Unknown);
-    // Prefer exact Story Bible matches, then model detections, then heuristics.
-    for hit in predictions.into_iter().chain(candidates) {
-        if !hits.iter().any(|seen| overlaps(seen, &hit)) {
-            hits.push(hit);
-        }
-    }
+    names
+}
+
+fn summarize(
+    entities: &[Entity],
+    dictionary: Vec<EntitySpan>,
+    predictions: Vec<EntitySpan>,
+) -> Vec<Finding> {
     let mut groups = BTreeMap::new();
-    for hit in hits {
-        let key = normalize_link(&hit.text);
-        let known = names.get(&key).copied().flatten();
+    for (hit, known) in resolve(&lookup(entities), dictionary, predictions) {
         let (name, kind) = known
             .map(|e| (e.display_name.clone(), e.kind))
             .unwrap_or((hit.text, hit.entity_type));
@@ -390,7 +406,27 @@ fn analyze_configured(
     let dictionary = DictionaryExtractor
         .extract(text, entities)
         .map_err(|e| e.to_string())?;
-    let result = if text.trim().is_empty() {
+    let result = predict(paths, engine, &[text], entities, configured)
+        .map(|batch| batch.and_then(|mut hits| hits.pop()));
+    let (predictions, warning) = match result {
+        Ok(hits) => (hits, None),
+        Err(error) => (None, Some(error)),
+    };
+    Ok(Analysis {
+        gliner: predictions.is_some(),
+        findings: summarize(entities, dictionary, predictions.unwrap_or_default()),
+        warning,
+    })
+}
+
+fn predict(
+    paths: &Paths,
+    engine: &Engine,
+    paragraphs: &[&str],
+    entities: &[Entity],
+    configured: Result<Option<EntityExtractionSettings>, String>,
+) -> Result<Option<Vec<Vec<EntitySpan>>>, String> {
+    if paragraphs.iter().all(|text| text.trim().is_empty()) {
         Ok(None)
     } else {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -409,21 +445,28 @@ fn analyze_configured(
             model
                 .as_ref()
                 .map(|(_, m)| {
-                    EntityExtractor::extract(m, text, entities).map_err(|e| e.to_string())
+                    m.extract_paragraphs(paragraphs, entities)
+                        .map_err(|e| e.to_string())
                 })
                 .transpose()
         }))
         .unwrap_or_else(|_| Err("GLiNER could not start.".to_owned()))
-    };
-    let (predictions, warning) = match result {
-        Ok(hits) => (hits, None),
-        Err(error) => (None, Some(error)),
-    };
-    Ok(Analysis {
-        gliner: predictions.is_some(),
-        findings: summarize(entities, dictionary, predictions.unwrap_or_default()),
-        warning,
-    })
+    }
+}
+
+pub(super) mod paragraphs;
+
+fn chapter_catalog(state: &VaultState, index: usize) -> Result<Vec<Entity>, String> {
+    let guard = state.lock().map_err(|_| "Vault unavailable")?;
+    let vault = guard.as_ref().ok_or("Open a vault first.")?;
+    if !vault
+        .files
+        .get(index)
+        .is_some_and(|f| f.path.starts_with("Chapters/"))
+    {
+        return Err("Select a chapter first.".into());
+    }
+    Ok(catalog(&vault.files))
 }
 
 #[tauri::command]
@@ -436,18 +479,7 @@ pub(super) async fn analyze_chapter<R: tauri::Runtime>(
 ) -> Result<Analysis, String> {
     let paths = Paths::new(&app)?;
     let engine = engine.inner().clone();
-    let entities = {
-        let guard = state.lock().map_err(|_| "Vault unavailable")?;
-        let vault = guard.as_ref().ok_or("Open a vault first.")?;
-        if !vault
-            .files
-            .get(index)
-            .is_some_and(|f| f.path.starts_with("Chapters/"))
-        {
-            return Err("Select a chapter first.".into());
-        }
-        catalog(&vault.files)
-    };
+    let entities = chapter_catalog(&state, index)?;
     tauri::async_runtime::spawn_blocking(move || {
         let config = settings_path().and_then(|p| preferences::read(&p).map(|(_, s)| s));
         analyze_configured(&paths, &engine, &text, &entities, config)
