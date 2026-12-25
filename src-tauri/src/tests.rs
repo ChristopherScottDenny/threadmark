@@ -139,7 +139,10 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     let dir = tmp.path().join("Chapters");
     fs::create_dir(&dir).expect("chapters");
     fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("fixture");
-    let selection = Mutex::new(Some(rfd::FileHandle::from(tmp.path().to_owned())));
+    let picker = std::sync::Arc::new(Mutex::new(Some(rfd::FileHandle::from(
+        tmp.path().to_owned(),
+    ))));
+    let selection = picker.clone();
     let app = analysis::tests::mock_download(configure(mock_builder()), tmp.path())
         .manage(LastVault(Some(tmp.path().join("settings"))))
         .manage(FolderPicker(Box::new(move |_| {
@@ -260,7 +263,12 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     assert!(preview(false).is_null());
     assert!(!tmp.path().join(".git").exists());
     let initial = preview(true);
-    assert_eq!(initial["files"][0]["path"], "Chapters/a.md");
+    let files = initial["files"].as_array().expect("revision files");
+    assert!(files.iter().any(|f| f["path"] == ".threadmark/config.json"));
+    assert!(!files
+        .iter()
+        .any(|f| f["path"] == ".threadmark/index.sqlite"));
+    assert!(files.iter().any(|f| f["path"] == "Chapters/a.md"));
     invoke(
         "save_revision",
         serde_json::json!({"token":initial["token"],"message":"First draft"}),
@@ -393,10 +401,48 @@ fn save_ipc_checks_selection_and_returns_body_count() {
             .is_some_and(|s| s.contains("Linked cache path")));
     }
     assert!(status()["synced"].is_number());
+    let second = tempfile::tempdir().expect("second vault");
+    assert!(invoke("open_vault", serde_json::json!({"recent":second.path()})).is_err());
+    *picker.lock().expect("picker") = Some(rfd::FileHandle::from(second.path().to_owned()));
+    invoke("open_vault", serde_json::json!({"create":true})).expect("create second vault");
+    assert!(second.path().join(".threadmark/config.json").is_file());
+    assert_eq!(status()["phase"], "indexing");
+    assert_eq!(status()["chapters"], 0);
+    assert_eq!(links()["chapters"], 1);
+    assert!(second.path().join(".threadmark/index.sqlite").is_file());
+    let original = fs::read(dir.join("a.md")).expect("original chapter");
+    invoke(
+        "save_file",
+        serde_json::json!({"index":0,"body":"Second manuscript"}),
+    )
+    .expect("save to second vault");
+    assert_eq!(fs::read(dir.join("a.md")).expect("first vault"), original);
+    assert!(
+        fs::read_to_string(second.path().join("Chapters/chapter-001.md"))
+            .expect("saved")
+            .ends_with("Second manuscript")
+    );
     assert_eq!(
         fs::read_to_string(path).expect("unchanged"),
         "External revision"
     );
+    let registry = invoke(
+        "vault_registry",
+        serde_json::json!({"request":{"action":"list"}}),
+    )
+    .expect("registry")
+    .deserialize::<serde_json::Value>()
+    .expect("recent vaults");
+    let recent = registry["recent"].as_array().expect("entries");
+    assert_eq!(recent.len(), 2);
+    let previous = invoke(
+        "open_vault",
+        serde_json::json!({"recent":recent[1]["path"]}),
+    )
+    .expect("switch back")
+    .deserialize::<serde_json::Value>()
+    .expect("previous vault");
+    assert_eq!(previous["files"][1]["body"], "External revision");
 }
 
 #[test]
@@ -581,7 +627,7 @@ fn restores_fresh_files_and_handles_missing_vaults() -> std::io::Result<()> {
     let last = LastVault(Some(tmp.path().join("settings")));
     let root = tmp.path().join("novel");
     fs::create_dir_all(root.join("Chapters"))?;
-    last.remember(&root)?;
+    last.remember(&mut read_vault(&root).expect("vault"), None)?;
     fs::write(root.join("Chapters/a.md"), "New text")?;
     let snapshot = last.restore().expect("restore").expect("vault");
     assert_eq!(snapshot.files[0].body, "New text");
@@ -607,7 +653,7 @@ fn new_vault_starts_with_a_chapter_and_resumes_latest_edit() -> std::io::Result<
         .open(&other)?
         .set_modified(old)?;
     let last = LastVault(Some(root.join("settings")));
-    last.remember(root)?;
+    last.remember(&mut read_vault(root).expect("vault"), None)?;
     let restored = last.restore().expect("restore").expect("snapshot");
     assert_eq!(restored.resume_index, Some(0));
     fs::remove_file(&vault.files[0].disk_path)?;
@@ -687,6 +733,23 @@ fn proofing_commands_respect_vault_and_session_scope() -> Result<(), Box<dyn std
             json!({"blocks":[text],"dialect":dialect,"names":[]}),
         )?;
         assert!(spelling(&result[0]).is_none(), "ignored rule in {dialect}");
+    }
+    Ok(())
+}
+
+#[test]
+fn watcher_filters_paths_before_dispatch() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    assert!(watched_path(root, &root.join("Chapters/moved.MD")));
+    assert!(watched_path(root, &root.join("StoryBible/Places")));
+    assert!(!watched_path(root, &root.join("../outside.md")));
+    assert!(!watched_path(root, &root.join(".git/hidden.md")));
+    assert!(!watched_path(root, &root.with_extension("md")));
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(root, root.join("link"))?;
+        assert!(!watched_path(root, &root.join("link/nested.md")));
     }
     Ok(())
 }

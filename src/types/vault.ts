@@ -92,3 +92,23 @@ export interface NerPreferences {
   configured: EntityExtractionSettings | null
   managed: EntityExtractionSettings
 }
+
+export interface RecentVault {
+  path: string
+  name: string
+  alias: string | null
+  opened: number
+  unavailable: boolean
+}
+
+export interface VaultRegistry {
+  recent: RecentVault[]
+  reopen: boolean
+  last: string | null
+}
+
+export type RegistryAction =
+  | { action: 'list' }
+  | { action: 'reopen', enabled: boolean }
+  | { action: 'rename', path: string, name: string }
+  | { action: 'remove' | 'reveal', path: string }

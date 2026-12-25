@@ -6,7 +6,7 @@ import type { Analysis, ModelStatus } from './types/vault'
 import type { EditorHandle } from './EditorPane'
 import { Modal } from './Modal'
 
-export function useAnalysis(index: number | null, editor: RefObject<EditorHandle | null>) {
+export function useAnalysis(index: number | null, reloadVersion: number, editor: RefObject<EditorHandle | null>) {
   const [result, setResult] = useState<Analysis>()
   const [error, setError] = useState('')
   const [running, setRunning] = useState(false)
@@ -21,7 +21,7 @@ export function useAnalysis(index: number | null, editor: RefObject<EditorHandle
     setRunning(false)
     setStale(false)
     setError('')
-  }, [index])
+  }, [index, reloadVersion])
 
   const check = useCallback(() => {
     if (analyzed.current) setStale(editor.current?.view.state.doc !== analyzed.current)

@@ -11,14 +11,27 @@ test.beforeEach(async ({ page }) => {
       { path: 'StoryBible/Characters/ada.md', navigation: { title: 'Ada' }, words: 2, body: 'A character' },
       { path: 'StoryBible/Places/harbor.md', navigation: {}, words: 1, body: 'Port' },
     ]
-    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
+    const registry = { reopen: true, recent: [
+      { path: '/old', name: 'Moved', unavailable: true, opened: 100 },
+      { path: '/second', name: 'Second', unavailable: false, opened: 200 },
+    ] }
+    Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
-      async invoke(command: string, args: { create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
+      async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
+        if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
         if (command === 'file_changed') return false
         if (command === 'refresh_file') return null
+        if (command === 'vault_registry') {
+          const { action, path, enabled, name } = args.request
+          if (action === 'remove') registry.recent = registry.recent.filter(item => item.path !== path)
+          if (action === 'reopen') registry.reopen = enabled
+          if (action === 'rename') registry.recent.find(item => item.path === path)!.name = name
+          return registry
+        }
         if (command === 'open_vault') {
+          if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', files, resume_index: 4, wpm: 180 }
           if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
           sessionStorage.setItem('chosen', 'Novel')
           return { name: 'Novel', files, wpm: 180 }
@@ -30,6 +43,7 @@ test.beforeEach(async ({ page }) => {
         if (command === 'create_chapter') return {
           path: 'Chapters/chapter-005.md', navigation: { title: 'Chapter 5', position: 5 }, words: 0, body: '',
         }
+        if (command === 'save_file' && args.body.trim() === 'Unsaved') throw 'Save blocked'
         if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
         if (command === 'save_properties') {
           const yaml = args.frontmatter
@@ -487,4 +501,40 @@ test('split view stays open when saving the inactive file fails', async ({ page 
   await expect(page.locator('footer')).toContainText('Save blocked')
   await expect(ada).toContainText('Unsaved')
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Night')
+})
+
+test('welcome manages recents and locates a moved vault', async ({ page }) => {
+  const list = page.locator('#welcome .recent-vaults')
+  await expect(list).toContainText('Folder unavailable')
+  await list.getByLabel('Reopen last vault at startup').uncheck()
+  await expect(list.getByLabel('Reopen last vault at startup')).not.toBeChecked()
+  await list.getByText('Rename').last().click()
+  await list.getByLabel('Display name').fill('Notebook')
+  await list.getByText('Save').click()
+  await expect(list.getByText('Notebook')).toBeVisible()
+  await list.getByText('Remove from list').last().click()
+  await expect(list.getByText('Notebook')).toHaveCount(0)
+  await list.getByText('Locate…').click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
+})
+
+test('Switch vault preserves the current editor when a save fails', async ({ page }) => {
+  await page.locator('#welcome').getByText('Create vault').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  await page.keyboard.type('Unsaved')
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.keyboard.type('switch vault')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Second' }).click()
+  await expect(dialog).toContainText('Save blocked')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Unsaved')
+  await dialog.getByText('Close').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Opening')
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.keyboard.type('switch vault')
+  await page.keyboard.press('Enter')
+  await dialog.getByRole('button', { name: 'Second' }).click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
 })

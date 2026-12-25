@@ -58,6 +58,7 @@ pub async fn add_to_dictionary(
         }
         let guard = state.lock().map_err(|e| e.to_string())?;
         let root = &guard.as_ref().ok_or("Open a vault first")?.root;
+        super::vaults::validate(root)?;
         fs::create_dir_all(root.join(".threadmark")).map_err(|e| e.to_string())?;
         let path = dictionary(root)?;
         let previous = words(&path)?;

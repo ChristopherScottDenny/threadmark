@@ -12,7 +12,16 @@ with a blank chapter. Choose **Open vault** for a folder that already contains
 To create another vault while writing, choose **File → New Vault…** or
 search for **New vault** in the command palette.
 
-Threadmark reopens the last vault and its most recently modified chapter
+Search for **Switch vault** in the command palette to choose from your 20
+most recent vaults. Threadmark saves both panes before switching. If saving
+fails, the current vault stays open. **Rename** changes the display name on
+this device. **Show in folder** opens the folder in your file manager.
+If a folder has moved, choose **Locate…** to select its new location.
+**Remove from list** leaves all files on disk.
+
+Clear **Reopen last vault at startup** in the switcher or on the welcome
+screen to start at the picker. By default, Threadmark reopens the last
+vault and its most recently modified chapter
 or Story Bible file. Edits outside Threadmark count too. The local draft stays separate from your vault.
 
 To try a sample project, [install the CLI](https://christopherscottdenny.github.io/threadmark/cli/#installation)
@@ -159,7 +168,8 @@ description becomes its message body. Threadmark uses your Git identity,
 falling back to `Threadmark Writer <writer@threadmark.local>` if unavailable.
 
 The desktop revision includes Markdown files directly under `Chapters/`,
-`StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml`.
+`StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml` and
+`.threadmark/config.json`.
 It excludes the local draft, cache, and unrelated files. No push occurs.
 Finish staged or conflicting changes in Git before saving a revision.
 Use **Refresh** if files changed while you were writing the description.
