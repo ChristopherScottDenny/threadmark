@@ -4,6 +4,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     let disk = 'Original'
     let baseline = disk
+    let failNextSave = false
     let pauseSave = false
     let releaseSave: (() => void) | undefined
     const saves: string[] = []
@@ -20,6 +21,7 @@ test.beforeEach(async ({ page }) => {
       saves,
       properties,
       destroyed,
+      failSave() { failNextSave = true },
       holdSave() { pauseSave = true },
       finishSave() { pauseSave = false; releaseSave?.() },
       requestClose() {
@@ -59,6 +61,10 @@ test.beforeEach(async ({ page }) => {
           }
           if (command === 'save_file') {
             if (pauseSave) await new Promise<void>(resolve => { releaseSave = resolve })
+            if (failNextSave) {
+              failNextSave = false
+              throw 'Disk full'
+            }
             if (disk !== baseline) throw 'File changed on disk'
             saves.push(args.body)
             disk = baseline = args.body
@@ -69,6 +75,7 @@ test.beforeEach(async ({ page }) => {
             return { ...file(disk), frontmatter: args.frontmatter }
           }
           if (command === 'plugin:window|destroy') {
+            Object.assign(window, { diskAtClose: disk.trim() })
             destroyed.push(true)
             return
           }
@@ -148,6 +155,48 @@ test('a close request waits for an in-flight autosave', async ({ page }) => {
   await page.evaluate(() => Reflect.get(window, 'finishSave')())
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'destroyed').length)).toBe(1)
   expect(await page.evaluate(() => Reflect.get(window, 'saves'))).toHaveLength(1)
+})
+
+test('closing before autosave flushes the last keystrokes', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Last line')
+  await page.evaluate(() => Reflect.get(window, 'requestClose')())
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'diskAtClose'))).toBe('Last line')
+})
+
+test('close flushes edits made while the first write was pending', async ({ page }) => {
+  await page.evaluate(() => Reflect.get(window, 'holdSave')())
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('First')
+  await expect(page.locator('#file-status')).toHaveText('Saving…')
+  await page.keyboard.type(' and second')
+  await page.evaluate(() => {
+    Reflect.get(window, 'requestClose')()
+    Reflect.get(window, 'finishSave')()
+  })
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'diskAtClose'))).toBe('First and second')
+  expect(await page.evaluate(() => Reflect.get(window, 'saves').map((body: string) => body.trim())))
+    .toEqual(['First', 'First and second'])
+})
+
+test('failed close keeps prose editable and manual retry restores autosave', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Keep this')
+  await page.evaluate(() => {
+    Reflect.get(window, 'failSave')()
+    Reflect.get(window, 'requestClose')()
+  })
+  const status = page.locator('#file-status')
+  await expect(status).toContainText('Disk full')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Keep this')
+  await page.keyboard.type(' too')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(status).toHaveText('Saved')
+  await page.keyboard.type(' please')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saves').length)).toBe(2)
+  expect(await page.evaluate(() => Reflect.get(window, 'saves').map((body: string) => body.trim())))
+    .toEqual(['Keep this too', 'Keep this too please'])
+  expect(await page.evaluate(() => Reflect.get(window, 'destroyed'))).toEqual([])
 })
 
 test('sentence focus follows the replacement editor after external reload', async ({ page }) => {

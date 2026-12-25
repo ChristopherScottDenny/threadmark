@@ -753,3 +753,33 @@ fn watcher_filters_paths_before_dispatch() -> std::io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn missing_chapter_can_be_restored_retried_and_reopened() -> Result<(), Box<dyn std::error::Error>>
+{
+    let tmp = tempfile::tempdir()?;
+    let dir = tmp.path().join("Chapters");
+    fs::create_dir(&dir)?;
+    let path = dir.join("arrival.md");
+    let header = "---\ntitle: Arrival\ncustom: preserved\n---\n";
+    let original = format!("{header}Original");
+    fs::write(&path, &original)?;
+    let state = VaultState::default();
+    select_vault(&state, Some(tmp.path()))?;
+
+    let prose = "Zoë met [[Ada]].\n\n---\n\n**Home** at last.";
+    fs::remove_file(&path)?;
+    assert!(save_selected(&state, 0, prose).is_err());
+    assert!(!path.exists());
+
+    fs::write(&path, "Different draft")?;
+    assert!(save_selected(&state, 0, prose).is_err());
+    assert_eq!(fs::read_to_string(&path)?, "Different draft");
+
+    fs::write(&path, original)?;
+    save_selected(&state, 0, prose)?;
+    assert_eq!(fs::read_to_string(&path)?, format!("{header}{prose}"));
+    let reopened = read_vault(tmp.path())?;
+    assert_eq!(reopened.files[0].body, prose);
+    Ok(())
+}
