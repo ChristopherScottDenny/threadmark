@@ -52,6 +52,7 @@ The build rejects partial credential sets. Repository secrets are supplied only 
 
 - Do issue work on a dedicated feature branch; do not commit feature work directly to `main` or `develop`.
 - Open pull requests for review and CI before merging. Feature pull requests target `develop`.
+- Every pull request must pass the `CLAAssistant` check. Contributors sign by posting the exact phrase requested by the bot; signatures are stored on the unprotected `cla-signatures` branch. Keep that branch unprotected so the workflow can record signatures, and require `CLAAssistant` in branch protection for both `develop` and `main`.
 - Hotfix pull requests target `main`; afterwards open a back-merge pull request from `main` into `develop` so the branches stay in sync.
 - Keep each branch focused on one issue. Reference the related issue (`Closes`/`Fixes`/`Refs #N`) in the pull request. Release pull requests (`develop` → `main`) and Dependabot pull requests (`dependabot/*` → `develop`, same repository only) are exempt from the issue reference.
 - Before opening a pull request, fetch the target branch and run `scripts/pr-checklist.sh --base-ref origin/develop` for feature work or `scripts/pr-checklist.sh --base-ref origin/main` for a hotfix. Resolve failures and install required tools before opening the PR.
@@ -88,6 +89,7 @@ Required status checks (identical for `develop` and `main`):
 | `branch-policy` | `branch-policy.yml` |
 | `repo-hygiene` | `repo-hygiene.yml` |
 | `dependency-audit` | `dependency-audit.yml` |
+| `CLAAssistant` | `cla.yml` |
 
 Require `ci-success` rather than individual matrix jobs so the matrix can change without editing protection rules. `Cargo.lock` is committed and CI builds with `--locked`.
 

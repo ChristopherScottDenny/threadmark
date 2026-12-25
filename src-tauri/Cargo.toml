@@ -6,7 +6,7 @@ version = "0.1.0"
 edition = "2021"
 authors = ["Christopher Denny"]
 description = "A local-first Markdown writing studio"
-license = "MIT"
+license = "AGPL-3.0-only"
 publish = false
 
 [build-dependencies]
