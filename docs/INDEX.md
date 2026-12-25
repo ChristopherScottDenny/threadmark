@@ -10,6 +10,9 @@ revisions without uploading your manuscript.
 ## Get started
 
 - [Open a project and learn the writing workflow](/threadmark/writing/)
+- [Find a menu command or keyboard shortcut](/threadmark/writing/#find-a-command)
+- [Edit two files at once](/threadmark/writing/#edit-two-files-at-once)
+- [Recover from a save error](/threadmark/writing/#recover-from-a-save-error)
 - [Install and use the command-line tools](/threadmark/cli/)
 - [Explore the vault and frontmatter schema](/threadmark/schema/)
 

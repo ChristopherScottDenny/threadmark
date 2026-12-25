@@ -7,6 +7,7 @@ Threadmark is a local-first writing studio for novels. Your chapters, characters
 and places live in ordinary Markdown files you can open in any editor.
 
 - ✍️ Write scene by scene and navigate between scenes in a chapter.
+- 📖 Open two vault files side by side to check notes while writing.
 - 🎯 Track chapter word and reading-time goals.
 - 📚 Edit plain Markdown chapters and Story Bible sheets with YAML frontmatter.
 - 🕰️ Save local Git revisions and compare drafts against earlier versions.
@@ -17,7 +18,8 @@ and places live in ordinary Markdown files you can open in any editor.
 [Find a release](https://github.com/ChristopherScottDenny/threadmark/releases)
 or [run from source](docs/DEVELOPMENT.md#run-locally).
 The desktop editor is in development. Follow the [writer’s guide](docs/WRITING.md)
-to open a project or try a sample chapter.
+to open a project or try a sample chapter. See [Find a command](docs/WRITING.md#find-a-command)
+for the desktop menus and keyboard shortcuts.
 
 [Browse the documentation site](https://christopherscottdenny.github.io/threadmark/).
 

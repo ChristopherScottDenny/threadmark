@@ -8,11 +8,16 @@ description: Open a vault, write scenes, edit chapter properties, save revisions
 A **vault** is a folder containing your chapters and Story Bible. In the
 desktop app, choose **Create vault** and select an empty folder to start
 with a blank chapter. Choose **Open vault** for a folder that already contains
-`Chapters/` or `StoryBible/`. Both options are also under **More actions**.
-To create another vault while writing, choose **File → New Vault…** or
-search for **New vault** in the command palette.
+`Chapters/` or `StoryBible/`. While writing, use **File** or
+**More actions** (…) to choose **New vault** or **Open vault**.
 
-Search for **Switch vault** in the command palette to choose from your 20
+To try the editor without a project, choose **Continue with local draft**.
+Threadmark saves this draft on this device as you type. You can get back to
+it from a vault file with **File → Return to Draft**. To include the text in
+your vault and its revision history, copy it into a chapter and save.
+
+Choose **Switch vault** from **File**, **More actions**, or the command
+palette to see your 20
 most recent vaults. Threadmark saves both panes before switching. If saving
 fails, the current vault stays open. **Rename** changes the display name on
 this device. **Show in folder** opens the folder in your file manager.
@@ -22,7 +27,7 @@ If a folder has moved, choose **Locate…** to select its new location.
 Clear **Reopen last vault at startup** in the switcher or on the welcome
 screen to start at the picker. By default, Threadmark reopens the last
 vault and its most recently modified chapter
-or Story Bible file. Edits outside Threadmark count too. The local draft stays separate from your vault.
+or Story Bible file. Edits outside Threadmark count too.
 
 To try a sample project, [install the CLI](https://christopherscottdenny.github.io/threadmark/cli/#installation)
 and run the following command in a terminal.
@@ -35,17 +40,53 @@ Open `my-novel` in the desktop app. The sample chapter has two scenes,
 inline story beats, and goals of 3,000 words and 15 minutes of reading
 time. The command preserves existing files.
 
+## Find a command
+
+- **More actions** (…) in the header gives quick access to file commands,
+  revisions, settings, focus mode, and the light/dark switch.
+- **View → Command Palette** lets you search by name. Try `goal` in a chapter,
+  `diff` in a vault file, or `settings` anywhere. Use ↑ and ↓ to select a
+  result, Enter to run it, or Esc to close. Available commands depend on
+  the open document.
+- In the **desktop menu**, use **File** for vaults, files, revisions, and
+  settings, **Edit** for undo and redo, **Writing** for scene breaks, goals,
+  and chapter analysis, **Format** for text styles, and **View** for panels
+  and writing modes. **Help → Keyboard Shortcuts** lists shortcuts for the
+  current document.
+
+Use Cmd on macOS and Ctrl on Windows and Linux.
+
+| Action | Shortcut |
+| --- | --- |
+| Search commands | Cmd/Ctrl+Shift+P |
+| Open a vault | Cmd/Ctrl+O |
+| Switch files in a vault | Cmd/Ctrl+P |
+| Toggle the file explorer | Cmd/Ctrl+&#92; |
+| Save | Cmd/Ctrl+S |
+| Toggle focus mode | Cmd/Ctrl+Shift+F |
+| Toggle typewriter scrolling | Cmd/Ctrl+Shift+T |
+| Switch between light and dark | Cmd/Ctrl+Shift+D |
+
+## Start a chapter
+
+With a vault open, choose **File → New Chapter** or **New chapter** in the
+file explorer. At the end of a paragraph in a chapter, press Enter twice
+for a scene break. Press Enter a third time immediately to replace that
+break with a new chapter file. In a local draft, the third Enter inserts
+a chapter heading in the same draft.
+
 ## Edit two files at once
 
-Open a chapter or Story Bible file, then choose **Split view** in the toolbar
-or command palette. Pick a second file from the same vault. The editors
+In a vault with at least two files, open a chapter or Story Bible sheet.
+Choose **Split view** in the toolbar or command palette, or use
+**View → Toggle Split View**. Pick a second file from the same vault. The editors
 scroll independently and stack vertically in narrow windows.
 
 Click in either pane to make it active. The explorer, properties, word count,
 and revision history follow that pane. Opening a third file replaces the
 active file. Choosing a file already on screen focuses its pane.
 
-Autosave and **Save** cover both files. To return to one editor, click in
+Autosave and **Save file** cover both files. To return to one editor, click in
 the file you want to keep open and choose **Close other pane**.
 
 ## Write and save
@@ -55,17 +96,23 @@ edits. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
 Switching files also saves pending edits. Check the footer for save errors;
 automatic saving stops after an error until you save successfully.
 
-When an open file changes outside Threadmark, a clean document reloads
-automatically. If you have unsaved edits, Threadmark keeps them and reports
-the conflict instead of overwriting either version. Copy your edits before
-discarding them and reopening the file. A moved, deleted, unreadable, or
-invalid file is reported in the footer. Reopen the vault to discover files
-added or renamed outside Threadmark.
+### Recover from a save error
 
-The centered title shows the current document. Use the left and right
-sidebar icons for the explorer and properties. Open **More actions** (…)
-for file commands, Git review, and theme switching. Press **Cmd+Shift+P**
-on Mac or **Ctrl+Shift+P** elsewhere to search the command palette.
+If another app changes a file, Threadmark reloads it automatically when
+you have no pending edits. If your edits conflict with the disk version,
+Threadmark keeps your edits open and reports the conflict in the footer.
+
+1. Copy any unsaved prose and record pending property changes somewhere
+   safe. **In split view, do this for both panes.**
+2. For a temporary problem such as a disconnected drive, restore access
+   and try Cmd/Ctrl+S again.
+3. To use the version on disk, choose **Discard edits** in the footer and
+   confirm. This drops unsaved changes in **both panes** and returns you to
+   the local draft. Reopen the file and merge in any edits you kept.
+
+Reopen the vault to discover files added or renamed outside Threadmark.
+
+### Check history and progress
 
 Click **Saved** in the footer to see the current vault file’s Git revisions.
 Choose a revision to compare it with the current text. Autosaving a file
@@ -73,22 +120,22 @@ does not create a Git revision.
 
 Click the centered word count for estimated reading time and percentage
 complete for each chapter goal. Reading time rounds up to whole minutes.
-Reading speed comes
-from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
+Reading speed comes from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
 The header and footer fade as you type. Move the pointer to reveal them.
 
 ## Format your manuscript
 
 Select text to show **Bold**, **Italic**, **Strikethrough**, and **Link**.
 Type `/` in a blank paragraph for headings 1–3, quotes, lists, and scene
-breaks. Existing deeper headings remain readable. Use Cmd on macOS and
-Ctrl elsewhere.
+breaks. Existing deeper headings remain readable. Alt is Option on macOS.
 
 | Action | Markdown | Shortcut |
 | --- | --- | --- |
 | Italic | `*text*` | Cmd/Ctrl+I |
 | Bold | `**text**` | Cmd/Ctrl+B |
 | Strikethrough | `~~text~~` | Cmd/Ctrl+Shift+X |
+| Inline code | `` `text` `` | Cmd/Ctrl+E |
+| Paragraph | Plain text | Cmd/Ctrl+Alt+0 |
 | Blockquote | `> text` | Cmd/Ctrl+Shift+. |
 | Headings | `# `, `## `, `### ` | Cmd/Ctrl+Alt+1–3 |
 | Scene break | `---` on a new line | Enter twice |
@@ -141,7 +188,7 @@ saving or opening another file. Beat markers appear inline and do not add to the
 ## Document properties
 
 Open a chapter or Story Bible sheet and choose the right sidebar icon
-or **Toggle document properties** in the command palette. Edit chapter details, writing
+or **View → Toggle Document Properties**. Edit chapter details, writing
 goals and tags in the right sidebar. List fields take one entry per line.
 Open **Beats** to jump to a marker, edit its label or note, or remove it.
 **Add beat** inserts at the current paragraph, or just after it if it contains prose.
@@ -157,7 +204,7 @@ keep the original frontmatter formatting.
 ## Save a revision
 
 Choose **More actions → Save revision** or search for **commit** in the
-command palette. On macOS, **File → Save Revision** opens the same dialog.
+command palette. **File → Save Revision** opens the same dialog.
 Threadmark saves pending file and property edits before showing the changes.
 If the vault has no repository, **Start local history** initializes Git there.
 
@@ -182,7 +229,7 @@ including unsaved edits. The list follows first-parent history at the current
 path and collapses consecutive identical file versions.
 
 Red strikethrough shows the committed text and green shows the working text.
-Use **Previous** and **Next** to inspect Milkdown changes. **Keep** leaves
+Use **Previous** and **Next** to inspect each change. **Keep** leaves
 the working text intact. **Revert** marks a change for restoration from Git.
 Apply the selected reverts as one undoable edit, or press Escape to cancel.
 Unmarked changes stay as written. The usual save behavior preserves the
@@ -191,8 +238,7 @@ current YAML header. Review never checks out, stages or commits files.
 ## Check characters and places
 
 Open a chapter and select **Entities** in the right sidebar, then **Analyze
-chapter**. Alternatively, search for **Analyze chapter** in the command
-palette. This manual scan uses the current editor prose, including unsaved
+chapter**. You can also use **Writing → Analyze Chapter**. This manual scan uses the current editor prose, including unsaved
 changes, without sending YAML or Markdown formatting to the extractor.
 Results group known names and aliases from the Story Bible and list new
 discoveries with mention counts. Editing marks the previous results as
@@ -237,6 +283,9 @@ Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Right-click
 to edit the link or remove it while keeping the visible text.
 
 ## Writing preferences
+
+Choose **View → Toggle Focus Mode** to hide the surrounding controls and
+concentrate on the active pane. Press Esc to leave focus mode.
 
 Open **More actions → Settings** to change the focus highlight, choose a
 theme, adjust typography, or enable **Typewriter scrolling**. Press
