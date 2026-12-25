@@ -1,3 +1,4 @@
+import { commandGroups, mod, palette } from './commands'
 import { Appearance } from './Appearance'
 import { invoke } from '@tauri-apps/api/core'
 import { useState, useEffect, useMemo, useRef } from 'react'
@@ -27,20 +28,9 @@ function SidebarIcon({ right = false }) {
 
 export function WriterHeader({ split, canSplit, hasVault, file, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
-  const mac = /Mac/.test(navigator.platform)
-  const mod = mac ? '⌘' : 'Ctrl+'
-  const shift = mac ? '⇧' : 'Shift+'
-  const actions: [string, string, string?][] = [
-    ['palette', 'Command palette', mod + shift + 'P'],
-  ]
-  if (desktop) actions.push(['create', 'Create vault'], ['open', 'Open vault', mod + 'O'], ['files', 'Switch file', mod + 'P'])
-  actions.push(['save', 'Save', mod + 'S'])
-  if (hasVault) actions.push(['revision', 'Save revision…'])
-  if (file) actions.push(['diff', 'Review changes'], ['draft', 'Return to draft'])
-  if (desktop) actions.push(['model', 'Entity model settings'])
-  actions.push(['settings', 'Settings…'])
-  actions.push(['focus', 'Focus mode', mod + shift + 'F'])
-  actions.push(['theme', dark ? 'Light mode' : 'Dark mode', mod + shift + 'D'])
+  const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
+  const actions = [[palette], groups.File, groups.Settings,
+    groups.View.filter(([id]) => id === 'focus' || id === 'theme')]
 
   useEffect(() => {
     function focusFirst(event: Event) {
@@ -91,9 +81,9 @@ export function WriterHeader({ split, canSplit, hasVault, file, explorer, proper
           (i + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
         items[index].focus()
       }}>
-      {actions.map(([id, label, key]) => <button key={id} id={id === 'palette' ? 'commands' : id} onClick={() => run(id)}>
-        {label}{key && <kbd>{key}</kbd>}
-      </button>)}
+      {actions.map(group => <div key={group[0][0]}>{group.map(([id, label, key]) => <button key={id} id={id === 'palette' ? 'commands' : id} onClick={() => run(id)}>
+        {id === 'theme' ? (dark ? 'Light mode' : 'Dark mode') : label}{key && <kbd>{key}</kbd>}
+      </button>)}</div>)}
     </div>
   </header>
 }
