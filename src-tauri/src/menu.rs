@@ -1,12 +1,24 @@
 use tauri::{
-    menu::{Menu, MenuItem, MenuItemKind, Submenu},
+    menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu},
     AppHandle, Emitter, Wry,
 };
 
 pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
+    // Tauri omits File on Linux and View outside macOS.
+    #[cfg(target_os = "linux")]
+    menu.insert(&Submenu::new(app, "File", true)?, 0)?;
+    #[cfg(not(target_os = "macos"))]
+    menu.insert(&Submenu::new(app, "View", true)?, 2)?;
+    let separator = || PredefinedMenuItem::separator(app);
     let item = |id: &str, title: &str, shortcut: &str| {
-        MenuItem::with_id(app, format!("writer-{id}"), title, true, Some(shortcut))
+        MenuItem::with_id(
+            app,
+            format!("writer-{id}"),
+            title,
+            true,
+            cfg!(target_os = "macos").then_some(shortcut),
+        )
     };
     let action = |id: &str, title: &str| {
         MenuItem::with_id(app, format!("writer-{id}"), title, true, None::<&str>)
@@ -20,12 +32,20 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 &[
                     &action("create", "New Vault…")?,
                     &item("open", "Open Vault…", "Cmd+O")?,
+                    &action("vaults", "Switch Vault…")?,
+                    &separator()?,
                     &action("new-chapter", "New Chapter")?,
-                    &item("files", "Choose File…", "Cmd+P")?,
+                    &item("files", "Switch File…", "Cmd+P")?,
+                    &action("draft", "Return to Draft")?,
+                    &separator()?,
                     &item("save", "Save", "Cmd+S")?,
                     &action("revision", "Save Revision…")?,
                     &action("diff", "Review Changes…")?,
-                    &action("draft", "Return to Draft")?,
+                    &separator()?,
+                    &action("settings", "Settings…")?,
+                    &action("model", "Entity Model Settings…")?,
+                    #[cfg(not(target_os = "linux"))]
+                    &separator()?,
                 ],
                 0,
             )?,
@@ -43,13 +63,21 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             }
             "View" => sub.insert_items(
                 &[
+                    &item("palette", "Command Palette…", "Cmd+Shift+P")?,
+                    &separator()?,
                     &item("explorer", "Toggle File Explorer", "Cmd+Backslash")?,
                     &action("properties", "Toggle Document Properties")?,
-                    &item("palette", "Command Palette…", "Cmd+Shift+P")?,
+                    &action("split", "Toggle Split View")?,
+                    &separator()?,
+                    &item("focus", "Toggle Focus Mode", "Cmd+Shift+F")?,
+                    &item("typewriter", "Toggle Typewriter Scrolling", "Cmd+Shift+T")?,
                     &item("theme", "Toggle Dark Mode", "Cmd+Shift+D")?,
+                    #[cfg(target_os = "macos")]
+                    &separator()?,
                 ],
                 0,
             )?,
+            "Help" => sub.insert(&action("help", "Keyboard Shortcuts…")?, 0)?,
             _ => {}
         }
     }
@@ -61,8 +89,9 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &item("bold", "Bold", "Cmd+B")?,
             &item("italic", "Italic", "Cmd+I")?,
             &item("strike", "Strikethrough", "Cmd+Shift+X")?,
-            &item("quote", "Blockquote", "Cmd+Shift+Period")?,
             &item("code", "Inline Code", "Cmd+E")?,
+            &separator()?,
+            &item("quote", "Blockquote", "Cmd+Shift+Period")?,
             &item("0", "Paragraph", "Cmd+Alt+0")?,
         ],
     )?;
@@ -73,7 +102,19 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             &format!("Cmd+Alt+{level}"),
         )?)?;
     }
-    menu.insert(&format, 3)?;
+    let writing = Submenu::with_items(
+        app,
+        "Writing",
+        true,
+        &[
+            &action("scene", "Insert Scene Break")?,
+            &action("goal", "Set Word Goal")?,
+            &action("analyze", "Analyze Chapter")?,
+        ],
+    )?;
+    let position = if cfg!(target_os = "macos") { 3 } else { 2 };
+    menu.insert(&writing, position)?;
+    menu.insert(&format, position + 1)?;
     Ok(menu)
 }
 

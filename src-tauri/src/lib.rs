@@ -640,8 +640,7 @@ fn select_vault(
     Ok(Some(vault))
 }
 
-#[cfg(target_os = "macos")]
-pub mod macos;
+pub mod menu;
 
 fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
@@ -680,27 +679,9 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
 }
 
 pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
-    let builder = tauri::Builder::default();
-    #[cfg(target_os = "macos")]
-    let builder = builder.menu(macos::menu).on_menu_event(macos::handle);
-    #[cfg(not(target_os = "macos"))]
-    let builder = builder
-        .menu(|app| {
-            use tauri::menu::{Menu, MenuItem, Submenu};
-            let vault = MenuItem::with_id(app, "writer-create", "New Vault…", true, None::<&str>)?;
-            let new =
-                MenuItem::with_id(app, "writer-new-chapter", "New Chapter", true, None::<&str>)?;
-            let file = Submenu::with_items(app, "File", true, &[&vault, &new])?;
-            Menu::with_items(app, &[&file])
-        })
-        .on_menu_event(|app, event| {
-            use tauri::Emitter;
-            if let Some(action) = event.id().as_ref().strip_prefix("writer-") {
-                if let Err(error) = app.emit("writer-action", action) {
-                    eprintln!("Could not deliver menu action: {error}");
-                }
-            }
-        });
+    let builder = tauri::Builder::default()
+        .menu(menu::menu)
+        .on_menu_event(menu::handle);
     configure(builder)
         .setup(|app| {
             app.manage(LastVault(app.path().app_config_dir().ok()));

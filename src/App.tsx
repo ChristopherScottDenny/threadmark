@@ -26,7 +26,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'vaults' | 'split' | 'files' | 'palette' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [welcome, setWelcome] = useState(false)
@@ -376,8 +376,9 @@ export function App() {
         return transition(() => setModal('revision'))
       case 'diff': if (file.current) setModal('diff')
         return
-      case 'vaults': return setModal('vaults')
-      case 'palette': return setModal('palette')
+      case 'vaults':
+      case 'help':
+      case 'palette': return setModal(action)
       case 'theme': return toggleTheme()
       case 'explorer': return setVisible(value => !value)
       case 'create':
@@ -462,7 +463,7 @@ export function App() {
     {modal === 'revision' && vault && <SaveRevision vault={vault.name} inDraft={!current} close={close} />}
     {modal === 'split' && vault && <FilePicker vault={vault} exclude={current} error="" select={select} close={close} />}
     {modal === 'files' && <FilePicker vault={vault} error={pickerError} select={select} close={close} />}
-    {modal === 'palette' && <Palette split={split} canSplit={canSplit} hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
+    {(modal === 'palette' || modal === 'help') && <Palette showShortcuts={modal === 'help'} split={split} canSplit={canSplit} hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
       run={action => { flushSync(close); run(action) }} />}
     {vault && [left, right].map(target => target.current &&
       <InlineLinks key={`links-${target.index}:${editorVersion}`} editor={target.file}

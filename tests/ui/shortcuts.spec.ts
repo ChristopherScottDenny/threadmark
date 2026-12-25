@@ -173,3 +173,15 @@ test('editing a paragraph preserves neighboring Markdown verbatim', async ({ pag
   await expect.poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
     .toBe('## Opening\n\n_Unchanged_   text\n\nLast paragraph revised')
 })
+
+test('draft commands group writing preferences and omit vault-only actions', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await expect(page.locator('#command-typewriter .category')).toHaveText('View')
+  await expect(page.locator('#command-goal, #command-revision, #command-files')).toHaveCount(0)
+  await page.locator('#command-typewriter').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-settings').click()
+  await expect(page.getByLabel('Typewriter scrolling')).toBeChecked()
+})

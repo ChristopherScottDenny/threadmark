@@ -1,5 +1,5 @@
 #[cfg(target_os = "macos")]
-use threadmark_desktop::macos;
+use threadmark_desktop::menu;
 
 #[cfg(target_os = "macos")]
 fn main() -> tauri::Result<()> {
@@ -16,46 +16,64 @@ fn main() -> tauri::Result<()> {
         if let MenuItemKind::Submenu(submenu) = item {
             for entry in submenu.items()? {
                 if let Some(id) = entry.id().as_ref().strip_prefix("writer-") {
-                    actions.push(id.to_owned());
+                    actions.push((submenu.text()?, id.to_owned()));
                 }
             }
         }
     }
-    for id in [
-        "revision",
-        "diff",
-        "draft",
-        "properties",
-        "save",
-        "new-chapter",
-        "open",
-        "files",
-        "undo",
-        "redo",
-        "theme",
-        "explorer",
-        "palette",
-        "bold",
-        "italic",
-        "code",
-        "0",
-        "1",
-        "2",
-        "3",
-        "strike",
-        "quote",
-    ] {
-        assert!(actions.iter().any(|a| a == id), "missing {id}");
-    }
-    assert!(!actions
+    let expected: &[(&str, &[&str])] = &[
+        (
+            "File",
+            &[
+                "create",
+                "open",
+                "vaults",
+                "new-chapter",
+                "files",
+                "draft",
+                "save",
+                "revision",
+                "diff",
+                "settings",
+                "model",
+            ],
+        ),
+        ("Edit", &["undo", "redo"]),
+        ("Writing", &["scene", "goal", "analyze"]),
+        (
+            "Format",
+            &[
+                "bold", "italic", "strike", "code", "quote", "0", "1", "2", "3",
+            ],
+        ),
+        (
+            "View",
+            &[
+                "palette",
+                "explorer",
+                "properties",
+                "split",
+                "focus",
+                "typewriter",
+                "theme",
+            ],
+        ),
+        ("Help", &["help"]),
+    ];
+    let expected = expected
         .iter()
-        .any(|a| matches!(a.as_str(), "4" | "5" | "6")));
+        .flat_map(|(group, ids)| {
+            ids.iter()
+                .map(move |id| (group.to_string(), id.to_string()))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(actions, expected);
     let (sender, receiver) = std::sync::mpsc::channel();
     app.listen("writer-action", move |event| {
         sender.send(event.payload().to_owned()).expect("menu event");
     });
     for id in ["unrelated", "writer-palette"] {
-        macos::handle(app.handle(), MenuEvent { id: id.into() });
+        menu::handle(app.handle(), MenuEvent { id: id.into() });
     }
     assert_eq!(receiver.try_recv().expect("palette action"), r#""palette""#);
     assert!(receiver.try_recv().is_err());
