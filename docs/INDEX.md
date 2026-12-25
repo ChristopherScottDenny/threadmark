@@ -18,3 +18,7 @@ revisions without uploading your manuscript.
 Find a [Threadmark release on GitHub](https://github.com/ChristopherScottDenny/threadmark/releases),
 or follow the [developer guide](https://github.com/ChristopherScottDenny/threadmark/blob/develop/docs/DEVELOPMENT.md)
 to run it from source.
+
+## Support Threadmark
+
+If Threadmark helps you write, you can [support development on Ko-fi](https://ko-fi.com/christopherdenny).
