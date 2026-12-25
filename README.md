@@ -3,30 +3,69 @@
   Threadmark
 </h1>
 
-Threadmark is a local-first writing studio for novels. Your chapters, characters,
-and places live in ordinary Markdown files you can open in any editor.
+Threadmark is a local-first writing studio for novels. Keep your chapters,
+characters, and places together in a folder of Markdown files you can open
+in any editor.
 
-- ✍️ Write scene by scene and navigate between scenes in a chapter.
-- 📖 Open two vault files side by side to check notes while writing.
-- 🎯 Track chapter word and reading-time goals.
-- 📚 Edit plain Markdown chapters and Story Bible sheets with YAML frontmatter.
-- 🕰️ Save local Git revisions and compare drafts against earlier versions.
-- 🔒 Scan names and places on your computer, with no manuscript upload.
+[Writer’s guide](docs/WRITING.md) · [Documentation site](https://christopherscottdenny.github.io/threadmark/) · [Roadmap](docs/ROADMAP.md)
 
 ## Get started
 
-[Find a release](https://github.com/ChristopherScottDenny/threadmark/releases)
-or [run from source](docs/DEVELOPMENT.md#run-locally).
-The desktop editor is in development. Follow the [writer’s guide](docs/WRITING.md)
-to open a project or try a sample chapter. See [Find a command](docs/WRITING.md#find-a-command)
-for the desktop menus and keyboard shortcuts.
+The desktop editor is in development. Check [GitHub Releases](https://github.com/ChristopherScottDenny/threadmark/releases)
+for available builds or [run Threadmark from source](docs/DEVELOPMENT.md#run-locally).
 
-[Browse the documentation site](https://christopherscottdenny.github.io/threadmark/).
+1. Choose **Continue with local draft** to start writing right away, or
+   **Create vault** to start a novel in an empty folder.
+2. A new vault opens with a blank chapter. Write a paragraph, then press
+   Enter twice to start a new scene. Choose **New chapter** in the file
+   explorer when you’re ready for the next chapter.
+3. Open the [command palette](docs/WRITING.md#find-a-command) with
+   **Cmd+Shift+P** on macOS or **Ctrl+Shift+P** on Windows and Linux.
 
-[CLI guide](docs/CLI.md) · [Developer guide](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md)
+Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#open-a-project).
 
-Threadmark is licensed under the [GNU Affero General Public License v3.0 only](LICENSE).
-Contributions require agreement to the [Contributor License Agreement](CLA.md).
+## Writing with Threadmark
+
+| Task | What you can do |
+| --- | --- |
+| [Draft scenes](docs/WRITING.md#navigate-scenes) | Jump between scenes and track story beats within each chapter. |
+| [Keep notes in view](docs/WRITING.md#edit-two-files-at-once) | Open a Story Bible sheet beside your chapter or compare two chapters. |
+| [Track progress](docs/WRITING.md#document-properties) | Set word-count and reading-time goals for each chapter in YAML frontmatter. |
+| [Check characters and places](docs/WRITING.md#check-characters-and-places) | Find names and aliases on your computer without uploading your manuscript. |
+| [Review revisions](docs/WRITING.md#save-a-revision) | Save named local Git revisions, compare drafts, and restore individual edits. |
+
+For command-line workflows, see the [CLI guide](docs/CLI.md). The
+[vault schema](docs/SCHEMA.md) explains the folder layout, YAML fields, and
+links between files.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to report a bug, suggest a feature,
+or submit a change. The [developer guide](docs/DEVELOPMENT.md) covers setup
+and testing.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a
+vulnerability privately, follow the [security policy](SECURITY.md).
+
+## License
+
+Threadmark is licensed under the **GNU Affero General Public License,
+version 3 only** (`AGPL-3.0-only`). The [LICENSE](LICENSE) file contains the
+full terms. See [third-party notices](THIRD_PARTY_NOTICES.md) for additional
+licensing information about optional dependencies.
+
+### Why we use a Contributor License Agreement
+
+We’d like to keep the option of offering Threadmark through the Apple App
+Store someday. A future App Store build may need different distribution
+terms. The [Contributor License Agreement (CLA)](CLA.md) gives the maintainer
+permission to distribute contributions under the AGPL or other license terms,
+so we can explore that option without asking every contributor for permission
+again.
+
+You keep ownership of your contributions. The CLA does not change the
+AGPL license for the code in this repository. If you submit a pull request,
+follow the CLA bot’s instructions to sign.
 
 ## Support Threadmark
 
