@@ -12,6 +12,10 @@ export function title(file: VaultFile) {
 }
 
 interface Props {
+  panel: React.ReactNode
+  searching: boolean
+  browse: () => void
+  search: () => void
   vault: VaultSnapshot | null
   active?: VaultFile
   createChapter: () => void
@@ -21,7 +25,7 @@ interface Props {
   select: (file: VaultFile) => void
 }
 
-function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'visible' | 'createChapter'>) {
+function Tree({ vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'vault' | 'active' | 'select' | 'sceneCount' | 'jumpToScene'>) {
   const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
   if (!vault.files.length) return <>No Markdown files found.</>
@@ -68,7 +72,7 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'v
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ createChapter, vault, visible, active, select, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ panel, searching, browse, search, createChapter, vault, visible, active, select, sceneCount, jumpToScene }: Props) {
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -80,19 +84,26 @@ export const Explorer = memo(function Explorer({ createChapter, vault, visible, 
   }
 
   useLayoutEffect(() => {
-    if (!visible || !active) return
+    if (searching || !visible || !active) return
     const button = pane.current?.querySelector('[aria-current]')
     if (!button) return
     for (let node = button.closest('details'); node; node = node.parentElement?.closest('details') ?? null) {
       node.open = true
     }
     button.scrollIntoView({ block: 'nearest' })
-  }, [active, visible])
+  }, [active, visible, searching])
 
   return <aside ref={pane} id="explorer" aria-label="File explorer" hidden={!visible}
     style={{ '--width': width + 'px' } as CSSProperties}>
-    <h2>{vault?.name ?? 'File explorer'}</h2>
-    <nav aria-label="Vault files">
+    <div>
+      <h2>{vault?.name ?? 'File explorer'}</h2>
+      {vault && <div className="sidebar-switch">
+        <button aria-pressed={!searching} onClick={browse}>Explorer</button>
+        <button aria-pressed={searching} onClick={search}>Search</button>
+      </div>}
+    </div>
+    {panel}
+    <nav aria-label="Vault files" hidden={searching}>
       {vault && <button onClick={createChapter}>New chapter</button>}
       <Tree vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing

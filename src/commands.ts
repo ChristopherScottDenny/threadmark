@@ -19,6 +19,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   const file: Entry[] = []
   if (desktop) file.push(['create', 'New vault…'], ['open', 'Open vault…', mod+'O'], ['vaults', 'Switch vault…'])
   if (hasVault) file.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''], ['files', 'Switch file…', mod+'P'])
+  if (hasVault) file.push(['search', 'Search entire vault', mod+shift+'F'], ['search-selection', 'Search for selected text'])
   if (inFile) file.push(['draft', 'Return to draft'])
   file.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
   if (hasVault) file.push(['revision', 'Save revision…'])
@@ -32,7 +33,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (desktop) view.push(['explorer', 'Toggle file explorer', mod+'\\'])
   if (inFile) view.push(['properties', 'Toggle document properties'])
   if (inFile && canSplit) view.push(['split', split ? 'Close other pane' : 'Split view'])
-  view.push(['focus', 'Toggle focus mode', mod+shift+'F'],
+  view.push(['focus', 'Toggle focus mode', mod+shift+'J'],
     ['typewriter', 'Toggle typewriter scrolling', mod+shift+'T'],
     ['theme', 'Toggle dark mode', mod+shift+'D'])
 

@@ -902,3 +902,43 @@ fn offline_story_bible_round_trip() -> Result<(), Box<dyn std::error::Error>> {
     }
     Ok(())
 }
+
+#[test]
+fn search_ipc_filters_saved_and_live_chapters() -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let app = analysis::tests::mock_download(configure(mock_builder()), root)
+        .build(mock_context(noop_assets()))?;
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
+    let path = "Chapters/chapter-001.md";
+    *app.state::<VaultState>().lock().expect("state") = Some(create_vault(root)?);
+    fs::write(
+        root.join(path),
+        "---\ntags: [Car]\n---\nThe **door** slammed.",
+    )?;
+    fs::write(root.join("Chapters/other.md"), "The door slammed.")?;
+    test_command(&window, "editor_index", json!({}))?;
+    let search = |drafts| {
+        test_command(
+            &window,
+            "search_vault",
+            json!({"request":{
+                "query":"tag: Car AND “door slammed”","scope":"","case_sensitive":false,
+                "whole_word":true,"fuzzy":false,"drafts":drafts
+            }}),
+        )
+    };
+    let rows = search(json!([]))?;
+    assert_eq!(
+        rows,
+        json!([{"path":path,"passages":[{"ordinal":0,"text":"The door slammed.","ranges":[[4,16]]}]}])
+    );
+    assert_eq!(
+        search(json!([{"path":path,"body":"Quiet","frontmatter":"tags: [Car]"}]))?,
+        json!([])
+    );
+    assert_eq!(search(json!([]))?, rows);
+    Ok(())
+}

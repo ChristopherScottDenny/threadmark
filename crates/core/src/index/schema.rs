@@ -3,7 +3,7 @@
 pub use crate::normalize::NORMALIZATION_VERSION;
 
 /// Physical schema version of `index.sqlite`.
-pub const SCHEMA_VERSION: u32 = 3;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// Version of link/frontmatter/correction extraction semantics.
 pub const PARSER_VERSION: u32 = 1;
@@ -27,6 +27,20 @@ CREATE TABLE documents (
     scanned INTEGER NOT NULL DEFAULT 0,
     fingerprint TEXT NOT NULL
 );
+CREATE TABLE paragraphs (
+    id INTEGER PRIMARY KEY,
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    ordinal INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    UNIQUE(document_id, ordinal)
+);
+CREATE VIRTUAL TABLE prose USING fts5(body, content='paragraphs', content_rowid='id', tokenize='trigram');
+CREATE TRIGGER prose_insert AFTER INSERT ON paragraphs BEGIN
+    INSERT INTO prose(rowid,body) VALUES(new.id,new.body);
+END;
+CREATE TRIGGER prose_delete AFTER DELETE ON paragraphs BEGIN
+    INSERT INTO prose(prose,rowid,body) VALUES('delete',old.id,old.body);
+END;
 CREATE TABLE entities (
     id INTEGER PRIMARY KEY,
     canonical_name TEXT NOT NULL UNIQUE,

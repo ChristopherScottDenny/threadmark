@@ -141,3 +141,29 @@ export type RegistryAction =
   | { action: 'reopen', enabled: boolean }
   | { action: 'rename', path: string, name: string }
   | { action: 'remove' | 'reveal', path: string }
+
+export interface SearchDraft {
+  path: string
+  frontmatter: string
+  body: string
+}
+
+export interface SearchRequest {
+  query: string
+  scope: string
+  case_sensitive: boolean
+  whole_word: boolean
+  fuzzy: boolean
+  drafts: SearchDraft[]
+}
+
+export interface Passage {
+  ordinal: number
+  text: string
+  ranges: [number, number][]
+}
+
+export interface SearchFile {
+  path: string
+  passages: Passage[]
+}

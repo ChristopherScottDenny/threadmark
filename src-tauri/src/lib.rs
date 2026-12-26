@@ -656,6 +656,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             proofing::ignore_lint,
             proofing::add_to_dictionary,
             database::editor_index,
+            database::search_vault,
             database::rebuild_db_index,
             database::get_db_status,
             analysis::model_status,

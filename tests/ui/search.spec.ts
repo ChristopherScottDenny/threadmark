@@ -1,0 +1,97 @@
+import { expect, test } from './fixture'
+import type { SearchRequest } from '../../src/types/vault'
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const files = [
+      { path: 'Chapters/a.md', navigation: { title: 'First', position: 1 }, words: 2, frontmatter: '', body: 'Quiet night' },
+      { path: 'Chapters/b.md', navigation: { title: 'Second', position: 2 }, words: 4,
+        frontmatter: 'tags: [Car]', body: '**door** slammed. door slammed.' },
+    ]
+    const requests: SearchRequest[] = []
+    Object.assign(window, { isTauri: true, requests, __TAURI_INTERNALS__: {
+      metadata: { currentWindow: { label: 'main' } }, transformCallback: () => 1,
+      async invoke(command: string, args: {request: SearchRequest}) {
+        if (command === 'restore_vault') return { name: 'Novel', files, resume_index: 0, wpm: 180 }
+        if (command === 'editor_index') return { entities: [], skipped: [] }
+        if (command === 'save_file') throw 'Save blocked'
+        if (command === 'search_vault') {
+          const r = args.request
+          requests.push(r)
+          if (r.query === 'slow') { await new Promise(resolve => setTimeout(resolve, 800)); return [] }
+          if (r.query === 'tag:') throw 'Enter a word or field value'
+          if (r.query === 'tag:Car') return [{ path: files[1].path, passages: [] }]
+          if (r.scope === 'StoryBible/') return []
+          return [{ path: files[1].path, passages: [{ ordinal: 0, text: 'door slammed. door slammed.', ranges: [[0,12],[14,26]] }] }]
+        }
+        return null
+      },
+    } })
+  })
+  await page.goto('/')
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+})
+
+test('search from the keyboard, select a repeated phrase, and keep the query across tabs', async ({page}) => {
+  const kb = page.keyboard
+  await kb.press('ControlOrMeta+Shift+f')
+  const input = page.getByLabel('Search vault', { exact: true })
+  await expect(input).toBeFocused()
+  await input.fill('slow')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').some((r: SearchRequest) => r.query === 'slow'))).toBe(true)
+  const query = 'tag: Car AND “door slammed”'
+  await input.fill(query)
+  await expect(page.locator('.passage mark')).toHaveCount(2)
+  await page.waitForTimeout(850)
+  await expect(page.locator('.vault-search')).toContainText('2 matches in 1 file')
+  await kb.press('ArrowDown')
+  await kb.press('ArrowDown')
+  await expect(page.locator('.passage').last()).toBeFocused()
+  await kb.press('Enter')
+  await expect(page.locator('#document-title')).toContainText('Second')
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('door slammed')
+  expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(10)
+  await page.getByRole('button', { name: 'Explorer', exact: true }).click()
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(input).toHaveValue(query)
+  await page.getByLabel('Search scope').selectOption('StoryBible/')
+  await expect(page.locator('.vault-search')).toContainText('No matches')
+  await input.fill('tag:')
+  await expect(page.locator('.vault-search')).toContainText('Enter a word')
+})
+
+test('split view reuses the matching pane and protects unsaved changes', async ({page}) => {
+  await page.getByRole('button', {name:'Split view', exact:true}).click()
+  await page.getByRole('button', {name:'Chapters/b.md'}).click()
+  await expect(page.locator('#preview .ProseMirror')).toContainText('door')
+  await page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible').click()
+  await page.keyboard.press('ControlOrMeta+Shift+f')
+  const input = page.getByLabel('Search vault', {exact:true})
+  await input.fill('door')
+  await page.locator('.passage').first().click()
+  await expect(page.locator('#document-title')).toContainText('Second')
+  await expect(page.locator('.pane-title')).toHaveCount(2)
+  await page.keyboard.type('new phrase')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window,'requests').at(-1)?.drafts[0]?.body)).toContain('new phrase')
+  await input.fill('tag:Car')
+  await page.locator('.file-match').click()
+  await expect(page.locator('#file-status')).toContainText('Save blocked')
+  await expect(page.locator('#preview .ProseMirror')).toContainText('new phrase')
+})
+
+test('palette quotes selected text and search controls reach the backend', async ({page}) => {
+  const kb = page.keyboard
+  await kb.press('ControlOrMeta+a')
+  await kb.press('ControlOrMeta+Shift+p')
+  await page.getByLabel('Search commands').fill('Search for selected text')
+  await kb.press('Enter')
+  const input = page.getByLabel('Search vault', {exact:true})
+  await expect(input).toHaveValue('"Quiet night"')
+  await input.fill('tag:')
+  await expect(page.locator('#query-options option')).toHaveAttribute('value', 'tag:Car')
+  await input.fill('slamed')
+  for (const name of ['Match case','Whole words','Fuzzy']) await page.getByRole('button', {name, exact:true}).click()
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').at(-1))).toMatchObject({
+    query:'slamed', case_sensitive:true, whole_word:true, fuzzy:true,
+  })
+})

@@ -154,7 +154,7 @@ test('sentence focus keeps the opening letter at full contrast', async ({ page }
   const editor = page.locator('#writing .ProseMirror')
   await editor.click()
   await page.keyboard.insertText('Hello there. Another sentence.')
-  await page.keyboard.press('Control+Shift+f')
+  await page.keyboard.press('Control+Shift+j')
   const paragraph = editor.locator('p').first()
 
   await page.getByRole('combobox', { name: 'Highlight' }).selectOption('sentence')
@@ -192,7 +192,7 @@ test('focus mode hides the floating paragraph handle until exit', async ({ page 
   const handle = page.locator('#writing .milkdown-block-handle')
   await paragraph.hover()
   await expect(handle).toBeVisible()
-  await page.keyboard.press('Control+Shift+f')
+  await page.keyboard.press('Control+Shift+j')
   await paragraph.hover()
   await expect(handle).toBeHidden()
   await page.keyboard.press('Escape')

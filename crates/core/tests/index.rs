@@ -421,3 +421,151 @@ fn appearances_track_saved_scenes_aliases_and_prose_edits() {
         .appearances
         .is_empty());
 }
+
+use threadmark_core::index::search::{search, Draft, Request};
+fn request(query: &str) -> Request {
+    Request {
+        query: query.into(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn paragraph_search_rebuild_and_refresh() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    let name = "Chapters/one.md";
+    write(root,name,"---\ntags: [Car]\npov: Rosa\n---\n🚪 The **door** slammed. The door slammed.\n\n[[Person|Rosa]] likes [tea](https://hidden.example) and café.\n\nThe door\n\nslammed.");
+    write(
+        root,
+        "Chapters/two.md",
+        "---\ntags: [Carpet]\n---\nThe door slammed.",
+    );
+    index::ensure(root).unwrap();
+    let q = request("tag: Car AND “door slammed”");
+    let hits = search(root, &q).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].passages.len(), 1);
+    assert_eq!(hits[0].passages[0].ranges, [(7, 19), (25, 37)]);
+    for word in [
+        "Person",
+        "hidden.example",
+        "tags:Carpet AND \"door slammed.\" AND missing",
+        "\"door slammed. Rosa\"",
+    ] {
+        assert!(search(root, &request(word)).unwrap().is_empty(), "{word}");
+    }
+    for word in [
+        "\"Rosa likes tea\"",
+        "CAFÉ",
+        "fé.",
+        "\"door slamed\"~ AND tag:Car",
+        "(tag:Car OR tag:Boat) NOT pov:Jay",
+        "tag:Car AND or",
+    ] {
+        assert_eq!(search(root, &request(word)).unwrap().len(), 1, "{word}");
+    }
+    let mut exact = request("Door");
+    exact.case_sensitive = true;
+    assert!(search(root, &exact).unwrap().is_empty());
+    let mut whole = request("oor");
+    whole.whole_word = true;
+    assert!(search(root, &whole).unwrap().is_empty());
+    let db = rusqlite::Connection::open(root.join(index::CACHE_PATH)).unwrap();
+    db.execute("UPDATE meta SET value='3' WHERE key='schema_version'", [])
+        .unwrap();
+    drop(db);
+    assert!(matches!(
+        index::ensure(root).unwrap(),
+        Ensured::Rebuilt { .. }
+    ));
+    assert_eq!(hits, search(root, &q).unwrap());
+    write(root, name, "Changed paragraph");
+    fs::rename(root.join("Chapters/two.md"), root.join("Chapters/three.md")).unwrap();
+    index::refresh_editor(root).unwrap();
+    assert!(search(root, &q).unwrap().is_empty());
+    assert_eq!(
+        search(root, &request("door")).unwrap()[0].path,
+        "Chapters/three.md"
+    );
+    let changed = search(root, &request("changed")).unwrap();
+    assert_eq!(changed.len(), 1);
+    index::rebuild(root).unwrap();
+    assert_eq!(changed, search(root, &request("changed")).unwrap());
+    fs::remove_file(root.join(name)).unwrap();
+    index::refresh_editor(root).unwrap();
+    assert!(search(root, &request("changed")).unwrap().is_empty());
+}
+
+#[test]
+fn live_search_overrides_saved_rows_without_persisting() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    write(root, "Chapters/a.md", "old");
+    write(root, "StoryBible/b.md", "old");
+    index::refresh_editor(root).unwrap();
+    let mut q = request("old");
+    q.drafts = ["Chapters/a.md", "StoryBible/b.md"]
+        .map(|path| Draft {
+            path: path.into(),
+            frontmatter: "tags: [Car]".into(),
+            body: "new".into(),
+        })
+        .into();
+    assert!(search(root, &q).unwrap().is_empty());
+    q.query = "tag:Car AND new".into();
+    assert_eq!(search(root, &q).unwrap().len(), 2);
+    q.scope = "StoryBible/".into();
+    assert_eq!(search(root, &q).unwrap().len(), 1);
+    assert_eq!(search(root, &request("old")).unwrap().len(), 2);
+    for invalid in ["tag:", "(door", "door AND", "\"open"] {
+        assert!(search(root, &request(invalid)).is_err());
+    }
+}
+
+#[test]
+#[ignore = "manual search timings"]
+fn benchmark_vault_search() {
+    use std::time::Instant;
+    let dir = TestDir::new();
+    let root = &dir.0;
+    let chapter = "The door slammed as she ran down the stairs into the garden.\n\n".repeat(100);
+    for n in 0..100 {
+        write(root, &format!("Chapters/{n}.md"), &chapter);
+    }
+    let start = Instant::now();
+    index::rebuild(root).unwrap();
+    let rebuild = start.elapsed();
+    index::refresh_editor(root).unwrap();
+    write(root, "Chapters/1.md", &format!("{chapter}\nEnd."));
+    let start = Instant::now();
+    index::refresh_editor(root).unwrap();
+    let refresh = start.elapsed();
+    let start = Instant::now();
+    for _ in 0..10 {
+        assert_eq!(search(root, &request("door")).unwrap().len(), 100);
+    }
+    eprintln!(
+        "rebuild {rebuild:?}, refresh {refresh:?}, search {:?}",
+        start.elapsed() / 10
+    );
+}
+
+#[test]
+fn search_uses_visible_captions_and_literal_punctuation() {
+    let dir = TestDir::new();
+    write(
+        &dir.0,
+        "Chapters/scene.md",
+        r#"[[Ada#private]] met [[Location| The Harbor ]] and said "go!"."#,
+    );
+    index::refresh_editor(&dir.0).unwrap();
+    let rows = search(&dir.0, &request(r#""Ada met The Harbor" AND "\"go!\"""#)).unwrap();
+    assert_eq!(
+        rows[0].passages[0].text,
+        r#"Ada met The Harbor and said "go!"."#
+    );
+    assert!(search(&dir.0, &request("private OR Location"))
+        .unwrap()
+        .is_empty());
+}

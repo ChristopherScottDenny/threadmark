@@ -36,6 +36,8 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &separator()?,
                     &action("new-chapter", "New Chapter")?,
                     &item("files", "Switch File…", "Cmd+P")?,
+                    &item("search", "Search Entire Vault…", "Cmd+Shift+F")?,
+                    &action("search-selection", "Search for Selected Text")?,
                     &action("draft", "Return to Draft")?,
                     &separator()?,
                     &item("save", "Save", "Cmd+S")?,
@@ -69,7 +71,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &action("properties", "Toggle Document Properties")?,
                     &action("split", "Toggle Split View")?,
                     &separator()?,
-                    &item("focus", "Toggle Focus Mode", "Cmd+Shift+F")?,
+                    &item("focus", "Toggle Focus Mode", "Cmd+Shift+J")?,
                     &item("typewriter", "Toggle Typewriter Scrolling", "Cmd+Shift+T")?,
                     &item("theme", "Toggle Dark Mode", "Cmd+Shift+D")?,
                     #[cfg(target_os = "macos")]

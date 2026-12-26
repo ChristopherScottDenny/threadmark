@@ -59,18 +59,7 @@ pub fn rebuild_editor(root: &Path) -> Result<EditorIndex> {
 }
 
 fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
-    for path in [
-        ".gitignore",
-        ".threadmark",
-        CACHE_PATH,
-        ".threadmark/index.sqlite-journal",
-        ".threadmark/index.sqlite-wal",
-        ".threadmark/index.sqlite-shm",
-    ] {
-        if root.join(path).is_symlink() {
-            return Err(ThreadmarkError::Cache(format!("Linked cache path: {path}")));
-        }
-    }
+    validate_cache(root)?;
     if rebuild {
         super::rebuild(root)?;
     } else {
@@ -148,6 +137,8 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
             ],
             |r| r.get(0),
         )?;
+        tx.execute("DELETE FROM paragraphs WHERE document_id=?", [id])?;
+        store::write_paragraphs(&tx, id, &doc.paragraphs)?;
         tx.execute("DELETE FROM tags WHERE document_id=?", [id])?;
         for tag in tags {
             tx.execute("INSERT OR IGNORE INTO tags VALUES(?,?)", params![id, tag])?;
@@ -278,4 +269,20 @@ fn query(db: &Connection) -> Result<Vec<EditorEntity>> {
         }
     }
     Ok(entities.into_values().collect())
+}
+
+pub(super) fn validate_cache(root: &Path) -> Result<()> {
+    for path in [
+        ".gitignore",
+        ".threadmark",
+        CACHE_PATH,
+        ".threadmark/index.sqlite-journal",
+        ".threadmark/index.sqlite-wal",
+        ".threadmark/index.sqlite-shm",
+    ] {
+        if root.join(path).is_symlink() {
+            return Err(ThreadmarkError::Cache(format!("Linked cache path: {path}")));
+        }
+    }
+    Ok(())
 }

@@ -1,3 +1,4 @@
+import { Search, jumpToSearch, type SearchHit } from './Search'
 import { Appearances } from './Appearances'
 import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
@@ -104,7 +105,13 @@ export function App() {
   const busy = locked || autosaving || refreshing.length > 0
   const [externalSignal, setExternalSignal] = useState(0)
   const catalog = useVaultLinks(vault, externalSignal, vaultSession)
-  const pendingLink = useRef<Backlink | Appearance | null>(null)
+  const [search, setSearch] = useState<{ seed?: string } | null>(null)
+  const pendingLink = useRef<Backlink | Appearance | SearchHit | null>(null)
+  const jump = useCallback((editor: EditorHandle, entry: VaultFile, link: Backlink | Appearance | SearchHit) => {
+    if ('passage' in link) {
+      if (!jumpToSearch(editor, link)) setError('The passage changed. Search again to locate it.')
+    } else jumpToLink(editor, entry, link)
+  }, [])
   const [pendingClose, setPendingClose] = useState(false)
   const processedSignal = useRef(0)
   const operation = useRef(false)
@@ -276,11 +283,11 @@ export function App() {
     const link = pendingLink.current
     if (link && link.path === current?.path && file.current) {
       pendingLink.current = null
-      jumpToLink(file.current, current, link)
+      jump(file.current, current, link)
     }
   }, [editorVersion, current])
 
-  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance) => {
+  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit) => {
     if (!vault) return
     void transition(async () => {
       if (index === null) draftScroll.current = left.scroll.current!.scrollTop
@@ -291,11 +298,11 @@ export function App() {
       if (refreshed) replace(next, refreshed)
       if (switchPane) setRightActive(!rightActive)
       pendingLink.current = link ?? null
-      if (link && !link.line) { setProperties(true); setEntities(false) }
+      if (link && 'line' in link && !link.line) { setProperties(true); setEntities(false) }
       if (next !== target.index || refreshed) target.open(next, refreshed ?? entry)
       else if (link && target.file.current) {
         pendingLink.current = null
-        jumpToLink(target.file.current, entry, link)
+        jump(target.file.current, entry, link)
       }
       setModal(null)
       if (matchMedia('(max-width: 680px)').matches) setVisible(false)
@@ -313,6 +320,7 @@ export function App() {
     right.open(null)
     setRightActive(false)
     left.open(next, next === null ? undefined : result.files[next])
+    setSearch(null)
     setVaultSession(id => id + 1)
     setVault(result)
     setWelcome(false)
@@ -397,6 +405,21 @@ export function App() {
       case 'vaults':
       case 'help':
       case 'palette': return setModal(action)
+      case 'search':
+      case 'search-selection': {
+        if (!vault) return setError('Open a vault to search.')
+        let seed: string | undefined
+        if (action === 'search-selection') {
+          const state = active.current?.view.state
+          const text = state?.doc.textBetween(state.selection.from, state.selection.to, ' ', ' ')
+          if (!text) return setError('Select some text to search for.')
+          seed = JSON.stringify(text)
+        }
+        setFocused(false)
+        setVisible(true)
+        setSearch({ seed })
+        return
+      }
       case 'theme': return toggleTheme()
       case 'explorer': return setVisible(value => !value)
       case 'create':
@@ -524,7 +547,9 @@ export function App() {
     {current && <LinkCompletion key={`${index}:${editorVersion}`} editor={file} entities={catalog.entities} />}
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     <div id="workspace">
-      {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
+      {desktop && <Explorer searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
+        panel={vault && <Search key={vaultSession} left={left} right={right} files={vault.files}
+          refresh={catalog.snapshot} launch={search} go={select} />} createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       {[left, right].map((target, side) => {
         const entry = target.current

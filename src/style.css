@@ -624,3 +624,24 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .appearances input { margin-block: 10px }
 .appearances button { display: block; width: 100%; text-align: left; white-space: normal; padding: 8px; margin-block: 5px }
 .appearances button small { display: block; margin-bottom: 4px }
+
+#explorer .sidebar-switch, #explorer .search-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+#explorer .sidebar-switch { margin: 0 10px 12px; border-bottom: 1px solid #8884; padding-bottom: 6px }
+#explorer .sidebar-switch button, #explorer .search-options button {
+  width: auto;
+  justify-content: center;
+  flex: auto;
+  padding: 5px;
+  font-size: 12px;
+}
+#explorer button[aria-pressed=true] { background: #729c9140; font-weight: 600 }
+.vault-search:not([hidden]) { display: flex; flex-direction: column; min-height: 0; padding: 0 10px; gap: 8px; overflow: auto }
+.vault-search select { font: inherit; background: transparent; color: inherit; border: 1px solid #8886; border-radius: 5px; padding: 5px }
+.vault-search p { margin: 2px 4px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere }
+.search-results { overflow: auto; min-height: 72px; overflow-wrap: anywhere }
+#explorer .search-results button.passage { display: block; font-size: 13px; line-height: 1.55; margin-bottom: 4px }
+.search-results mark { background: #edb73f65; color: inherit; border-radius: 2px }

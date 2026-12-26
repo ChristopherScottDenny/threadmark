@@ -262,6 +262,8 @@ so identical sources give identical content (only `last_rebuild_unix` differs).
 meta(key PRIMARY KEY, value)   -- schema_version, indexer_version, parser_version,
                                -- normalization_version, last_rebuild_unix
 documents(id PRIMARY KEY, path UNIQUE, title, frontmatter_json, input_json, fingerprint, scanned)
+paragraphs(id PRIMARY KEY, document_id -> documents, ordinal, body)
+prose(body)  -- FTS5 over paragraphs
 entities(id PRIMARY KEY, canonical_name UNIQUE, display_name, kind,
          kind_source CHECK IN ('discovered','correction'))
 entity_aliases(alias_key PRIMARY KEY, entity_id -> entities, alias_display)
@@ -275,6 +277,14 @@ conflicts(entity_key, field, document_path, value)
 `fingerprint` is an FNV-1a 64-bit hex digest of the file bytes (change
 detection only). `frontmatter_json` is the frontmatter as JSON with sorted keys.
 The full DDL is in `crates/core/src/index/schema.rs`.
+
+Schema version 4 adds `paragraphs(id, document_id, ordinal, body)` and the
+external-content FTS5 table `prose`. Each nonempty rendered text block has
+a zero-based ordinal within its file. The trigram tokenizer supports substring
+queries. Inserts and cascading deletes update FTS through triggers in the
+same transaction. Refresh replaces a changed file’s paragraphs as a unit.
+Unsaved editor overrides remain in memory. Search verifies literal ranges
+against visible text and reports UTF-16 offsets to the editor.
 
 Schema version 3 adds saved chapter appearances. The editor populates these
 on first refresh after a rebuild, including for chapters with zero matches.

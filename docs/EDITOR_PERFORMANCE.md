@@ -101,3 +101,19 @@ dictionary-only operation with networking disabled, then check GLiNER with
 installed assets. Confirm that live recognition preserves selection, undo,
 autosave and external reload in both panes. These native and model checks
 remain separate from the automated results above.
+
+## Vault search
+
+Run the offline benchmark with a temporary vault from the repository root.
+
+```sh
+cargo test --release -p threadmark-core --test index benchmark_vault_search -- --ignored --nocapture
+```
+
+A local macOS run with 100 chapters of 100 identical 12-word paragraphs
+(120,000 words) took 338 ms to rebuild and validate the SQLite cache and
+32 ms to refresh after changing one chapter. Searching for `door` matched
+all 10,000 paragraphs and averaged 10.3 ms across ten queries. The timer
+includes opening the database and building results with UTF-16 ranges.
+It excludes Tauri serialization, input debounce and sidebar rendering.
+These numbers describe a synthetic workload on one machine.

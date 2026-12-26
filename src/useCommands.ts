@@ -7,7 +7,7 @@ export const desktop = isTauri()
 
 const shortcuts: Record<string, string> = { s: 'save' }
 if (desktop) Object.assign(shortcuts, { o: 'open', p: 'files', '\\': 'explorer' })
-const shifted: Record<string, string> = { t: 'typewriter', f: 'focus', d: 'theme', p: 'palette' }
+const shifted: Record<string, string> = { t: 'typewriter', f: 'search', j: 'focus', d: 'theme', p: 'palette' }
 
 export function useCommands(run: (action: string) => void, onClose: () => void, onError: (error: string) => void) {
   const command = useEffectEvent(run)
