@@ -7,7 +7,7 @@ Threadmark is a local-first writing studio for novels. Keep your chapters,
 characters, and places together in a folder of Markdown files you can open
 in any editor.
 
-[Writer’s guide](docs/WRITING.md) · [Documentation site](https://christopherscottdenny.github.io/threadmark/) · [Roadmap](docs/ROADMAP.md)
+[Writer’s guide](docs/WRITING.md) · [Documentation site](https://christopherscottdenny.github.io/threadmark/) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
 
 ## Get started
 
