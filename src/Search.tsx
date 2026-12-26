@@ -6,7 +6,7 @@ import { scan } from './InlineLinks'
 import { title } from './Explorer'
 import type { EditorHandle } from './EditorPane'
 import type { useFilePane } from './useFilePane'
-import type { SearchRequest, SearchFile, VaultFile, Passage } from './types/vault'
+import type { SearchError, SearchRequest, SearchFile, VaultFile, Passage } from './types/vault'
 
 export interface SearchHit {
   path: string
@@ -78,7 +78,7 @@ function suggestionIndex(files: VaultFile[], panes: Pane[]) {
       const data = yaml.toJS({ maxAliasCount: 0 })
       if (!data || typeof data !== 'object') continue
       for (const [key, raw] of Object.entries(data)) {
-        if (!/^[\p{L}\p{N}_.-]+$/u.test(key)) continue
+        if (key === 'path' || key === 'tag' || !/^[\p{L}\p{N}_.-]+$/u.test(key)) continue
         const field = key === 'tags' ? 'tag' : key
         const values = choices.get(field) ?? new Set<string>()
         for (const item of Array.isArray(raw) ? raw : [raw]) {
@@ -98,7 +98,7 @@ function suggestions(index: Map<string, Set<string>>, query: string) {
   const choices = prefix === undefined
     ? [...index.keys()].map(key => key + ':').concat(['AND ', 'OR ', 'NOT ']).filter(key => key.startsWith(token))
     : [...index.get(field) ?? []].filter(v => v.toLowerCase().startsWith(prefix.toLowerCase()))
-      .map(v => field + ':' + (/[\s()"~]/.test(v) ? JSON.stringify(v) : v))
+      .map(v => field + ':' + (!v || /[\s()"“”~]|^(AND|OR|NOT)$/.test(v) ? JSON.stringify(v) : v))
   return choices.slice(0, 8).map(choice => query.slice(0, query.length - token.length) + choice)
 }
 
@@ -130,7 +130,7 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
   const [caseSensitive, setCase] = useState(false)
   const [whole, setWhole] = useState(false)
   const [fuzzy, setFuzzy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<SearchError>()
   const [data, setData] = useState<SearchFile[]>()
   useEffect(() => {
     if (!launch) return
@@ -144,14 +144,15 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
     if (!query.trim()) return
     let stale = false
     setData(undefined)
-    setError('')
+    setError(undefined)
     const timer = setTimeout(async () => {
       try {
         const request: SearchRequest = { query, scope, case_sensitive: caseSensitive, whole_word: whole, fuzzy, drafts: live() }
         const rows = await invoke<SearchFile[]>('search_vault', { request })
         if (!stale) setData(rows)
       } catch (reason) {
-        if (!stale) setError(String(reason))
+        if (!stale) setError(reason && typeof reason === 'object' && 'message' in reason
+          ? reason as SearchError : { message: String(reason), offset: null })
       }
     }, 180)
     return () => { stale = true; clearTimeout(timer) }
@@ -197,7 +198,12 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
       <button aria-pressed={fuzzy} onClick={() => setFuzzy(!fuzzy)}>Fuzzy</button>
     </div>
     {!query.trim() ? <p>Search prose or combine filters, like <code>tag:Car AND “door slammed”</code>.</p>
-      : error ? <p role="alert">{error}</p> : <>
+      : error ? <div role="alert">{error.message}
+        {error.offset != null && <button onClick={() => {
+          input.current?.focus()
+          input.current?.setSelectionRange(error.offset!, error.offset!)
+        }}>Go to error at position {error.offset + 1}</button>}
+      </div> : <>
         <p role="status">{!data ? 'Searching…' : !groups.length ? 'No matches' :
           [count ? count + (count === 1 ? ' match' : ' matches') : '', groups.length + (groups.length === 1 ? ' file' : ' files')].filter(Boolean).join(' in ')}</p>
         <div ref={results} className="search-results">{groups.map(group => <Group key={group.file.path} {...group} go={go} />)}</div>

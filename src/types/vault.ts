@@ -167,3 +167,9 @@ export interface SearchFile {
   path: string
   passages: Passage[]
 }
+
+export interface SearchError {
+  message: string
+  /** Zero-based UTF-16 position in the original query. */
+  offset: number | null
+}
