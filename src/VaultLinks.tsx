@@ -1,8 +1,9 @@
+import { jumpToAppearance } from './Appearances'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import type { EditorHandle } from './EditorPane'
-import type { Backlink, EditorEntity, EditorIndex, VaultFile, VaultSnapshot } from './types/vault'
+import type { Appearance, Backlink, EditorEntity, EditorIndex, VaultFile, VaultSnapshot } from './types/vault'
 
 export function useVaultLinks(vault: VaultSnapshot | null, signal: number, session: number) {
   const request = useRef(0)
@@ -29,7 +30,7 @@ export function useVaultLinks(vault: VaultSnapshot | null, signal: number, sessi
     const timer = setTimeout(() => void load('editor_index'), 150)
     return () => { request.current++; clearTimeout(timer) }
   }, [vault, signal])
-  return { entities: data?.entities ?? [], warning, rebuild: () => load('rebuild_db_index') }
+  return { loading: !data && !warning, unavailable: !data && !!warning, entities: data?.entities ?? [], warning, rebuild: () => load('rebuild_db_index') }
 }
 
 export function SavedLinks({ catalog, current, files, go }: {
@@ -57,7 +58,8 @@ export function SavedLinks({ catalog, current, files, go }: {
 }
 
 // Markdown line numbers include YAML. Locate the same occurrence in rendered prose.
-export function jumpToLink(editor: EditorHandle, file: VaultFile, link: Backlink) {
+export function jumpToLink(editor: EditorHandle, file: VaultFile, link: Backlink | Appearance) {
+  if ('scene' in link) return jumpToAppearance(editor, link)
   if (!link.line) return
   const header = file.frontmatter ? file.frontmatter.trimEnd().split('\n').length + 2 : 0
   const prefix = file.body.split('\n').slice(0, Math.max(0, link.line - header - 1)).join('\n')
