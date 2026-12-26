@@ -366,3 +366,14 @@ line. A warning identifies other sheets that use the same name. Shared
 aliases are allowed but may require disambiguation. When changing a title,
 keep the previous title as an alias to preserve references. Saving updates
 recognition without renaming the Markdown file or rewriting chapters.
+
+### Navigate saved appearances
+
+Open **Entities → Saved appearances** in a chapter. Search by name or alias
+and expand an entry to see mentions grouped by chapter and scene. Select
+an excerpt to jump to the passage, or choose **Open sheet** for a matching
+Story Bible entry.
+
+**Linked** marks an explicit wikilink. **Detected** marks a dictionary match
+in saved prose. The list excludes metadata, code and ordinary Markdown links.
+It updates after saving. Current unsaved analysis appears separately below.
