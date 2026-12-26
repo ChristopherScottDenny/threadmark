@@ -1,0 +1,50 @@
+import { invoke } from '@tauri-apps/api/core'
+import type { Node } from '@milkdown/kit/prose/model'
+import type { Analysis, Finding, ParagraphAnalysis, ParagraphMention } from './types/vault'
+
+export const liveKey = 'threadmark.liveAnalysisDelay'
+export const delays = [0, 500, 1000, 2000]
+export const settingsChanged = 'threadmark-ner-changed'
+
+export function readDelay() {
+  const delay = Number(localStorage.getItem(liveKey))
+  return delays.includes(delay) ? delay : 0
+}
+
+// Each pane owns one cache. Identical paragraphs share inference but count separately.
+export class LiveAnalysis {
+  private cache = new Map<string, ParagraphMention[]>()
+  private gliner = false
+  private warning: string | null = null
+
+  async scan(index: number, doc: Node): Promise<Analysis> {
+    const texts: string[] = []
+    doc.descendants(node => {
+      if (node.type.name !== 'paragraph') return
+      const text = node.textBetween(0, node.content.size, '', '\n')
+      if (text.trim()) texts.push(text)
+      return false
+    })
+    const missing = [...new Set(texts)].filter(text => !this.cache.has(text))
+    if (missing.length) {
+      const batch = await invoke<ParagraphAnalysis>('analyze_paragraphs', { index, paragraphs: missing })
+      this.gliner = batch.gliner
+      this.warning = batch.warning
+      missing.forEach((text, i) => this.cache.set(text, batch.paragraphs[i]))
+    }
+    const findings = new Map<string, Finding>()
+    const current = new Map<string, ParagraphMention[]>()
+    for (const text of texts) {
+      const mentions = this.cache.get(text)!
+      current.set(text, mentions)
+      for (const { name, kind, known } of mentions) {
+        const key = JSON.stringify([known, kind, name.normalize().toLowerCase()])
+        const item = findings.get(key)
+        if (item) item.count++
+        else findings.set(key, { name, kind, known, count: 1 })
+      }
+    }
+    this.cache = current
+    return { findings: [...findings.values()], gliner: this.gliner, warning: this.warning }
+  }
+}

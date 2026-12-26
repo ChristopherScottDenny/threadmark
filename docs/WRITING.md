@@ -242,7 +242,13 @@ chapter**. You can also use **Writing → Analyze Chapter**. This manual scan us
 changes, without sending YAML or Markdown formatting to the extractor.
 Results group known names and aliases from the Story Bible and list new
 discoveries with mention counts. Editing marks the previous results as
-outdated. Analysis does not change files, create links or run as you type.
+outdated. Analysis leaves the manuscript and links unchanged.
+
+To update the Entities panel automatically, open **Entity model settings**
+and set **Live chapter analysis** to 0.5, 1 or 2 seconds of idle time.
+Threadmark scans chapter paragraphs locally, reuses unchanged results and
+keeps each split pane independent. This preference applies on this device.
+Choose **Manual only** (the default) to turn off background analysis.
 
 The dictionary is always available. Choose **More actions → Entity model
 settings → Download GLiNER** to add local inference. This downloads the
