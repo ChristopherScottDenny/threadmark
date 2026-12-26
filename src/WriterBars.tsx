@@ -1,9 +1,9 @@
 import { commandGroups, mod, palette } from './commands'
 import { Appearance } from './Appearance'
 import { invoke } from '@tauri-apps/api/core'
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { parseDocument, type Document } from 'yaml'
-import { title, words } from './Explorer'
+import { chapterName, orderedFiles, title, words } from './Explorer'
 import { desktop } from './useCommands'
 import type { Revision, VaultFile } from './types/vault'
 
@@ -14,11 +14,60 @@ interface HeaderProps {
   canSplit: boolean
   hasVault: boolean
   file?: VaultFile
+  jumpToScene: (index: number) => void
+  scene: number
+  sceneCount: number
+  files: VaultFile[]
+  select: (file: VaultFile) => void
   explorer: boolean
   properties: boolean
   dark: boolean
   busy: boolean
   run: (id: string) => void
+}
+
+function navigateMenu(event: React.KeyboardEvent<HTMLDivElement>) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const items = Array.from(event.currentTarget.querySelectorAll('button'))
+  const i = items.indexOf(event.target as HTMLButtonElement)
+  const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
+    (i + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+  items[index].focus()
+}
+
+interface BreadcrumbProps {
+  id: string
+  label: string
+  current: string
+  busy: boolean
+  options: () => { key: string, label: string, current: boolean, choose: () => void }[]
+}
+
+function Breadcrumb({ id, label, current, busy, options }: BreadcrumbProps) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!open) return
+    const panel = menu.current!
+    const bounds = trigger.current!.getBoundingClientRect()
+    panel.style.left = Math.max(8, Math.min(bounds.left, innerWidth - panel.offsetWidth - 8)) + 'px'
+    panel.style.top = bounds.bottom + 4 + 'px'
+    panel.querySelector<HTMLButtonElement>('[aria-current]')?.focus()
+  }, [open])
+  return <>
+    <button id={id} ref={trigger} disabled={busy} popoverTarget={id + '-menu'}
+      aria-label={`${label} · ${current}`} title={current} className="crumb"><span>{current}</span></button>
+    <div id={id + '-menu'} ref={menu} className="crumb-menu" popover="auto" role="group" aria-label={label}
+      onToggle={event => setOpen(event.newState === 'open')} onKeyDown={navigateMenu}>
+      {open && options().map(item => <button key={item.key} disabled={busy}
+        aria-current={item.current || undefined} onClick={() => {
+          menu.current?.hidePopover()
+          item.choose()
+        }}>{item.label}</button>)}
+    </div>
+  </>
 }
 
 function SidebarIcon({ right = false }) {
@@ -29,7 +78,7 @@ function SidebarIcon({ right = false }) {
   </svg>
 }
 
-export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, explorer, properties, dark, busy, run }: HeaderProps) {
+export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
   const actions = {
@@ -51,7 +100,6 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
     return () => element.removeEventListener('toggle', focusFirst)
   }, [])
 
-  const number = file?.path.startsWith('Chapters/') && file.navigation.position
   return <header id="writer-header">
     <div>
       {desktop && <button id="toggle-explorer" aria-label="Toggle file explorer" aria-controls="explorer"
@@ -67,9 +115,22 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
         </button>
       </>}
     </div>
-    <strong id="document-title" title={file?.path}>
-      {file ? (number && title(file) !== `Chapter ${number}` ? `Chapter ${number} · ` : '') + title(file) : 'Local draft'}
-    </strong>
+    <div className="breadcrumbs">
+      {file?.path.startsWith('Chapters/') ?
+        <Breadcrumb key={file.path} id="document-title" label="Chapters" current={chapterName(file)} busy={busy}
+          options={() => orderedFiles(files.filter(item => item.path.startsWith('Chapters/'))).map(item => ({
+            key: item.path, label: chapterName(item), current: item.path === file.path,
+            choose: () => item.path === file.path ? jumpToScene(0) : select(item),
+          }))} /> :
+        <strong id="document-title" title={file?.path}>{file ? title(file) : 'Local draft'}</strong>}
+      {sceneCount > 1 && <>
+        <span aria-hidden="true">›</span>
+        <Breadcrumb id="scene-title" label="Scenes" current={`Scene ${scene}`} busy={busy}
+          options={() => Array.from({ length: sceneCount }, (_, i) => ({
+            key: String(i), label: `Scene ${i + 1}`, current: scene === i + 1, choose: () => jumpToScene(i),
+          }))} />
+      </>}
+    </div>
     <div className="header-actions">
       {file && canSplit && <button disabled={busy} aria-pressed={split} onClick={() => run('split')}
         title={split ? 'Close other pane' : 'Split view'} aria-label={split ? 'Close other pane' : 'Split view'}>
@@ -90,15 +151,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
       </button>
     </div>
     <div id="actions" ref={menu} popover="auto" role="group" aria-label="Document actions"
-      onKeyDown={event => {
-        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-        event.preventDefault()
-        const items = Array.from(event.currentTarget.querySelectorAll('button'))
-        const i = items.indexOf(event.target as HTMLButtonElement)
-        const index = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 :
-          (i + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
-        items[index].focus()
-      }}>
+      onKeyDown={navigateMenu}>
       {Object.entries(actions).map(([name, group]) => group.length > 0 && (
         <div key={name} role="group" aria-label={name}>
           <h3>{name}</h3>
@@ -114,6 +167,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
 }
 
 interface FooterProps {
+  ner?: React.ReactNode
   database?: React.ReactNode
   file?: VaultFile
   metadata: Document | null
@@ -162,7 +216,7 @@ function Goal({ label, value, target, unit }: { label: string, value: number, ta
   </div>
 }
 
-export function StatusBar({ database, file, metadata, count, wpm = 240, status, failed, discard, historyIndex, review }: FooterProps) {
+export function StatusBar({ ner, database, file, metadata, count, wpm = 240, status, failed, discard, historyIndex, review }: FooterProps) {
   const goals = useMemo(() => {
     if (!file?.path.startsWith('Chapters/')) return {}
     const doc = metadata ?? parseDocument(file.frontmatter ?? '')
@@ -193,5 +247,6 @@ export function StatusBar({ database, file, metadata, count, wpm = 240, status, 
       {!goals.words && !goals.seconds && <p>{file?.path.startsWith('Chapters/')
         ? 'Set a goal in document properties.' : 'Goals are available for vault chapters.'}</p>}
     </section>
+    {ner}
   </footer>
 }

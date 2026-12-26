@@ -60,13 +60,27 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 | --- | --- |
 | Search commands | Cmd/Ctrl+Shift+P |
 | Open a vault | Cmd/Ctrl+O |
-| Switch files in a vault | Cmd/Ctrl+P |
+| Quick Open | Cmd/Ctrl+P |
 | Toggle the file explorer | Cmd/Ctrl+&#92; |
 | Save | Cmd/Ctrl+S |
 | Search entire vault | Cmd/Ctrl+Shift+F |
 | Toggle focus mode | Cmd/Ctrl+Shift+J |
 | Toggle typewriter scrolling | Cmd/Ctrl+Shift+T |
 | Switch between light and dark | Cmd/Ctrl+Shift+D |
+
+## Quick Open
+
+Choose **File → Quick Open** or press **Cmd/Ctrl+P**. Type part of a title,
+chapter number, filename, path or Story Bible alias. You can skip letters,
+so `mrng` finds `Morning`. Filter by **Chapters**, **Characters** or **Places**
+to narrow the list. Hover over a result to see its file path.
+
+Use ↑ and ↓ to highlight a file, Enter to open it, or Esc to cancel.
+With a file open, press Shift+Enter on a different file to open it beside
+the active one. If the window is already split, this uses the other pane.
+
+Clear the search and choose **All** to see up to five recent files from
+this vault session. The active file is marked **Current** in the main list.
 
 ## Search a vault
 
@@ -98,6 +112,9 @@ top-level fields only. The following names have special meanings.
 
 - `tag:` and `tags:` match whole entries in the YAML `tags` list. For example,
   `tag:Car` excludes `Carpet`.
+- `character:` searches `characters` and `place:` searches `places`. If a file
+  has a custom singular field of the same name, the singular filter searches
+  that field. Use the plural filter to search the list directly.
 - `path:` matches a vault-relative path prefix, ignoring case. Use a trailing
   slash to restrict matches to a folder.
 - `title:` matches the YAML title. A missing title has no filename fallback.
@@ -109,7 +126,11 @@ string `"12"`, while `count:012` does not match the number 12. Missing
 fields, nulls and mappings never match a positive filter. Use `pov:""`
 to match an empty string. Consequently
 `NOT status:draft` includes files without a status. The fuzzy toggle
-applies only to prose. Start typing a field or `tag:` to see suggestions.
+applies only to prose. Type a field name followed by a colon, such as
+`tag:` or `character:`, to see the field highlighted as a pill. The dropdown
+lists values from the vault. Type to narrow the list, then click a value
+or use the arrow keys and Enter. Escape dismisses the list. Names with
+spaces are quoted automatically, as in `character:"Ada Lee" AND tag:Car`.
 
 Choose **Manuscript** or **Story Bible** to narrow the scope. **Match case**,
 **Whole words** and **Fuzzy** apply to prose. Fuzzy matching allows one or
@@ -125,7 +146,7 @@ Explorer and return to Search to resume the same query in this vault.
 ## Start a chapter
 
 With a vault open, choose **File → New Chapter** or **New chapter** in the
-file explorer. At the end of a paragraph in a chapter, press Enter twice
+command palette. At the end of a paragraph in a chapter, press Enter twice
 for a scene break. Press Enter a third time immediately to replace that
 break with a new chapter file. In a local draft, the third Enter inserts
 a chapter heading in the same draft.
@@ -140,6 +161,10 @@ on either pane title to swap sides or the × to close that pane.
 
 Use Back and Forward beside the explorer button to revisit files in this vault
 session. The shortcuts are Cmd+[ and Cmd+] on macOS, Ctrl+[ and Ctrl+] elsewhere.
+Click the chapter title beside those buttons to choose a chapter in manuscript
+order. In a chapter with multiple scenes, click the scene number to choose a
+scene. A checkmark shows your current location. Select the checked item to
+jump to its start.
 
 Click in either pane to make it active. The explorer, properties, word count,
 and revision history follow that pane. Opening a third file replaces the
@@ -216,7 +241,7 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 
 | Command | Result |
 | --- | --- |
-| `/beat` | Add a draggable beat. Use the disclosure arrow to hide or show its note. |
+| `/beat` | Add a draggable beat with an optional note. |
 | `/scene` | Insert a `***` scene break with optional goal, POV and location. |
 | `/note` | Add an editorial reminder. Click it to edit. |
 | `/epigraph` | Insert a Markdown quote with optional attribution. |
@@ -224,6 +249,11 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. Local drafts are outside vault history. |
 | `/export` | Preview the planned export controls. This placeholder writes no files. |
+
+Click the arrow on a beat or editorial note to move it to the right margin.
+A diamond marks a beat and a pencil marks a note. Hover over the icon to
+preview its text or click to expand it. Click the expanded text to edit.
+Minimizing a marker only changes the current view.
 
 Beat, note and scene details use Markdown comments. The editor hides these
 markers when printing. They remain in the source file.
@@ -244,16 +274,23 @@ writes a standalone `---` surrounded by blank lines. The explorer lists
 scenes under the open chapter. Selecting a scene moves the caret without
 saving or opening another file. Beat markers appear inline and do not add to the word count.
 
+Click the three stars at any scene break to add or edit the following
+scene’s goal, POV and location. Choose **Save scene** to keep the details
+hidden behind the stars. Clear all three fields and save to remove the
+details while keeping the scene break. Press Escape to cancel.
+
 ## Document properties
 
 Open a chapter or Story Bible sheet and choose the right sidebar icon
 or **View → Toggle Document Properties**. Edit chapter details, writing
 goals and tags in the right sidebar. Choose a word or reading time target. Switching units converts the goal
-using the vault reading speed. Separate characters, places and tags with commas.
-Use `\,` for a comma inside a name. Select a pill to change its color. Colors
+using the vault reading speed. Press Enter or type a comma to add a character,
+place or tag. Use `\,` for a comma inside a name. Click the name on a pill
+to choose its color or click × to remove that item from this file. Colors
 follow the theme and are remembered on this device across vaults. Aliases
 still take one entry per line.
-Open **Beats** to jump to a marker, edit its label or note, or remove it.
+Open **Beats** for a numbered list in manuscript order. Click a title to
+jump to the marker, the pencil to edit it, or × to remove it.
 **Add beat** inserts at the current paragraph, or just after it if it contains prose.
 You can also type `/beat` on a blank line. Drag markers to reorder them.
 These edits belong to the manuscript and support Undo. Older YAML beats are preserved in the file.
@@ -299,24 +336,31 @@ current YAML header. Review never checks out, stages or commits files.
 
 ## Check characters and places
 
-Open a chapter and select **Entities** in the right sidebar, then **Analyze
-chapter**. You can also use **Writing → Analyze Chapter**. This manual scan uses the current editor prose, including unsaved
+By default, Threadmark analyzes the open chapter after one second of idle time.
+The NER indicator in the status bar follows the active chapter even with
+the sidebar hidden. **Pending** means Threadmark is waiting for a pause,
+**Analyzing…** means a scan is running, and **Ready** means results are current.
+Hover for the last scan’s engine or error details. Click the indicator to open
+**Entities**.
+
+To scan immediately, choose **Refresh** in Entities, **Analyze chapter** in
+manual mode, or **Writing → Analyze Chapter**. This manual scan uses the current editor prose, including unsaved
 changes, without sending YAML or Markdown formatting to the extractor.
 Results group known names and aliases from the Story Bible and list new
 discoveries with mention counts. Editing marks the previous results as
 outdated. Analysis leaves the manuscript and links unchanged.
 
-To update the Entities panel automatically, open **Settings → Entity recognition (NER)**
+To change the delay, open **Settings → Entity recognition (NER)**
 and set **Live chapter analysis** to 0.5, 1 or 2 seconds of idle time.
 Threadmark scans chapter paragraphs locally, reuses unchanged results and
 keeps each split pane independent. This preference applies on this device.
-Choose **Manual only** (the default) to turn off background analysis.
+Choose **Manual only** to turn off background analysis.
 
 The dictionary is always available. Choose **Entities → ⚙ → Download GLiNER** to add local inference. This downloads the
 [quantized GLiNER Small v2.1 model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
 (about 192 MB) into the application's local data folder under `models/`.
 Both files are verified against pinned SHA-256 hashes. No manuscript data is
-sent. Run **Analyze chapter** again after installation. If the model fails,
+sent. In manual mode, run **Analyze chapter** again after installation. If the model fails,
 the dictionary remains available and settings offer reinstallation.
 
 See the [vault schema](https://christopherscottdenny.github.io/threadmark/schema/)

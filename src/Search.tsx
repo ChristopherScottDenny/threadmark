@@ -1,3 +1,4 @@
+import { SearchInput } from './SearchInput'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
@@ -68,7 +69,7 @@ function draft(pane: Pane) {
 }
 
 function suggestionIndex(files: VaultFile[], panes: Pane[]) {
-  const choices = new Map<string, Set<string>>()
+  const choices = new Map<string, Set<string>>(['tag', 'character', 'place'].map(key => [key, new Set<string>()]))
   for (const file of files) {
     const draft = panes.find(p => p.current === file)?.metadata
     if (!draft && !file.frontmatter) continue
@@ -79,27 +80,23 @@ function suggestionIndex(files: VaultFile[], panes: Pane[]) {
       if (!data || typeof data !== 'object') continue
       for (const [key, raw] of Object.entries(data)) {
         if (key === 'path' || key === 'tag' || !/^[\p{L}\p{N}_.-]+$/u.test(key)) continue
-        const field = key === 'tags' ? 'tag' : key
-        const values = choices.get(field) ?? new Set<string>()
+        const fields = [key]
+        if (key === 'tags') fields.push('tag')
+        if (key === 'characters' && !('character' in data)) fields.push('character')
+        if (key === 'places' && !('place' in data)) fields.push('place')
+        const values = new Set<string>()
         for (const item of Array.isArray(raw) ? raw : [raw]) {
           if (['string', 'boolean', 'number'].includes(typeof item)) values.add(String(item))
         }
-        choices.set(field, values)
+        for (const field of fields) {
+          const existing = choices.get(field)
+          if (existing) values.forEach(value => existing.add(value))
+          else choices.set(field, new Set(values))
+        }
       }
     } catch { continue }
   }
   return choices
-}
-
-function suggestions(index: Map<string, Set<string>>, query: string) {
-  const token = query.match(/(?:^|[\s(])([^\s()"]*)$/)?.[1]
-  if (token === undefined || !query) return []
-  const [field, prefix] = token.split(':')
-  const choices = prefix === undefined
-    ? [...index.keys()].map(key => key + ':').concat(['AND ', 'OR ', 'NOT ']).filter(key => key.startsWith(token))
-    : [...index.get(field) ?? []].filter(v => v.toLowerCase().startsWith(prefix.toLowerCase()))
-      .map(v => field + ':' + (!v || /[\s()"“”~]|^(AND|OR|NOT)$/.test(v) ? JSON.stringify(v) : v))
-  return choices.slice(0, 8).map(choice => query.slice(0, query.length - token.length) + choice)
 }
 
 function Group({ file, passages, go }: { file: VaultFile, passages: Passage[], go: Props['go'] }) {
@@ -160,7 +157,6 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
     left.dirty, right.dirty, left.metadata, right.metadata])
   const index = useMemo(() => active ? suggestionIndex(files, [left, right]) : new Map(),
     [files, active, left.metadata, right.metadata])
-  const options = suggestions(index, query)
   const groups = useMemo(() => {
     const byPath = new Map(files.map(file => [file.path, file]))
     return (data ?? []).flatMap(row => {
@@ -185,9 +181,7 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
       if (i === 0 && e.key === 'ArrowUp') return input.current?.focus()
       hits[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + hits.length) % hits.length].focus()
     }}>
-    <input ref={input} type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search vault" placeholder="Search vault…" list="query-options"
-      value={query} onChange={e => setQuery(e.target.value)} />
-    <datalist id="query-options">{options.map(option => <option key={option} value={option} />)}</datalist>
+    <SearchInput input={input} index={index} query={query} change={setQuery} />
     <div className="search-options">
       <select value={scope} aria-label="Search scope" onChange={e => setScope(e.target.value)}>
         <option value="">Entire vault</option><option value="Chapters/">Manuscript</option>

@@ -11,6 +11,19 @@ export function title(file: VaultFile) {
   return file.navigation.title ?? file.path.split('/').pop()!.replace(/\.md$/i, '')
 }
 
+export function chapterName(file: VaultFile) {
+  const number = file.navigation.position
+  const name = title(file)
+  return number && name !== `Chapter ${number}` ? `Chapter ${number} · ${name}` : name
+}
+
+export function orderedFiles(files: VaultFile[]) {
+  // Sort a copy. The original array index identifies the file in save_file.
+  return [...files].sort((a, b) =>
+    (a.navigation.position ?? Infinity) - (b.navigation.position ?? Infinity)
+    || a.path.localeCompare(b.path, undefined, { numeric: true }))
+}
+
 interface Props {
   panel: React.ReactNode
   searching: boolean
@@ -18,14 +31,14 @@ interface Props {
   search: () => void
   vault: VaultSnapshot | null
   active?: VaultFile
-  createChapter: () => void
   visible: boolean
+  folder?: 'chapters' | 'bible'
   sceneCount: number
   jumpToScene: (scene: number) => void
   select: (file: VaultFile) => void
 }
 
-function Tree({ vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'vault' | 'active' | 'select' | 'sceneCount' | 'jumpToScene'>) {
+function Tree({ folder: section, vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'folder' | 'vault' | 'active' | 'select' | 'sceneCount' | 'jumpToScene'>) {
   const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
   if (!vault.files.length) return <>No Markdown files found.</>
@@ -37,14 +50,11 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'v
     </button>
   }
 
-  // Sort a copy. The original array index identifies the file in save_file.
-  const sorted = [...vault.files].sort((a, b) =>
-    (a.navigation.position ?? Infinity) - (b.navigation.position ?? Infinity)
-    || a.path.localeCompare(b.path, undefined, { numeric: true }))
+  const sorted = orderedFiles(vault.files)
   const folder = (prefix: string) => sorted.filter(file => file.path.startsWith(prefix + '/'))
   const chapters = folder('Chapters')
   return <>
-    {!!chapters.length && <details open>
+    {!!chapters.length && <details open={section !== 'bible'}>
       <summary>Chapters</summary>
       {chapters.map(chapter => {
         const inline = chapter === active && sceneCount > 1 ? sceneCount : 0
@@ -55,7 +65,7 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'v
         </details> : row(chapter)
       })}
     </details>}
-    {!!folder('StoryBible').length && <details>
+    {(section === 'bible' || !!folder('StoryBible').length) && <details open={section === 'bible'}>
       <summary>Story Bible</summary>
       <input type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
         onChange={event => setSearch(event.target.value)} />
@@ -72,7 +82,7 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'v
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ panel, searching, browse, search, createChapter, vault, visible, active, select, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, vault, visible, active, select, sceneCount, jumpToScene }: Props) {
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -104,8 +114,7 @@ export const Explorer = memo(function Explorer({ panel, searching, browse, searc
     </div>
     {panel}
     <nav aria-label="Vault files" hidden={searching}>
-      {vault && <button onClick={createChapter}>New chapter</button>}
-      <Tree vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+      <Tree key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing
       <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
         localStorage.setItem('proofing', event.target.value)

@@ -42,7 +42,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#writing .ProseMirror')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+o')
-  await page.getByText('Chapters/a.md').click()
+  await page.locator('#quick-results [title="Chapters/a.md"]').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 

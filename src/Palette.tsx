@@ -1,22 +1,10 @@
+import { fuzzyScore } from './fuzzyScore'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Modal } from './Modal'
 import { commandGroups, palette } from './commands'
 
 const aliases: Record<string, string> = {
-  revision: 'git commit snapshot', diff: 'diff', model: 'gliner', create: 'create vault',
-}
-
-function score(label: string, query: string) {
-  const text = label.toLowerCase()
-  if (text.startsWith(query)) return 0
-  if (text.includes(query)) return 1
-  let cursor = 0
-  for (const letter of query) {
-    const index = text.indexOf(letter, cursor)
-    if (index < 0) return Infinity
-    cursor = index + 1
-  }
-  return 2 + cursor
+  files: 'switch file', revision: 'git commit snapshot', diff: 'diff', model: 'gliner', create: 'create vault',
 }
 
 interface Props {
@@ -46,7 +34,7 @@ export function Palette({ showShortcuts, split, canSplit, hasVault, desktop, inF
     : entries
   const matches = source.map(entry => ({
     ...entry,
-    rank: Math.min(score(entry.label, query), score(aliases[entry.action] ?? '', query)),
+    rank: Math.min(fuzzyScore(entry.label, query), fuzzyScore(aliases[entry.action] ?? '', query)),
   })).filter(entry => Number.isFinite(entry.rank)).sort((a, b) => a.rank - b.rank)
 
   useLayoutEffect(() => {
@@ -78,7 +66,7 @@ export function Palette({ showShortcuts, split, canSplit, hasVault, desktop, inF
     <div id="results" role="listbox" aria-label="Commands">
       {!matches.length && 'No matching commands'}
       {matches.map(({ action, label, shortcut, group }, i) =>
-        <div key={action} id={'command-' + action} role="option" aria-selected={i === selected}
+        <div key={action} id={'command-' + action} role="option" data-group={group} aria-selected={i === selected}
           ref={i === selected ? active : null} onMouseDown={e => e.preventDefault()}
           onClick={() => choose(action)}><span><span className="category">{group}</span>{label}</span><kbd>{shortcut}</kbd></div>)}
     </div>

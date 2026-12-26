@@ -12,7 +12,8 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
   const [highlights, setHighlights] = useState<Highlights>()
   const [result, setResult] = useState<Analysis>()
   const [error, setError] = useState('')
-  const [running, setRunning] = useState(false)
+  const [phase, setPhase] = useState<'idle' | 'pending' | 'running'>('idle')
+  const running = phase === 'running'
   const [stale, setStale] = useState(false)
   const analyzed = useRef<Node | null>(null)
   const request = useRef(0)
@@ -25,7 +26,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
     analyzed.current = null
     setHighlights(undefined)
     setResult(undefined)
-    setRunning(false)
+    setPhase('idle')
     setStale(false)
     setError('')
     if (!live.delay || index === null) return
@@ -35,7 +36,8 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
     cancel.current = () => window.clearTimeout(timer)
     schedule.current = () => {
       const id = ++request.current
-      setRunning(false)
+      setPhase('pending')
+      setError('')
       window.clearTimeout(timer)
       timer = window.setTimeout(async () => {
         // Coalesce edits while the previous batch is still in flight.
@@ -43,7 +45,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
         const doc = editor.current?.view.state.doc
         if (!doc || id !== request.current) return
         try {
-          setRunning(true)
+          setPhase('running')
           pending = scanner.scan(index, doc)
           const next = await pending
           if (id !== request.current || doc !== editor.current?.view.state.doc) return
@@ -54,7 +56,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
           setError('')
         } catch (reason) {
           if (id === request.current) setError(String(reason))
-        } finally { pending = undefined; if (id === request.current) setRunning(false) }
+        } finally { pending = undefined; if (id === request.current) setPhase('idle') }
       }, live.delay)
     }
     schedule.current()
@@ -76,7 +78,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
     if (!doc) return setError('The chapter is still loading. Try again in a moment.')
     cancel.current?.()
     const id = ++request.current
-    setRunning(true)
+    setPhase('running')
     setError('')
     try {
       const text = doc.textBetween(0, doc.content.size, '\n\n', '\n')
@@ -88,10 +90,21 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
     } catch (reason) {
       if (id === request.current) setError(String(reason))
     } finally {
-      if (id === request.current) setRunning(false)
+      if (id === request.current) setPhase('idle')
     }
   }
-  return { result, error, running, stale, analyze, check, highlights, live: !!live.delay }
+  const status = running ? 'Analyzing…' : error ? 'Error' : !live.delay ? 'Manual'
+    : phase === 'pending' || !result || stale ? 'Pending' : 'Ready'
+  return { result, error, running, stale, analyze, check, highlights, live: !!live.delay, status }
+}
+
+export function AnalysisStatus({ analysis, open }: { analysis: ReturnType<typeof useAnalysis>, open: () => void }) {
+  const { status, result, error } = analysis
+  const engine = result ? (result.gliner ? 'GLiNER + dictionary' : 'Dictionary only') : ''
+  const hint = [error, engine, result?.warning, 'Open Entities'].filter(Boolean).join(' · ')
+  return <button id="ner-status" data-state={status} title={hint} aria-controls="properties" onClick={open}>
+    <span aria-live="polite">NER {status}</span>
+  </button>
 }
 
 export function ModelSettings({ open, close }: { open: boolean, close: () => void }) {

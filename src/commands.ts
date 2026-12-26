@@ -18,7 +18,7 @@ interface Context {
 export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSplit }: Context) {
   const file: Entry[] = []
   if (desktop) file.push(['create', 'New vault…'], ['open', 'Open vault…', mod+'O'], ['vaults', 'Switch vault…'])
-  if (hasVault) file.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''], ['files', 'Switch file…', mod+'P'])
+  if (hasVault) file.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''], ['files', 'Quick Open…', mod+'P'])
   if (hasVault) file.push(['search', 'Search entire vault', mod+shift+'F'], ['search-selection', 'Search for selected text'])
   if (inFile) file.push(['draft', 'Return to draft'])
   file.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])

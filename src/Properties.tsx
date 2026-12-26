@@ -105,13 +105,26 @@ export function Properties({ wpm = 240, files, editor, markers, showEntities, sw
       <button onClick={close} aria-label="Close properties">×</button></div>
     <small>{file.path}</small>
     {showEntities ? results : <>
-    {chapter && <details><summary>Beats ({markers.length})</summary>
-      {markers.map(({ pos, value }) => <fieldset key={pos}>
-        <button onClick={() => accessBeat(pos, value, 'jump')}>{value}</button>
-        <button onClick={() => accessBeat(pos, value, 'edit')}>Edit beat</button>
-        <button onClick={() => accessBeat(pos, value, 'remove')}>Remove beat</button>
-      </fieldset>)}
-      <button onClick={() => { if (editor.current) insertBeat(editor.current.view) }}>Add beat</button>
+    {chapter && <details className="beat-list">
+      <summary>Beats ({markers.length})</summary>
+      <ol>
+        {markers.map(({ pos, value }, index) => {
+          const [label, ...notes] = value.split(' | ')
+          return <li key={pos}>
+            <button className="beat-jump" title={value} onClick={() => accessBeat(pos, value, 'jump')}>
+              <span aria-hidden="true">{index + 1}</span>
+              <span>{label}{notes.length > 0 && <small>{notes.join(' | ')}</small>}</span>
+            </button>
+            <button aria-label={`Edit beat ${label}`} title="Edit beat" onClick={() => accessBeat(pos, value, 'edit')}>
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+                <path d="m3 13 11-11 4 4L7 17l-5 1z M11 5l4 4" />
+              </svg>
+            </button>
+            <button aria-label={`Remove beat ${label}`} title="Remove beat" onClick={() => accessBeat(pos, value, 'remove')}>×</button>
+          </li>
+        })}
+      </ol>
+      <button className="beat-add" onClick={() => { if (editor.current) insertBeat(editor.current.view) }}>Add beat</button>
     </details>}
     {unsupported ? <p>This YAML structure can’t be edited here. Edit the frontmatter in the Markdown file.</p> : <>
       {field('Title', 'title')}

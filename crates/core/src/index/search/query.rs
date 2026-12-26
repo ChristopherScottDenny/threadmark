@@ -42,7 +42,12 @@ pub(super) fn property(data: &Value, path: &str, key: &str, value: &str) -> bool
     if key == "path" {
         return path.to_lowercase().starts_with(value);
     }
-    let field = &data[if key == "tag" { "tags" } else { key }];
+    let field = match key {
+        "tag" => &data["tags"],
+        "character" => data.get(key).unwrap_or(&data["characters"]),
+        "place" => data.get(key).unwrap_or(&data["places"]),
+        _ => &data[key],
+    };
     let equal = |v: &Value| match v {
         Value::String(s) => s.to_lowercase() == value,
         Value::Number(n) => n.to_string() == value,
@@ -260,6 +265,16 @@ impl Parser<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn singular_story_filters_respect_custom_fields() {
+        let data = serde_json::json!({"characters": ["Ada Lee"], "places": ["Port"]});
+        assert!(property(&data, "", "character", "ada lee"));
+        assert!(property(&data, "", "place", "port"));
+        let custom = serde_json::json!({"character": "Ben", "characters": ["Ada"]});
+        assert!(property(&custom, "", "character", "ben"));
+        assert!(!property(&custom, "", "character", "ada"));
+    }
 
     #[test]
     fn precedence_grouping_and_implicit_and() {

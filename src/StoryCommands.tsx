@@ -25,6 +25,7 @@ export function consumeQuery(view: EditorView) {
 
 interface Props {
   command: StoryCommand
+  breakPos?: number
   view: EditorView
   entities: EditorEntity[]
   close: () => void
@@ -72,12 +73,30 @@ function Picker({ command, view, entities, close }: Props) {
   </Modal>
 }
 
+const sceneFields = ['Scene goal', 'POV', 'Location']
+
+function readScene(value: string) {
+  const parts = ['', '', '']
+  for (const section of value.split(/ \| (?=(?:Scene goal|POV|Location): )/)) {
+    const index = sceneFields.findIndex(field => section.startsWith(field + ': '))
+    // Preserve free-form scene comments written outside Threadmark.
+    if (index < 0 || parts[index]) return [value, '', '']
+    parts[index] = section.slice(sceneFields[index].length + 2)
+  }
+  return parts
+}
+
 export function StoryDialog(props: Props) {
-  const { command, view, close } = props
+  const { command, view, close, breakPos } = props
   if (['character', 'location', 'link'].includes(command)) return <Picker {...props} />
   const scene = command === 'scene'
-  const fields = scene ? ['Scene goal', 'POV', 'Location'] : ['Quotation', 'Attribution']
-  return <Modal onCancel={close} aria-label={commands[command]}>
+  const fields = scene ? sceneFields : ['Quotation', 'Attribution']
+  const heading = breakPos === undefined ? commands[command] : 'Edit scene details'
+  const markerPos = breakPos === undefined ? undefined : breakPos + 1
+  const next = markerPos === undefined ? null : view.state.doc.nodeAt(markerPos)
+  const existing = next?.type.name === 'scene_marker' ? next : null
+  const initial = readScene(existing?.attrs.value ?? '')
+  return <Modal onCancel={close} aria-label={heading}>
     <form className="beat-form" onSubmit={event => {
       event.preventDefault()
       if (view.isDestroyed) return close()
@@ -87,9 +106,16 @@ export function StoryDialog(props: Props) {
       const { paragraph, hr, blockquote, scene_marker } = schema.nodes
       const blocks = []
       if (scene) {
+        const value = parts.map((part, i) => part && fields[i] + ': ' + part).filter(Boolean).join(' | ')
+        if (breakPos !== undefined && markerPos !== undefined) {
+          if (tr.doc.nodeAt(breakPos)?.type !== hr || parts.every((part, i) => part === initial[i])) return close()
+          if (value) tr.replaceWith(markerPos, markerPos + (existing?.nodeSize ?? 0), scene_marker.create({ value }))
+          else if (existing) tr.delete(markerPos, markerPos + existing.nodeSize)
+          view.dispatch(closeHistory(tr))
+          return close()
+        }
         blocks.push(hr.create({ stars: true }))
-        const details = parts.map((value, i) => value && fields[i] + ': ' + value).filter(Boolean)
-        if (details.length) blocks.push(scene_marker.create({ value: details.join(' | ') }))
+        if (value) blocks.push(scene_marker.create({ value }))
       } else {
         if (!parts[0]) return
         const lines = [paragraph.create(null, schema.text(parts[0]))]
@@ -103,17 +129,17 @@ export function StoryDialog(props: Props) {
       view.dispatch(closeHistory(tr).scrollIntoView())
       close()
     }}>
-      <h2>{commands[command]}</h2>
+      <h2>{heading}</h2>
       {command === 'export' ? <>
         <p>Manuscript export is planned. No files will be written.</p>
         <label><input type="checkbox" checked disabled /> Exclude beats and editorial notes</label>
         <button type="button" onClick={close}>Close</button>
       </> : <>
         {fields.map((field, i) => <label key={field}>{field}
-          <input name={field} autoFocus={!i} required={!scene && !i}
+          <input name={field} defaultValue={scene ? initial[i] : undefined} autoFocus={!i} required={!scene && !i}
             pattern={scene ? '(?!.*--).*' : i === 0 ? '.*\\S.*' : undefined} title={scene ? 'Avoid double hyphens in scene details' : undefined} />
         </label>)}
-        <button>Insert {scene ? 'scene break' : 'epigraph'}</button>
+        <button>{breakPos !== undefined ? 'Save scene' : scene ? 'Insert scene break' : 'Insert epigraph'}</button>
       </>}
     </form>
   </Modal>
