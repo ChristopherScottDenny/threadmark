@@ -1,9 +1,13 @@
+error: fsmonitor_ipc__send_query: unspecified error on '.git/fsmonitor--daemon.ipc'
 # Threadmark Version Roadmap
 
 - **v0.1 — Rust Core Engine (CLI):** `crates/core` library + `cargo test`: `Vault::init` creates the standard `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, and `.threadmark/` layout and ensures the local cache is ignored by Git; `.md`/YAML parser (`gray_matter`), `git2` init/commit/diff, disposable `.threadmark/index.sqlite` (`rusqlite`), and stubbed `EntityExtractor` trait.
 - **v0.2 — Tauri Editor Shell:** Tauri v2, React and Milkdown Crepe. The [desktop editor](WRITING.md) on `develop` includes a vault explorer, inline scenes, smart typography, word counts, editable properties, manual entity analysis and local Git revisions.
   - The editor also supports debounced vault autosave, external reload, Focus Mode and split-pane editing. Planned editor work includes spellcheck with a Story Bible dictionary.
 - **v0.3 — Live NER & Story Bible:** On `develop`, writers can opt into local paragraph recognition, link names with Cmd+. or Ctrl+., create and search Markdown sheets, edit YAML aliases and navigate saved appearances by scene. See the [writing guide](WRITING.md#check-characters-and-places) and [validation results](EDITOR_PERFORMANCE.md#v03-validation).
-- **v0.4 — Writer Git & BYOK AI:** Idle auto-checkpoints, word-count prose diffs, "Alternate Scene" branching, OS `keyring` storage, and unified OpenAI/Ollama Structured Outputs client with diff-preview approval modal.
+- **v0.4 — Search, Writer Git & BYOK AI**
+  - [Global search](https://github.com/ChristopherScottDenny/threadmark/issues/126) opens from the command palette or a keyboard shortcut. A persistent sidebar groups excerpts by file in manuscript order. Writers can narrow results to the manuscript or Story Bible and jump to a match without losing the list.
+  - [Find in the active pane](https://github.com/ChristopherScottDenny/threadmark/issues/127) and global search share [offline text matching](https://github.com/ChristopherScottDenny/threadmark/issues/125), including unsaved edits, case sensitivity and whole-word matching. [Quick Open](https://github.com/ChristopherScottDenny/threadmark/issues/128) filters files by title and path.
+  - Writer Git adds idle auto-checkpoints, word-count prose diffs and “Alternate Scene” branching. BYOK AI adds OS `keyring` storage and a unified OpenAI/Ollama Structured Outputs client with a diff preview for approval.
 - **v0.5 — Export & Revision:** Drag-and-drop scene ordering, project-wide Find & Replace, `%% comments %%`, and pure-Rust compilation to `.docx`, `.epub`, and Typst `.pdf`.
 - **v1.0 — Public Open-Core Release:** Bundled quantized ONNX NER (`ort` + `tokenizers`), GitHub Actions cross-platform installers (`.dmg`, `.msi`, `.AppImage`), and optional paid signed auto-updates / cloud Git sync.
