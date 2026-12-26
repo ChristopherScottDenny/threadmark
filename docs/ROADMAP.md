@@ -16,3 +16,33 @@
 
 - **Writer Git** includes idle auto-checkpoints, word-count prose diffs and “Alternate Scene” branching.
 - **BYOK AI** includes OS `keyring` storage and a unified OpenAI/Ollama Structured Outputs client with a diff preview for approval.
+
+### Story Timeline
+
+Add a collapsible, resizable panel below the editor so writers can see where
+characters and places appear throughout the manuscript.
+
+- Lay out chapters horizontally in the same order as the explorer, including
+  chapters with no mentions. Highlight the active pane’s chapter. Selecting
+  a chapter marker opens that file.
+- Give each character or place a row using its theme-aware Properties color.
+  Use solid markers for explicit wikilinks and hollow markers for detected
+  mentions. Leave gaps empty. A mention alone does not establish that a
+  character is physically present in a scene.
+- Show counts, scene numbers and excerpts on hover or keyboard focus. Let
+  writers select a passage to jump to it. Support filtering by name or type
+  and zooming from chapters to scenes.
+
+**Implementation notes.** Start with saved manuscript order. Reuse the
+`useVaultLinks` index in `src/VaultLinks.tsx`. Group `EditorEntity.appearances`
+by entity key, chapter path and scene. Each appearance already records whether
+it is linked, so counting backlinks again would duplicate markers. Refresh
+after saves and reuse the passage navigation in `src/Appearances.tsx` and
+`propertyColor` in `src/PropertyList.tsx`. No new frontmatter is needed.
+
+Test chapter reordering, aliases, mixed linked and detected mentions in one
+scene, repeated names, empty chapters and navigation with both panes open.
+
+**Later exploration.** A separate story chronology could show flashbacks and
+parallel events in fictional time. First define how authors would record
+event order, simultaneous events and unknown dates in portable Markdown.
