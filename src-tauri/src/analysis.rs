@@ -64,29 +64,32 @@ impl Paths {
         if let Some(paths) = app.try_state::<Paths>() {
             return Ok(paths.inner().clone());
         }
-        let dir = app
-            .path()
-            .app_local_data_dir()
-            .map_err(|e| e.to_string())?
-            .join("models")
-            .join(VERSION);
+        let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+        let resources = if cfg!(debug_assertions) {
+            None
+        } else {
+            Some(app.path().resource_dir().map_err(|e| e.to_string())?)
+        };
+        Ok(Self::from_dirs(local, resources))
+    }
+
+    fn from_dirs(local: PathBuf, resources: Option<PathBuf>) -> Self {
+        let dir = local.join("models").join(VERSION);
         let name = format!(
             "{}onnxruntime{}",
             std::env::consts::DLL_PREFIX,
             std::env::consts::DLL_SUFFIX
         );
-        let runtime = if cfg!(debug_assertions) {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("runtime")
-        } else {
-            let resources = app.path().resource_dir().map_err(|e| e.to_string())?;
-            resources.join(if cfg!(target_os = "macos") {
+        let runtime = match resources {
+            None => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("runtime"),
+            Some(resources) => resources.join(if cfg!(target_os = "macos") {
                 "../Frameworks"
             } else {
                 "runtime"
-            })
+            }),
         }
         .join(name);
-        Ok(Self { dir, runtime })
+        Self { dir, runtime }
     }
 
     fn status(&self) -> ModelStatus {
@@ -190,7 +193,12 @@ fn download(agent: &ureq::Agent, asset: &Asset) -> Result<Box<dyn Read>, String>
     Ok(response.into_reader())
 }
 
-fn settings_path() -> Result<PathBuf, String> {
+fn settings_path<R: tauri::Runtime>(_app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
+    // Mock desktop sessions must never read or overwrite the writer's preferences.
+    #[cfg(test)]
+    if let Some(paths) = _app.try_state::<Paths>() {
+        return Ok(paths.dir.with_file_name("test-settings.toml"));
+    }
     default_settings_path().ok_or_else(|| "Cannot locate user settings".into())
 }
 
@@ -205,13 +213,14 @@ pub(super) fn ner_settings<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
 ) -> Result<NerPreferences, String> {
     Ok(NerPreferences {
-        configured: preferences::read(&settings_path()?)?.1,
+        configured: preferences::read(&settings_path(&app)?)?.1,
         managed: Paths::new(&app)?.managed(),
     })
 }
 
 #[tauri::command]
-pub(super) fn save_ner_settings(
+pub(super) fn save_ner_settings<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
     settings: EntityExtractionSettings,
     engine: tauri::State<'_, Engine>,
 ) -> Result<(), String> {
@@ -219,7 +228,7 @@ pub(super) fn save_ner_settings(
         .0
         .try_lock()
         .map_err(|_| "Wait for analysis or download to finish.")?;
-    preferences::save(&settings_path()?, settings)?;
+    preferences::save(&settings_path(&app)?, settings)?;
     *model = None;
     Ok(())
 }
@@ -491,7 +500,7 @@ pub(super) async fn analyze_chapter<R: tauri::Runtime>(
     let engine = engine.inner().clone();
     let entities = chapter_catalog(&state, index)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let config = settings_path().and_then(|p| preferences::read(&p).map(|(_, s)| s));
+        let config = settings_path(&app).and_then(|p| preferences::read(&p).map(|(_, s)| s));
         analyze_configured(&paths, &engine, &text, &entities, config)
     })
     .await

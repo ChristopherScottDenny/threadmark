@@ -682,27 +682,11 @@ fn new_vault_starts_with_a_chapter_and_resumes_latest_edit() -> std::io::Result<
 #[test]
 fn proofing_commands_respect_vault_and_session_scope() -> Result<(), Box<dyn std::error::Error>> {
     use serde_json::{json, Value};
-    use tauri::test::{get_ipc_response, mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    use tauri::test::{mock_builder, mock_context, noop_assets};
     let tmp = tempfile::tempdir()?;
     let app = configure(mock_builder()).build(mock_context(noop_assets()))?;
     let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
-    let invoke = |cmd: &str, body| {
-        get_ipc_response(
-            &window,
-            tauri::webview::InvokeRequest {
-                cmd: cmd.into(),
-                callback: tauri::ipc::CallbackFn(0),
-                error: tauri::ipc::CallbackFn(1),
-                url: "tauri://localhost".parse().expect("local url"),
-                body: tauri::ipc::InvokeBody::Json(body),
-                headers: Default::default(),
-                invoke_key: INVOKE_KEY.into(),
-            },
-        )
-        .map_err(|e| e.to_string())?
-        .deserialize::<Value>()
-        .map_err(|e| e.to_string())
-    };
+    let invoke = |cmd: &str, body| test_command(&window, cmd, body);
     let word = "Zzqvornix";
     let text = "😀 Zzqvornix walked home.";
     let add = || invoke("add_to_dictionary", json!({"word":word}));
@@ -798,5 +782,123 @@ fn missing_chapter_can_be_restored_retried_and_reopened() -> Result<(), Box<dyn 
     assert_eq!(fs::read_to_string(&path)?, format!("{header}{prose}"));
     let reopened = read_vault(tmp.path())?;
     assert_eq!(reopened.files[0].body, prose);
+    Ok(())
+}
+
+fn test_command(
+    window: &tauri::WebviewWindow<tauri::test::MockRuntime>,
+    cmd: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    use tauri::test::{get_ipc_response, INVOKE_KEY};
+    get_ipc_response(
+        window,
+        tauri::webview::InvokeRequest {
+            cmd: cmd.into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: "tauri://localhost".parse().expect("local url"),
+            body: tauri::ipc::InvokeBody::Json(body),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.into(),
+        },
+    )
+    .map_err(|e| e.to_string())?
+    .deserialize::<serde_json::Value>()
+    .map_err(|e| e.to_string())
+}
+
+#[test]
+fn offline_story_bible_round_trip() -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let app = analysis::tests::mock_download(configure(mock_builder()), root)
+        .build(mock_context(noop_assets()))?;
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
+    let call = |cmd: &str, body| test_command(&window, cmd, body);
+    *app.state::<VaultState>().lock().expect("state") = Some(create_vault(root)?);
+    let chapter = root.join("Chapters/chapter-001.md");
+    let original = fs::read(&chapter)?;
+    let mut settings = call("ner_settings", json!({}))?["managed"].clone();
+    settings["backend"] = json!("dictionary");
+    call("save_ner_settings", json!({"settings":settings}))?;
+    let scan = |text: &str| call("analyze_paragraphs", json!({"index":0,"paragraphs":[text]}));
+    assert_eq!(scan("Éva Stone")?["paragraphs"][0][0]["known"], false);
+    call(
+        "create_sheet",
+        json!({"name":"Éva Stone","aliases":["Éva"],"kind":"person"}),
+    )?;
+    call(
+        "create_sheet",
+        json!({"name":"North Port","aliases":["Port"],"kind":"place"}),
+    )?;
+    let prose = "🌙 Éva Stone met Éva, in North Port.";
+    let result = scan(prose)?;
+    assert_eq!(result["gliner"], false);
+    assert!(result["warning"].is_null());
+    let hits = result["paragraphs"][0]
+        .as_array()
+        .ok_or("missing mentions")?;
+    assert_eq!(hits.len(), 3);
+    assert_eq!(hits[0]["start"], 3);
+    assert_eq!(hits[0]["text"], "Éva Stone");
+    assert_eq!(hits[1]["name"], "Éva Stone");
+    assert_eq!(hits[2]["kind"], "place");
+    assert_eq!(fs::read(&chapter)?, original);
+
+    let body = "🌙 [[Éva Stone|Éva]] in North Port.\n\n---\n\nÉva, again.";
+    call("save_file", json!({"index":0,"body":body}))?;
+    let saved = fs::read(&chapter)?;
+    let index = call("editor_index", json!({}))?;
+    let person = index["entities"]
+        .as_array()
+        .ok_or("entities")?
+        .iter()
+        .find(|e| e["name"] == "Éva Stone")
+        .ok_or("missing character")?;
+    assert_eq!(person["links"].as_array().ok_or("links")?.len(), 1);
+    let appearances = person["appearances"].as_array().ok_or("appearances")?;
+    assert_eq!(appearances.len(), 2);
+    assert_eq!(appearances[0]["linked"], true);
+    assert_eq!(appearances[1]["scene"], 2);
+    assert_eq!(appearances[1]["linked"], false);
+    assert_eq!(call("rebuild_db_index", json!({}))?, index);
+    assert_eq!(fs::read(&chapter)?, saved);
+    if std::env::var_os("PROFILE_EDITOR").is_some() {
+        for words in [3000, 15000, 30000] {
+            let sentence = "Éva watched the boats leave North Port while the tide carried lanterns across the bay ";
+            let prefix = sentence
+                .repeat(5)
+                .split_whitespace()
+                .take(74)
+                .collect::<Vec<_>>()
+                .join(" ");
+            let paragraphs: Vec<_> = (0..words / 75).map(|i| format!("{prefix} {i}")).collect();
+            let start = std::time::Instant::now();
+            let batch = call(
+                "analyze_paragraphs",
+                json!({"index":0,"paragraphs":paragraphs}),
+            )?;
+            let elapsed = start.elapsed();
+            let rows = batch["paragraphs"].as_array().ok_or("missing batch")?;
+            assert_eq!(rows.len(), paragraphs.len());
+            assert!(rows
+                .iter()
+                .all(|row| row.as_array().is_some_and(|hits| hits.len() == 10)));
+            let mut edits = Vec::new();
+            for i in 0..20 {
+                let start = std::time::Instant::now();
+                scan(&format!("{} {i}", paragraphs[0]))?;
+                edits.push(start.elapsed());
+            }
+            edits.sort();
+            println!(
+                "{words} words, dictionary batch {elapsed:?}, one paragraph p95 {:?}",
+                edits[18]
+            );
+        }
+    }
     Ok(())
 }

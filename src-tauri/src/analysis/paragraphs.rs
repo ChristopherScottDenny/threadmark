@@ -59,7 +59,7 @@ pub(crate) async fn analyze_paragraphs<R: tauri::Runtime>(
     let engine = engine.inner().clone();
     let entities = chapter_catalog(&state, index)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let config = settings_path().and_then(|p| preferences::read(&p).map(|(_, s)| s));
+        let config = settings_path(&app).and_then(|p| preferences::read(&p).map(|(_, s)| s));
         let paragraphs: Vec<_> = paragraphs.iter().map(String::as_str).collect();
         let dictionary = DictionaryExtractor
             .extract_paragraphs(&paragraphs, &entities)

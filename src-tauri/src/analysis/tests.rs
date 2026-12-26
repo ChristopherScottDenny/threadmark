@@ -177,9 +177,27 @@ fn shared_alias_is_not_assigned_to_the_wrong_character() -> Result<(), Box<dyn s
 #[test]
 fn model_location_is_versioned_and_outside_the_vault() -> Result<(), String> {
     let app = tauri::test::mock_app();
-    let paths = Paths::new(app.handle())?;
     let local = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    // The release test executable is outside an app bundle. Supply its resource root.
+    let bundle = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let resources = bundle.path().join("Resources");
+    let paths = Paths::from_dirs(local.clone(), Some(resources.clone()));
+    let parent = if cfg!(target_os = "macos") {
+        "../Frameworks"
+    } else {
+        "runtime"
+    };
+    assert_eq!(
+        paths.runtime.parent(),
+        Some(resources.join(parent).as_path())
+    );
     assert_eq!(paths.dir, local.join("models").join(VERSION));
+    let dev = Paths::from_dirs(local, None);
+    assert_eq!(dev.dir, paths.dir);
+    assert_eq!(dev.runtime.file_name(), paths.runtime.file_name());
+    assert!(dev
+        .runtime
+        .starts_with(Path::new(env!("CARGO_MANIFEST_DIR")).join("runtime")));
     assert!(paths.runtime.is_absolute());
     assert_eq!(
         paths.runtime.file_name().and_then(|name| name.to_str()),
