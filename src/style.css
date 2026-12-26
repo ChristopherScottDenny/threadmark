@@ -619,3 +619,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #entities .finding { align-items: center; flex-wrap: wrap; overflow-wrap: anywhere }
 #entities .finding button { font-size: 0.85em; margin-left: auto }
 #explorer input[type=search] { box-sizing: border-box; width: 100%; padding: 6px; color: inherit; background: transparent; border: 1px solid #8887; border-radius: 5px }
+.appearances { margin-block: 18px; overflow-wrap: anywhere }
+.appearances h3, .appearances h4 { margin: 12px 0 6px }
+.appearances input { margin-block: 10px }
+.appearances button { display: block; width: 100%; text-align: left; white-space: normal; padding: 8px; margin-block: 5px }
+.appearances button small { display: block; margin-bottom: 4px }

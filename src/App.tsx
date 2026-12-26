@@ -1,3 +1,4 @@
+import { Appearances } from './Appearances'
 import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
@@ -7,7 +8,7 @@ import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { LinkCompletion, SavedLinks, jumpToLink, useVaultLinks } from './VaultLinks'
-import type { Backlink } from './types/vault'
+import type { Appearance, Backlink } from './types/vault'
 import { Focus, type HighlightMode } from './Focus'
 import { flushSync } from 'react-dom'
 import { invoke } from '@tauri-apps/api/core'
@@ -103,7 +104,7 @@ export function App() {
   const busy = locked || autosaving || refreshing.length > 0
   const [externalSignal, setExternalSignal] = useState(0)
   const catalog = useVaultLinks(vault, externalSignal, vaultSession)
-  const pendingLink = useRef<Backlink | null>(null)
+  const pendingLink = useRef<Backlink | Appearance | null>(null)
   const [pendingClose, setPendingClose] = useState(false)
   const processedSignal = useRef(0)
   const operation = useRef(false)
@@ -279,7 +280,7 @@ export function App() {
     }
   }, [editorVersion, current])
 
-  const select = useCallback((entry: VaultFile, link?: Backlink) => {
+  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance) => {
     if (!vault) return
     void transition(async () => {
       if (index === null) draftScroll.current = left.scroll.current!.scrollTop
@@ -560,6 +561,7 @@ export function App() {
       {current && properties && modal !== 'diff' &&
         <Properties files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
           results={<><SavedLinks catalog={catalog} current={current} files={vault?.files ?? []} go={select} />
+            {!catalog.unavailable && <Appearances files={vault?.files ?? []} entities={catalog.entities} loading={catalog.loading} go={select} />}
             <Entities analysis={analysis} create={name => {
               setDiscovery(name)
               setEntityTarget(undefined)
