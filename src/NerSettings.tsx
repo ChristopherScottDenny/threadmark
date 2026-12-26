@@ -1,3 +1,4 @@
+import { settingsChanged } from './liveAnalysis'
 import { useEffect, useState, type FormEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { EntityExtractionSettings, NerPreferences } from './types/vault'
@@ -43,6 +44,7 @@ function NerForm({ configured, managed, busy }: NerPreferences & { busy: boolean
     setError('')
     try {
       await invoke('save_ner_settings', { settings })
+      window.dispatchEvent(new Event(settingsChanged))
       setSaved(true)
     } catch (reason) { setError(String(reason)) }
     finally { setSaving(false) }

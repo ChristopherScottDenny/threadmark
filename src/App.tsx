@@ -19,6 +19,7 @@ import { WriterHeader, StatusBar } from './WriterBars'
 import { FilePicker } from './FilePicker'
 import { Entities, ModelSettings } from './Entities'
 import { Properties } from './Properties'
+import { readDelay, settingsChanged } from './liveAnalysis'
 import { useFilePane } from './useFilePane'
 import { Palette } from './Palette'
 import { desktop, useCommands } from './useCommands'
@@ -37,8 +38,14 @@ export function App() {
       ...previous, files: previous.files.map((entry, i) => i === index ? file : entry),
     })
   }, [])
-  const left = useFilePane(vault, replace)
-  const right = useFilePane(vault, replace)
+  const [live, setLive] = useState(() => ({ delay: readDelay() }))
+  useEffect(() => {
+    const refresh = () => setLive({ delay: readDelay() })
+    window.addEventListener(settingsChanged, refresh)
+    return () => window.removeEventListener(settingsChanged, refresh)
+  }, [])
+  const left = useFilePane(vault, replace, live)
+  const right = useFilePane(vault, replace, live)
   const [rightActive, setRightActive] = useState(false)
   const pane = rightActive ? right : left
   const other = rightActive ? left : right

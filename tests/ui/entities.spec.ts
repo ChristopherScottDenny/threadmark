@@ -238,3 +238,47 @@ test('NER preferences round-trip through Settings and the model shortcut', async
   await form.getByText('Save NER settings').click()
   await expect(form).toContainText('Saved to settings.toml')
 })
+
+test('live analysis coalesces edits, reuses paragraphs and isolates split panes', async ({ page }) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    const batches: string[][] = []
+    Reflect.set(window, 'batches', batches)
+    bridge.invoke = async (command: string, args: { paragraphs: string[] }) => {
+      if (command !== 'analyze_paragraphs') return original(command, args)
+      batches.push(args.paragraphs)
+      if (batches.length === 1) await new Promise(resolve => Reflect.set(window, 'release', resolve))
+      return { gliner: false, warning: null, paragraphs: args.paragraphs.map(name =>
+        [{ name, text: name, known: true, kind: 'person', start: 0, end: name.length, confidence: null }]) }
+    }
+  })
+  const batches = () => page.evaluate(() => Reflect.get(window, 'batches'))
+  await page.locator('#more').click()
+  await page.locator('#model').click()
+  await page.getByLabel('Live chapter analysis').selectOption('500')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', { name: 'Entities', exact: true }).click()
+  await expect.poll(batches).toEqual([['Ada arrived.']])
+  const editor = page.locator('#preview .ProseMirror')
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('London')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Paris')
+  await page.evaluate(() => Reflect.get(window, 'release')())
+  const panel = page.locator('#entities')
+  await expect(panel).not.toContainText('Ada arrived.')
+  await expect(panel).toContainText('Paris')
+  await page.keyboard.type(' now')
+  await expect(panel).toContainText('Paris now')
+  expect(await batches()).toEqual([['Ada arrived.'], ['London', 'Paris'], ['Paris now']])
+  await page.getByRole('button', { name: 'Split view' }).click()
+  await page.getByRole('button', { name: 'Chapters/b.md' }).click()
+  await expect(panel).toContainText('Intro')
+  await expect(panel).not.toContainText('Paris now')
+  await page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible').click()
+  await expect(panel).toContainText('Paris now')
+  await expect(panel).not.toContainText('Intro')
+})

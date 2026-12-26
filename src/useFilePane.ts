@@ -5,7 +5,7 @@ import type { EditorHandle } from './EditorPane'
 import { useAnalysis } from './Entities'
 import type { VaultFile, VaultSnapshot } from './types/vault'
 
-export function useFilePane(vault: VaultSnapshot | null, replace: (index: number, file: VaultFile) => void) {
+export function useFilePane(vault: VaultSnapshot | null, replace: (index: number, file: VaultFile) => void, live: { delay: number }) {
   const [index, setIndex] = useState<number | null>(null)
   const current = index === null ? undefined : vault?.files[index]
   const file = useRef<EditorHandle>(null)
@@ -14,7 +14,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   const [dirty, setDirty] = useState(false)
   const [editVersion, setEditVersion] = useState(0)
   const [reloadVersion, setReloadVersion] = useState(0)
-  const analysis = useAnalysis(index, reloadVersion, file)
+  const analysis = useAnalysis(current?.path.startsWith('Chapters/') ? index : null, reloadVersion, file, live)
   const [sceneCount, setSceneCount] = useState(1)
   const [fileWords, setFileWords] = useState(0)
   const [beats, setBeats] = useState<{ pos: number, value: string }[]>([])
