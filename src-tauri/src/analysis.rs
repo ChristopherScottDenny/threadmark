@@ -259,7 +259,7 @@ pub(super) async fn install_model<R: tauri::Runtime>(
     .map_err(|e| e.to_string())?
 }
 
-fn catalog(files: &[VaultFile]) -> Vec<Entity> {
+pub(super) fn catalog(files: &[VaultFile]) -> Vec<Entity> {
     files
         .iter()
         .filter(|file| file.path.starts_with("StoryBible/"))
@@ -322,10 +322,10 @@ fn overlaps(a: &EntitySpan, b: &EntitySpan) -> bool {
 }
 
 fn resolve<'a>(
-    names: &BTreeMap<LinkKey, Option<&'a Entity>>,
+    names: &'a BTreeMap<LinkKey, Vec<&'a Entity>>,
     dictionary: Vec<EntitySpan>,
     predictions: Vec<EntitySpan>,
-) -> Vec<(EntitySpan, Option<&'a Entity>)> {
+) -> Vec<(EntitySpan, &'a [&'a Entity])> {
     let (mut hits, candidates): (Vec<_>, _) = dictionary
         .into_iter()
         .partition(|hit| hit.entity_type != EntityKind::Unknown);
@@ -338,29 +338,38 @@ fn resolve<'a>(
     hits.sort_by_key(|hit| hit.byte_start);
     hits.into_iter()
         .map(|hit| {
-            let known = names.get(&normalize_link(&hit.text)).copied().flatten();
-            (hit, known)
+            let matches = names
+                .get(&normalize_link(&hit.text))
+                .map_or(&[][..], Vec::as_slice);
+            (hit, matches)
         })
         .collect()
 }
 
-fn lookup(entities: &[Entity]) -> BTreeMap<LinkKey, Option<&Entity>> {
+fn lookup(entities: &[Entity]) -> BTreeMap<LinkKey, Vec<&Entity>> {
     let mut names = BTreeMap::new();
     for entity in entities {
         for key in
             std::iter::once(&entity.canonical_name).chain(entity.aliases.iter().map(|a| &a.key))
         {
-            names
-                .entry(key.clone())
-                .and_modify(|entry: &mut Option<&Entity>| {
-                    if entry.is_some_and(|other| other.id != entity.id) {
-                        *entry = None;
-                    }
-                })
-                .or_insert(Some(entity));
+            let matches = names.entry(key.clone()).or_insert_with(Vec::new);
+            // The same sheet can declare its own title as an alias.
+            if matches
+                .last()
+                .is_none_or(|last: &&Entity| last.id != entity.id)
+            {
+                matches.push(entity);
+            }
         }
     }
     names
+}
+
+fn unique<'a>(matches: &[&'a Entity]) -> Option<&'a Entity> {
+    match matches {
+        [entity] => Some(entity),
+        _ => None,
+    }
 }
 
 fn summarize(
@@ -369,7 +378,8 @@ fn summarize(
     predictions: Vec<EntitySpan>,
 ) -> Vec<Finding> {
     let mut groups = BTreeMap::new();
-    for (hit, known) in resolve(&lookup(entities), dictionary, predictions) {
+    for (hit, matches) in resolve(&lookup(entities), dictionary, predictions) {
+        let known = unique(matches);
         let (name, kind) = known
             .map(|e| (e.display_name.clone(), e.kind))
             .unwrap_or((hit.text, hit.entity_type));

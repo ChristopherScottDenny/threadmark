@@ -1,3 +1,4 @@
+import type { Highlights } from './entityLinks'
 import { delays, liveKey, LiveAnalysis, readDelay, settingsChanged } from './liveAnalysis'
 import { NerSettings } from './NerSettings'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
@@ -8,6 +9,7 @@ import type { EditorHandle } from './EditorPane'
 import { Modal } from './Modal'
 
 export function useAnalysis(index: number | null, reloadVersion: number, editor: RefObject<EditorHandle | null>, live: { delay: number }) {
+  const [highlights, setHighlights] = useState<Highlights>()
   const [result, setResult] = useState<Analysis>()
   const [error, setError] = useState('')
   const [running, setRunning] = useState(false)
@@ -21,6 +23,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
   useLayoutEffect(() => {
     request.current++
     analyzed.current = null
+    setHighlights(undefined)
     setResult(undefined)
     setRunning(false)
     setStale(false)
@@ -44,6 +47,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
           const next = await pending
           if (id !== request.current || doc !== editor.current?.view.state.doc) return
           analyzed.current = doc
+          setHighlights(scanner.highlights)
           setResult(next)
           setStale(false)
           setError('')
@@ -86,7 +90,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
       if (id === request.current) setRunning(false)
     }
   }
-  return { result, error, running, stale, analyze, check }
+  return { result, error, running, stale, analyze, check, highlights }
 }
 
 export function Entities({ analysis, settings }: {

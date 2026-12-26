@@ -1,6 +1,7 @@
 mod analysis;
 mod database;
 mod proofing;
+mod sheets;
 mod vaults;
 use notify::{RecursiveMode, Watcher};
 use std::{
@@ -668,6 +669,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             startup_theme,
             restore_vault,
             create_chapter,
+            sheets::create_sheet,
             save_file,
             save_properties,
             file_changed,

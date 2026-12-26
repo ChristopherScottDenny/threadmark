@@ -1,3 +1,4 @@
+import { proseMentions, type Highlights } from './entityLinks'
 import { invoke } from '@tauri-apps/api/core'
 import type { Node } from '@milkdown/kit/prose/model'
 import type { Analysis, Finding, ParagraphAnalysis, ParagraphMention } from './types/vault'
@@ -13,16 +14,18 @@ export function readDelay() {
 
 // Each pane owns one cache. Identical paragraphs share inference but count separately.
 export class LiveAnalysis {
+  highlights: Highlights = new WeakMap()
   private cache = new Map<string, ParagraphMention[]>()
   private gliner = false
   private warning: string | null = null
 
   async scan(index: number, doc: Node): Promise<Analysis> {
     const texts: string[] = []
+    const blocks: Node[] = []
     doc.descendants(node => {
       if (node.type.name !== 'paragraph') return
       const text = node.textBetween(0, node.content.size, '', '\n')
-      if (text.trim()) texts.push(text)
+      if (text.trim()) { texts.push(text); blocks.push(node) }
       return false
     })
     const missing = [...new Set(texts)].filter(text => !this.cache.has(text))
@@ -34,9 +37,11 @@ export class LiveAnalysis {
     }
     const findings = new Map<string, Finding>()
     const current = new Map<string, ParagraphMention[]>()
-    for (const text of texts) {
+    const highlights: Highlights = new WeakMap()
+    for (const [i, text] of texts.entries()) {
       const mentions = this.cache.get(text)!
       current.set(text, mentions)
+      highlights.set(blocks[i], proseMentions(blocks[i], text, mentions))
       for (const { name, kind, known } of mentions) {
         const key = JSON.stringify([known, kind, name.normalize().toLowerCase()])
         const item = findings.get(key)
@@ -44,6 +49,7 @@ export class LiveAnalysis {
         else findings.set(key, { name, kind, known, count: 1 })
       }
     }
+    this.highlights = highlights
     this.cache = current
     return { findings: [...findings.values()], gliner: this.gliner, warning: this.warning }
   }

@@ -1,3 +1,4 @@
+import { highlight, insertEntityLink, type EntityTarget, type Highlights } from './entityLinks'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet, type EditorProps } from '@milkdown/kit/prose/view'
@@ -37,7 +38,9 @@ function scan(block: Node) {
 
 type Menu = Link & { x: number, y: number, sheet?: VaultFile, doc: Node }
 
-export function InlineLinks({ editor, entities, files, open }: {
+export function InlineLinks({ editor, entities, files, open, highlights, choose }: {
+  highlights?: Highlights
+  choose: (target: EntityTarget) => void
   editor: RefObject<EditorHandle | null>
   entities: EditorEntity[]
   files: VaultFile[]
@@ -90,6 +93,10 @@ export function InlineLinks({ editor, entities, files, open }: {
         doc.descendants((block, pos) => {
           if (!block.isTextblock) return true
           if (block.type.spec.code) return false
+          for (const hit of highlights?.get(block) ?? []) {
+            const from = pos + 1 + hit.start, to = pos + 1 + hit.end
+            decorations.push(highlight(hit, from, to))
+          }
           const links = cache.get(block) ?? scan(block)
           cache.set(block, links)
           for (const link of links) {
@@ -161,18 +168,36 @@ export function InlineLinks({ editor, entities, files, open }: {
         return
       }
     }
+    // Capture only recognized ranges. Proofing keeps Mod+. everywhere else.
+    const linkEntity = (event: KeyboardEvent) => {
+      if (event.key !== '.' || !(event.ctrlKey || event.metaKey) || event.shiftKey ||
+          event.altKey || event.isComposing || !view.editable) return
+      const { doc, selection: { $from, $to } } = view.state
+      if (!$from.sameParent($to)) return
+      const hit = highlights?.get($from.parent)?.find(item =>
+        $from.parentOffset >= item.start && $to.parentOffset <= item.end)
+      if (!hit) return
+      const target = { view, doc, hit, from: $from.start() + hit.start, to: $from.start() + hit.end }
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      if (event.repeat) return
+      if (target.hit.known) insertEntityLink(target, target.hit.name)
+      else choose(target)
+    }
     view.setProps(props)
+    view.dom.addEventListener('keydown', linkEntity, true)
     view.dom.addEventListener('keydown', endLink)
     view.dom.addEventListener('beforeinput', insert, true)
     view.dom.addEventListener('click', click)
     view.dom.addEventListener('contextmenu', context)
     return () => {
+      view.dom.removeEventListener('keydown', linkEntity, true)
       view.dom.removeEventListener('keydown', endLink)
       view.dom.removeEventListener('beforeinput', insert, true)
       view.dom.removeEventListener('click', click)
       view.dom.removeEventListener('contextmenu', context)
     }
-  }, [editor, entities, files, open])
+  }, [editor, entities, files, open, highlights, choose])
 
   useLayoutEffect(() => {
     if (!menu) return

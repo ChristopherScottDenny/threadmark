@@ -1,3 +1,4 @@
+import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
 import { RecentVaults } from './RecentVaults'
 import { Settings, type ThemeChoice } from './Settings'
@@ -27,7 +28,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'entity' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [welcome, setWelcome] = useState(false)
@@ -61,6 +62,11 @@ export function App() {
     right.open(null)
     setRightActive(false)
   }
+  const [entityTarget, setEntityTarget] = useState<EntityTarget>()
+  const chooseEntity = useCallback((target: EntityTarget) => {
+    setEntityTarget(target)
+    setModal('entity')
+  }, [])
   const [modal, setModal] = useState<Dialog>(null)
   const [pickerError, setPickerError] = useState('')
   const [visible, setVisible] = useState(() => localStorage.getItem(visibilityKey) === 'true')
@@ -449,10 +455,46 @@ export function App() {
 
   const [reviewRevision, setReviewRevision] = useState('')
   const close = () => {
+    setEntityTarget(undefined)
     setReviewRevision('')
     setModal(null)
   }
+  function link(name: string, kind?: 'person' | 'place') {
+    if (!entityTarget || busy) return
+    const apply = () => {
+      close()
+      if (!insertEntityLink(entityTarget, name)) setError('Chapter changed. Select the name again.')
+    }
+    if (!kind) return apply()
+    void transition(async () => {
+      if (entityTarget.view.isDestroyed || entityTarget.view.state.doc !== entityTarget.doc) {
+        close()
+        throw new Error('Chapter changed. Select the name again.')
+      }
+      const created = await invoke<VaultFile>('create_sheet', { name, kind })
+      setVault(previous => previous && { ...previous, files: [...previous.files, created] })
+      setLive({ delay: readDelay() })
+      apply()
+    })
+  }
   return <>
+    {modal === 'entity' && entityTarget && <Modal id="entity-picker" aria-label="Link entity"
+      onCancel={event => { event.preventDefault(); if (!locked) close() }}>
+      <h2>Link “{entityTarget.hit.text}”</h2>
+      {error && <p role="alert">{error}</p>}
+      {entityTarget.hit.candidates?.length ? <>
+        <p>Choose a Story Bible entry.</p>
+        {entityTarget.hit.candidates.map(name =>
+          <button key={name} disabled={busy} onClick={() => link(name)}>{name}</button>)}
+      </> : <>
+        <p>Create a Story Bible sheet and link it, or insert a link only.
+          Undo removes the link and keeps any new sheet.</p>
+        <button disabled={busy} onClick={() => link(entityTarget.hit.text, 'person')}>Create character</button>
+        <button disabled={busy} onClick={() => link(entityTarget.hit.text, 'place')}>Create place</button>
+        <button disabled={busy} onClick={() => link(entityTarget.hit.text)}>Link only</button>
+      </>}
+      <button disabled={locked} onClick={close}>Cancel</button>
+    </Modal>}
     {modal === 'diff' && file.current && index !== null ?
       <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
       <WriterHeader split={split} canSplit={canSplit} hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
@@ -474,9 +516,10 @@ export function App() {
       run={action => { flushSync(close); run(action) }} />}
     {vault && [left, right].map(target => target.current &&
       <InlineLinks key={`links-${target.index}:${editorVersion}`} editor={target.file}
+        highlights={target.analysis.highlights} choose={chooseEntity}
         entities={catalog.entities} files={vault.files} open={select} />)}
     {current && <LinkCompletion key={`${index}:${editorVersion}`} editor={file} entities={catalog.entities} />}
-    {focused && <Focus key={`${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
+    {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     <div id="workspace">
       {desktop && <Explorer createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
