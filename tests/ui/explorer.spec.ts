@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
       { path: 'Chapters/c.md', navigation: { position: 3, title: 'Night' }, words: 1, body: 'Night' },
       { path: 'Chapters/d.md', frontmatter: 'title: Morning # note\ncustom: keep\nposition: 2\n', navigation: { position: 2, title: 'Morning' }, words: 2, body: 'Day breaks' },
       { path: 'Chapters/loose.md', navigation: {}, words: 1, body: 'Loose' },
-      { path: 'StoryBible/Characters/ada.md', navigation: { title: 'Ada' }, words: 2, body: 'A character' },
+      { path: 'StoryBible/Characters/ada.md', frontmatter: 'title: Ada\naliases: [Countess]\ncustom: keep', navigation: { title: 'Ada' }, words: 2, body: 'A character' },
       { path: 'StoryBible/Places/harbor.md', navigation: {}, words: 1, body: 'Port' },
     ]
     const registry = { reopen: true, recent: [
@@ -47,6 +47,10 @@ test.beforeEach(async ({ page }) => {
         if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
         if (command === 'save_properties') {
           const yaml = args.frontmatter
+          if (files[args.index].path.endsWith('/ada.md')) {
+            if (!yaml.includes('custom: keep') || args.body !== null) throw 'Lost metadata or changed prose'
+            return { ...files[args.index], frontmatter: yaml, navigation: { title: 'Ada Lovelace' } }
+          }
           if (args.index !== 3 || !args.body?.includes('<!-- beat: Arrival beat -->') || !yaml.includes('title: Sunrise # note')
             || !yaml.includes('custom: keep') || !yaml.includes('words: 2400')
             || yaml.includes('beats:')) throw 'Invalid properties'
@@ -537,4 +541,24 @@ test('Switch vault preserves the current editor when a save fails', async ({ pag
   await page.keyboard.press('Enter')
   await dialog.getByRole('button', { name: 'Second' }).click()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
+})
+
+test('searches aliases and warns about conflicting sheet names before saving', async ({ page }) => {
+  await page.locator('#toggle-explorer').click()
+  await page.keyboard.press('ControlOrMeta+o')
+  const tree = page.locator('#explorer')
+  await tree.getByText('Story Bible').click()
+  const search = tree.getByLabel('Search Story Bible')
+  await search.fill('countess')
+  await expect(tree.getByText('harbor')).toHaveCount(0)
+  await tree.getByText('Ada').click()
+  await page.locator('#toggle-properties').click()
+  const panel = page.locator('#properties')
+  await panel.getByLabel('Title', { exact: true }).fill('Ada Lovelace')
+  await panel.getByLabel('Aliases').fill('Harbor')
+  await expect(panel.getByRole('alert')).toContainText('harbor.md')
+  await panel.getByLabel('Aliases').fill('Countess\nAda')
+  await expect(panel.getByRole('alert')).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(tree.getByText('Ada Lovelace')).toBeVisible()
 })

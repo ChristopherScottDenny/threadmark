@@ -357,3 +357,12 @@ Enter comma-separated labels and a minimum confidence from 0 to 1.
 **Save NER settings** updates the user-level `settings.toml` shared with the
 CLI. Run chapter analysis again to see the effects. Until you configure
 entity extraction, the desktop app uses the managed model when installed.
+
+### Manage Story Bible names
+
+Expand **Story Bible** in the explorer and search by name or alias. Open a
+sheet and edit **Title** and **Aliases** in Properties. Enter one alias per
+line. A warning identifies other sheets that use the same name. Shared
+aliases are allowed but may require disambiguation. When changing a title,
+keep the previous title as an alias to preserve references. Saving updates
+recognition without renaming the Markdown file or rewriting chapters.
