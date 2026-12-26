@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
           const r = args.request
           requests.push(r)
           if (r.query === 'slow') { await new Promise(resolve => setTimeout(resolve, 800)); return [] }
-          if (r.query === 'tag:') throw 'Enter a word or field value'
+          if (r.query === 'tag:') throw { message: 'Enter a word or field value', offset: 4 }
           if (r.query === 'tag:Car') return [{ path: files[1].path, passages: [] }]
           if (r.scope === 'StoryBible/') return []
           return [{ path: files[1].path, passages: [{ ordinal: 0, text: 'door slammed. door slammed.', ranges: [[0,12],[14,26]] }] }]
@@ -58,6 +58,9 @@ test('search from the keyboard, select a repeated phrase, and keep the query acr
   await expect(page.locator('.vault-search')).toContainText('No matches')
   await input.fill('tag:')
   await expect(page.locator('.vault-search')).toContainText('Enter a word')
+  await page.getByRole('button', { name: 'Go to error at position 5' }).click()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveJSProperty('selectionStart', 4)
 })
 
 test('split view reuses the matching pane and protects unsaved changes', async ({page}) => {

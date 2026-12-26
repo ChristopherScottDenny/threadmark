@@ -86,9 +86,30 @@ Threadmark quotes the selection so words like AND are treated literally.
 
 Use uppercase operators. NOT takes precedence over AND, then OR. Parentheses
 override that order. A space between terms implies AND. In quotes, use
-`\"` for a literal double quote and `\\` for a backslash. Property names are
-case-sensitive. Values match the whole value regardless of case. Start typing
-a field or `tag:` to see suggestions.
+`\"` for a literal double quote and `\\` for a backslash. Quote operator words
+to search for them literally, as in `"AND"` or
+`status:"OR"`. Straight quotes and paired curly quotes both work. If a
+query is incomplete, choose **Go to error** to place the cursor at the
+problem. Clear the search box to stop searching.
+
+Property names are case-sensitive. Use `"scene mood":"Quiet night"` for
+keys with spaces or punctuation. A dot in a key is literal. Search reads
+top-level fields only. The following names have special meanings.
+
+- `tag:` and `tags:` match whole entries in the YAML `tags` list. For example,
+  `tag:Car` excludes `Carpet`.
+- `path:` matches a vault-relative path prefix, ignoring case. Use a trailing
+  slash to restrict matches to a folder.
+- `title:` matches the YAML title. A missing title has no filename fallback.
+
+Values match the entire scalar or any one scalar list item, ignoring case.
+A file appears once even if several items match. Booleans use `true` and
+`false`. Numbers use their JSON spelling, so `count:12` also finds the
+string `"12"`, while `count:012` does not match the number 12. Missing
+fields, nulls and mappings never match a positive filter. Use `pov:""`
+to match an empty string. Consequently
+`NOT status:draft` includes files without a status. The fuzzy toggle
+applies only to prose. Start typing a field or `tag:` to see suggestions.
 
 Choose **Manuscript** or **Story Bible** to narrow the scope. **Match case**,
 **Whole words** and **Fuzzy** apply to prose. Fuzzy matching allows one or

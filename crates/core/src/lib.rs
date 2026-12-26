@@ -68,6 +68,14 @@ pub mod error {
         /// Markdown or YAML parsing error
         #[error("Parse error: {0}")]
         Parse(String),
+        /// Invalid vault search expression.
+        #[error("Search syntax at offset {offset}: {message}")]
+        SearchSyntax {
+            /// Zero-based UTF-16 offset in the submitted query.
+            offset: usize,
+            /// Explanation for the writer.
+            message: String,
+        },
         /// I/O error with the affected path
         #[error("IO error at {}: {source}", path.display())]
         IoAt {

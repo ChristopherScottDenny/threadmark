@@ -170,16 +170,29 @@ fn candidates(terms: &[Term]) -> Option<String> {
 
 fn load(db: &Connection, terms: &[Term], request: &Request) -> Result<BTreeMap<String, Document>> {
     let mut files = BTreeMap::new();
-    let mut docs = db.prepare("SELECT path, frontmatter_json FROM documents")?;
-    let mut rows = docs.query([])?;
+    // Aggregate once per file. Query keys and values never enter SQL.
+    let tags = terms
+        .iter()
+        .any(|t| matches!(t,Term::Field(key,_) if key=="tag" || key=="tags"));
+    let mut docs = db.prepare("SELECT path, frontmatter_json,
+        CASE WHEN ?1 THEN (SELECT json_group_array(tag) FROM tags WHERE document_id=documents.id) END
+        FROM documents")?;
+    let mut rows = docs.query([tags])?;
     while let Some(row) = rows.next()? {
         let path: String = row.get(0)?;
         if !path.starts_with(&request.scope) {
             continue;
         }
         let json: Option<String> = row.get(1)?;
-        let metadata = serde_json::from_str(json.as_deref().unwrap_or("null"))
+        let mut metadata: Value = serde_json::from_str(json.as_deref().unwrap_or("null"))
             .map_err(|e| ThreadmarkError::Cache(e.to_string()))?;
+        if tags {
+            let values: String = row.get(2)?;
+            if metadata.is_object() {
+                metadata["tags"] = serde_json::from_str(&values)
+                    .map_err(|e| ThreadmarkError::Cache(e.to_string()))?;
+            }
+        }
         files.insert(
             path,
             Document {
@@ -319,10 +332,10 @@ fn evaluate(
 
 /// Query the current editor index. Call refresh_editor after filesystem changes.
 pub fn search(root: &Path, request: &Request) -> Result<Vec<FileResult>> {
-    if request.query.trim().is_empty() {
+    let Some((expr, terms)) = query::parse(&request.query, request.case_sensitive, request.fuzzy)?
+    else {
         return Ok(vec![]);
-    }
-    let (expr, terms) = query::parse(&request.query, request.case_sensitive, request.fuzzy)?;
+    };
     super::editor::validate_cache(root)?;
     let mut db = Connection::open_with_flags(
         root.join(super::CACHE_PATH),

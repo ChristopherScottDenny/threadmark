@@ -930,6 +930,21 @@ fn search_ipc_filters_saved_and_live_chapters() -> Result<(), Box<dyn std::error
             }}),
         )
     };
+    let error = test_command(
+        &window,
+        "search_vault",
+        json!({"request":{
+            "query":"🚪 AND tag:","scope":"","case_sensitive":false,
+            "whole_word":false,"fuzzy":false,"drafts":[]
+        }}),
+    )
+    .expect_err("missing field value");
+    let diagnostic: serde_json::Value = serde_json::from_str(&error)?;
+    assert_eq!(diagnostic["offset"], 11);
+    assert!(diagnostic["message"]
+        .as_str()
+        .unwrap_or_default()
+        .contains("value"));
     let rows = search(json!([]))?;
     assert_eq!(
         rows,

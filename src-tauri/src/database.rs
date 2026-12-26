@@ -125,20 +125,45 @@ async fn update<R: Runtime>(app: AppHandle<R>, rebuild: bool) -> Result<EditorIn
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize, Debug)]
+pub(crate) struct SearchError {
+    message: String,
+    offset: Option<usize>,
+}
+
+impl From<String> for SearchError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            offset: None,
+        }
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn search_vault<R: Runtime>(
     app: AppHandle<R>,
     request: index::search::Request,
-) -> Result<Vec<index::search::FileResult>, String> {
+) -> Result<Vec<index::search::FileResult>, SearchError> {
     let generation = app.state::<Database>().lock()?.generation;
     let root = revision_root(&app.state::<VaultState>())?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = INDEX_LOCK.lock().map_err(|_| "Index unavailable")?;
+        let _guard = INDEX_LOCK
+            .lock()
+            .map_err(|_| "Index unavailable".to_owned())?;
         super::vaults::validate(&root)?;
         if app.state::<Database>().lock()?.generation != generation {
-            return Err("Vault changed during search".into());
+            return Err("Vault changed during search".to_owned().into());
         }
-        index::search::search(&root, &request).map_err(|e| e.to_string())
+        index::search::search(&root, &request).map_err(|e| match e {
+            threadmark_core::error::ThreadmarkError::SearchSyntax { offset, message } => {
+                SearchError {
+                    offset: Some(offset),
+                    message,
+                }
+            }
+            other => other.to_string().into(),
+        })
     })
     .await
     .map_err(|e| e.to_string())?

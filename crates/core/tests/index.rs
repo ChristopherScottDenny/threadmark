@@ -569,3 +569,81 @@ fn search_uses_visible_captions_and_literal_punctuation() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn search_saved_and_live_property_semantics() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    let path = "Chapters/a.md";
+    let yaml = r#"title: "A Rainy Day"
+tags: [Car, Car, CAR]
+pov: "Éva Stone"
+status: final
+location: [Québec, Québec, Paris]
+count: 12
+finished: true
+empty: null
+blank: ""
+"custom field": "O'Brien: 100%"
+"a.b": [42, false]
+nested: {name: test}"#;
+    let body = "The door slammed. AND OR NOT";
+    let source = format!("---\n{yaml}\n---\n{body}");
+    write(root, path, &source);
+    write(
+        root,
+        "StoryBible/Characters/b.md",
+        "---\ntags: [Carpet, Truck]\nstatus: draft\n---\nThe door slammed.",
+    );
+    write(root, "Chapters/plain.md", "No metadata");
+    index::refresh_editor(root).unwrap();
+    for query in [
+        "tag: Car AND “door slammed”",
+        "(tag:Car OR tag:Truck) AND NOT status:draft",
+        "title:\"A Rainy Day\" pov: “ÉVA STONE”",
+        "location:québec AND path:chapters/",
+        "finished:TRUE count:12",
+        r#"blank:"""#,
+        r#""custom field":"O'Brien: 100%""#,
+        "a.b:42 a.b:false",
+        r#""AND" AND "OR" AND "NOT""#,
+        "tag:car slammd~",
+        "tag:car “door slamed”~",
+    ] {
+        let mut q = request(query);
+        let saved = search(root, &q).unwrap();
+        assert_eq!(saved.len(), 1, "{query}");
+        assert_eq!(saved[0].path, path);
+        q.drafts.push(Draft {
+            path: path.into(),
+            frontmatter: yaml.into(),
+            body: body.into(),
+        });
+        assert_eq!(search(root, &q).unwrap(), saved, "{query}");
+    }
+    for query in [
+        "tag:Ca",
+        "count:012",
+        "empty:null",
+        "nested:test",
+        "Pov:Éva",
+        "missing:false",
+        "location:Qué",
+        "finished:1",
+        r#"tag:"' OR 1=1 --""#,
+    ] {
+        assert!(search(root, &request(query)).unwrap().is_empty(), "{query}");
+    }
+    assert_eq!(search(root, &request("NOT status:draft")).unwrap().len(), 2);
+    assert_eq!(
+        search(root, &request("path:StoryBible/ tag:Truck"))
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(fs::read_to_string(root.join(path)).unwrap(), source);
+    write(root, path, "---\ntags: [Boat]\n---\nUpdated");
+    index::refresh_editor(root).unwrap();
+    assert!(search(root, &request("tag:Car")).unwrap().is_empty());
+    assert_eq!(search(root, &request("tag:Boat")).unwrap().len(), 1);
+}
