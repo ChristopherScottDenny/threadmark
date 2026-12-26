@@ -43,6 +43,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
         const doc = editor.current?.view.state.doc
         if (!doc || id !== request.current) return
         try {
+          setRunning(true)
           pending = scanner.scan(index, doc)
           const next = await pending
           if (id !== request.current || doc !== editor.current?.view.state.doc) return
@@ -53,7 +54,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
           setError('')
         } catch (reason) {
           if (id === request.current) setError(String(reason))
-        } finally { pending = undefined }
+        } finally { pending = undefined; if (id === request.current) setRunning(false) }
       }, live.delay)
     }
     schedule.current()
@@ -90,41 +91,7 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
       if (id === request.current) setRunning(false)
     }
   }
-  return { result, error, running, stale, analyze, check, highlights }
-}
-
-export function Entities({ analysis, settings, create }: {
-  create: (name: string) => void
-  analysis: ReturnType<typeof useAnalysis>
-  settings: () => void
-}) {
-  const { result, error, stale, running, analyze } = analysis
-  const findings = result?.findings ?? []
-  const groups = [
-    ['Characters', findings.filter(f => f.known && f.kind === 'person')],
-    ['Places', findings.filter(f => f.known && f.kind === 'place')],
-    ['Other known entities', findings.filter(f => f.known && !['person', 'place'].includes(f.kind))],
-    ['New discoveries', findings.filter(f => !f.known)],
-  ] as const
-  return <section id="entities" aria-label="Chapter entities">
-    <p>Find names and places in the current chapter, including unsaved edits.</p>
-    <button onClick={analyze} disabled={running}>{running ? 'Analyzing…' : 'Analyze chapter'}</button>
-    {error && <p role="alert">{error}</p>}
-    {result && <>
-      <p role="status">{stale ? 'Changes since last analysis' : 'Analysis complete'} · {result.gliner ? 'GLiNER + dictionary' : 'Dictionary only'}</p>
-      {result.warning && <p role="alert">GLiNER unavailable. {result.warning}</p>}
-      {!findings.length && <p>No entities found.</p>}
-      {groups.map(([label, items]) => items.length > 0 && <section key={label} aria-label={label}>
-        <h3>{label} · {items.length}</h3>
-        {items.map(item => <div className="finding" key={item.kind + ':' + item.name}>
-          <span>{item.name}{!item.known && <small>{item.kind === 'person' ? 'character' : item.kind}</small>}</span>
-          {!item.known && <button disabled={running || stale} onClick={() => create(item.name)}>Create sheet</button>}
-          <span title="Mentions">{item.count}</span>
-        </div>)}
-      </section>)}
-    </>}
-    <button className="model-link" onClick={settings}>Entity model settings</button>
-  </section>
+  return { result, error, running, stale, analyze, check, highlights, live: !!live.delay }
 }
 
 export function ModelSettings({ open, close }: { open: boolean, close: () => void }) {

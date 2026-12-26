@@ -25,7 +25,6 @@ test.beforeEach(async ({ page }) => {
             { path:'Chapters/a.md', scene:1, line:4, text:'Ada', linked:false, ordinal:0, excerpt:'Ada arrived.' },
             { path:'Chapters/b.md', scene:1, line:3, text:'[[Ada Lovelace]]', linked:true, ordinal:0, excerpt:'[[Ada Lovelace]]' },
           ], links:[
-            { path:'Chapters/a.md', target:'Ada Lovelace', line:4 },
             { path:'Chapters/b.md', target:'Ada Lovelace', line:3 },
           ] },
         ] }
@@ -62,9 +61,9 @@ test('manual analysis uses unsaved prose, keeps stale results and never auto-run
   await expect(page.locator('#entities')).toBeVisible()
   expect(await requests()).toEqual([])
   await page.getByText('Analyze chapter', {exact:true}).click()
-  await expect(page.locator('#entities')).toContainText('Dictionary only')
+  await expect(page.locator('#entities [role=status]')).toHaveAttribute('title', 'Dictionary only')
   await expect(page.locator('#entities')).toContainText('Ada Lovelace')
-  await expect(page.locator('#entities')).toContainText('New discoveries')
+  await expect(page.locator('#entities')).toContainText('Discoveries')
   await page.locator('#preview .ProseMirror').click()
   await page.keyboard.type('More')
   await expect(page.locator('#entities')).toContainText('Changes since last analysis')
@@ -76,20 +75,24 @@ test('manual analysis uses unsaved prose, keeps stale results and never auto-run
 
 test('model settings and command palette analyze only the selected chapter', async ({page}) => {
   await page.locator('#more').click()
-  await page.locator('#model').click()
+  const menu = page.locator('#actions')
+  await expect(menu.getByRole('heading')).toHaveText(['Commands and search', 'Vault', 'Document', 'View and settings'])
+  await expect(menu.getByText(/Entity model settings/i)).toHaveCount(0)
+  await page.locator('#settings').click()
+  await page.getByRole('button', { name: /Entity recognition/ }).click()
   await page.getByText('Download GLiNER', {exact:false}).click()
   await expect(page.locator('#model-settings')).toContainText('GLiNER installed')
   await page.getByRole('button', {name:'Close',exact:true}).click()
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.keyboard.type('analyze')
   await page.keyboard.press('Enter')
-  await expect(page.locator('#entities')).toContainText('GLiNER + dictionary')
+  await expect(page.locator('#entities [role=status]')).toHaveAttribute('title', 'GLiNER + dictionary')
   expect(await page.evaluate(() => Reflect.get(window, 'requests'))).toEqual(['Ada arrived.'])
   await page.locator('#explorer').getByText('Departure').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
-  await expect(page.locator('#entities')).not.toContainText('Ada Lovelace')
+  await expect(page.locator('#entities [role=status]')).toHaveCount(0)
   await page.locator('#entities').getByText('Analyze chapter', {exact:true}).click()
-  await expect(page.locator('#entities')).toContainText('No entities found')
+  await expect(page.locator('#entities')).toContainText('Analysis up to date')
 })
 
 test('download can continue with settings closed and failures allow retry', async ({page}) => {
@@ -104,7 +107,8 @@ test('download can continue with settings closed and failures allow retry', asyn
     }
   })
   await page.locator('#more').click()
-  await page.locator('#model').click()
+  await page.locator('#settings').click()
+  await page.getByRole('button', { name: /Entity recognition/ }).click()
   const settings = page.locator('#model-settings')
   await settings.getByText('Download GLiNER', {exact:false}).click()
   await expect(settings).toContainText('Downloading and verifying')
@@ -112,7 +116,8 @@ test('download can continue with settings closed and failures allow retry', asyn
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
   await page.keyboard.type('Writing')
   await page.locator('#more').click()
-  await page.locator('#model').click()
+  await page.locator('#settings').click()
+  await page.getByRole('button', { name: /Entity recognition/ }).click()
   await expect(settings).toContainText('Downloading and verifying')
   await page.evaluate(() => Reflect.get(window, 'failDownload')())
   await expect(settings.getByRole('alert')).toContainText('Could not verify model')
@@ -127,8 +132,9 @@ test('completes an alias, saves a wikilink and follows a backlink', async ({ pag
   await expect(page.locator('#preview .ProseMirror')).toHaveText('[[Ada Lovelace]]')
   await page.locator('#toggle-properties').click()
   await page.getByRole('button', {name:'Entities', exact:true}).click()
-  await page.getByRole('region', {name:'Saved wikilinks'}).locator('summary').filter({hasText:'Ada Lovelace'}).click()
-  await page.getByRole('button', {name:'Departure · Line 3'}).click()
+  await page.locator('.entity-row > summary').filter({hasText:'Ada Lovelace'}).click()
+  await page.getByText('View across vault').click()
+  await page.getByText('Linked · Line 3').click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Ada Lovelace]]')
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('Ada Lovelace')
 })
@@ -215,7 +221,7 @@ test('creates new wikilinks from mentions and keeps literal handles on dismissal
     .toContain('[[Mira]] @handle [[Ada]]')
 })
 
-test('NER preferences round-trip through Settings and the model shortcut', async ({ page }) => {
+test('NER preferences round-trip through Settings', async ({ page }) => {
   await page.locator('#more').click()
   await page.locator('#settings').click()
   await page.getByRole('button', { name: /Entity recognition/ }).click()
@@ -230,7 +236,8 @@ test('NER preferences round-trip through Settings and the model shortcut', async
   await expect(form).toContainText('Saved to settings.toml')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.locator('#more').click()
-  await page.locator('#model').click()
+  await page.locator('#settings').click()
+  await page.getByRole('button', { name: /Entity recognition/ }).click()
   await expect(form.getByLabel('Minimum confidence')).toHaveValue('0.72')
   await expect(form.getByLabel('Entity labels')).toHaveValue('person, place, organization')
   await expect(form.getByLabel('ONNX model')).toHaveValue('/custom/model.onnx')
@@ -258,7 +265,8 @@ test('live analysis coalesces edits, reuses paragraphs and isolates split panes'
   })
   const batches = () => page.evaluate(() => Reflect.get(window, 'batches'))
   await page.locator('#more').click()
-  await page.locator('#model').click()
+  await page.locator('#settings').click()
+  await page.getByRole('button', { name: /Entity recognition/ }).click()
   await page.getByLabel('Live chapter analysis').selectOption('500')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.locator('#toggle-properties').click()
@@ -464,17 +472,18 @@ test('renamed place keeps the original phrase as its wikilink caption', async ({
 test('saved appearances filter by alias and jump to detected, linked and sheet destinations', async ({page}) => {
   await page.locator('#toggle-properties').click()
   await page.getByRole('button', {name:'Entities', exact:true}).click()
-  const panel = page.getByRole('region', {name:'Saved appearances'})
-  await panel.getByLabel('Filter appearances').fill('missing')
+  const panel = page.locator('#entities')
+  await panel.getByText('Entire vault').click()
+  await panel.getByLabel('Filter entities').fill('missing')
   await expect(panel).toContainText('No matching names')
-  await panel.getByLabel('Filter appearances').fill('countess')
+  await panel.getByLabel('Filter entities').fill('countess')
   await panel.getByText('Ada Lovelace · 2').click()
   await panel.getByText('Detected · Line 4').click()
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('Ada')
   await panel.getByText('Linked · Line 3').click()
   await expect(page.locator('#document-title')).toContainText('Departure')
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain('Ada Lovelace')
-  await panel.getByText('Ada Lovelace · 2').click()
+  await panel.getByText('Ada Lovelace · 1').click()
   await panel.getByText('Open sheet').click()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Mathematician and writer.')
 })
@@ -499,8 +508,62 @@ test('appearance navigation selects the second occurrence in a later scene', asy
   await page.keyboard.press('ControlOrMeta+s')
   await page.locator('#toggle-properties').click()
   await page.getByRole('button', {name:'Entities', exact:true}).click()
-  const panel = page.getByRole('region', {name:'Saved appearances'})
+  const panel = page.locator('#entities')
   await panel.getByText('Ada · 1').click()
   await panel.getByText('Detected · Line 7').click()
   await expect.poll(() => page.evaluate(() => [getSelection()?.toString(), getSelection()?.anchorOffset])).toEqual(['Ada',8])
+})
+
+test('creates a place from an unresolved wikilink without changing its caption or heading', async ({ page }) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: unknown) => {
+      if (command !== 'create_sheet') return original(command, args)
+      Reflect.set(window, 'createdSheet', args)
+      return { path: 'StoryBible/Places/London.md', navigation: { title: 'London' },
+        words: 0, body: '', frontmatter: 'type: place' }
+    }
+  })
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Visit [[London#History|the city]] today.')
+  const link = page.locator('#preview .wiki-reference')
+  await link.click({ button: 'right' })
+  await page.getByRole('button', { name: 'Create sheet…' }).click()
+  await expect(page.getByLabel('Canonical name')).toHaveValue('London')
+  await expect(page.getByRole('button', { name: 'Create character' })).toBeVisible()
+  await page.getByRole('button', { name: 'Create place' }).click()
+  await expect(page.locator('#preview .wiki-place')).toHaveText('the city')
+  expect(await page.evaluate(() => Reflect.get(window, 'createdSheet'))).toEqual({
+    name: 'London', kind: 'place', aliases: [],
+  })
+  expect(await page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[London#History|the city]]')
+  await link.click({ button: 'right' })
+  await expect(page.getByRole('button', { name: 'Open Story Bible' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create sheet…' })).toHaveCount(0)
+})
+
+test('chapter discoveries can be ignored, restored and linked to an existing sheet', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Alan Turing met Alan Turing.')
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', { name: 'Entities', exact: true }).click()
+  const panel = page.locator('#entities')
+  await panel.getByText('Analyze chapter').click()
+  await panel.getByText('Ignore', { exact: true }).click()
+  await expect(panel.locator('.discovery')).toHaveCount(0)
+  await panel.getByText('Restore ignored (1)').click()
+  await panel.getByLabel('Link existing sheet for Alan Turing').selectOption('Ada Lovelace')
+  await expect(page.locator('#preview .wiki-reference')).toHaveText('Alan Turing')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Ada Lovelace|Alan Turing]] met Alan Turing.')
+})
+
+test('link a detected chapter occurrence from its entity row', async ({ page }) => {
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', { name: 'Entities', exact: true }).click()
+  const panel = page.locator('#entities')
+  await panel.getByText('Ada Lovelace · 1').click()
+  await panel.getByRole('button', {name: 'Link', exact: true}).click()
+  await expect(page.locator('#preview .wiki-reference')).toHaveText('Ada')
 })

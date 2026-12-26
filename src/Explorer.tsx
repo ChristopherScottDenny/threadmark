@@ -57,7 +57,7 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'v
     </details>}
     {!!folder('StoryBible').length && <details>
       <summary>Story Bible</summary>
-      <input type="search" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
+      <input type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
         onChange={event => setSearch(event.target.value)} />
       {['Characters', 'Places'].map(kind => {
         const items = folder('StoryBible/' + kind).filter(file => !search ||

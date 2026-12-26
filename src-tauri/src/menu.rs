@@ -110,7 +110,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         true,
         &[
             &action("scene", "Insert Scene Break")?,
-            &action("goal", "Set Word Goal")?,
+            &action("goal", "Set Writing Goal")?,
             &action("analyze", "Analyze Chapter")?,
         ],
     )?;

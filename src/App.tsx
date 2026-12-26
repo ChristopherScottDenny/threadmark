@@ -1,5 +1,5 @@
 import { Search, jumpToSearch, type SearchHit } from './Search'
-import { Appearances } from './Appearances'
+import { Entities } from './Appearances'
 import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
@@ -8,7 +8,7 @@ import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { LinkCompletion, SavedLinks, jumpToLink, useVaultLinks } from './VaultLinks'
+import { LinkCompletion, jumpToLink, useVaultLinks } from './VaultLinks'
 import type { Appearance, Backlink } from './types/vault'
 import { Focus, type HighlightMode } from './Focus'
 import { flushSync } from 'react-dom'
@@ -21,7 +21,7 @@ import { DiffReview } from './DiffReview'
 import { Explorer, title } from './Explorer'
 import { WriterHeader, StatusBar } from './WriterBars'
 import { FilePicker } from './FilePicker'
-import { Entities, ModelSettings } from './Entities'
+import { ModelSettings } from './Entities'
 import { Properties } from './Properties'
 import { readDelay, settingsChanged } from './liveAnalysis'
 import { useFilePane } from './useFilePane'
@@ -31,7 +31,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'entity' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [welcome, setWelcome] = useState(false)
@@ -52,14 +52,25 @@ export function App() {
   const left = useFilePane(vault, replace, live)
   const right = useFilePane(vault, replace, live)
   const [rightActive, setRightActive] = useState(false)
+  const [swapped, setSwapped] = useState(false)
   const pane = rightActive ? right : left
   const other = rightActive ? left : right
   const split = !!other.current
+  useLayoutEffect(() => { if (!split) setSwapped(false) }, [split])
   const canSplit = (vault?.files.length ?? 0) > 1
   const dirty = left.dirty || right.dirty || !!left.metadata || !!right.metadata
   const editVersion = left.editVersion + right.editVersion
   const { index, current, file, sceneCount, fileWords, metadata, setMetadata, beats, analysis } = pane
   const chapter = current?.path.startsWith('Chapters/')
+
+  const [navigation, setNavigation] = useState<{ entries: (number | null)[], cursor: number }>({ entries: [], cursor: -1 })
+  useLayoutEffect(() => {
+    setNavigation(previous => {
+      const { entries, cursor } = previous
+      if (entries[cursor] === index || (!entries.length && index == null)) return previous
+      return { entries: [...entries.slice(0, cursor + 1), index], cursor: cursor + 1 }
+    })
+  }, [index, vaultSession])
 
   function returnToDraft() {
     left.open(null)
@@ -287,7 +298,7 @@ export function App() {
     }
   }, [editorVersion, current])
 
-  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit) => {
+  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number) => {
     if (!vault) return
     void transition(async () => {
       if (index === null) draftScroll.current = left.scroll.current!.scrollTop
@@ -296,6 +307,7 @@ export function App() {
       const target = switchPane ? other : pane
       const refreshed = await invoke<VaultFile | null>('refresh_file', { index: next })
       if (refreshed) replace(next, refreshed)
+      if (historyCursor !== undefined) setNavigation(previous => ({ ...previous, cursor: historyCursor }))
       if (switchPane) setRightActive(!rightActive)
       pendingLink.current = link ?? null
       if (link && 'line' in link && !link.line) { setProperties(true); setEntities(false) }
@@ -321,6 +333,7 @@ export function App() {
     setRightActive(false)
     left.open(next, next === null ? undefined : result.files[next])
     setSearch(null)
+    setNavigation({ entries: [], cursor: -1 })
     setVaultSession(id => id + 1)
     setVault(result)
     setWelcome(false)
@@ -369,6 +382,17 @@ export function App() {
     if (action === 'focus') return setFocused(value => !value)
     if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
+      case 'back':
+      case 'forward': {
+        const cursor = navigation.cursor + (action === 'back' ? -1 : 1)
+        const destination = navigation.entries[cursor]
+        if (!vault || destination === undefined || modal) return
+        if (destination === null) return transition(() => {
+          setNavigation(previous => ({ ...previous, cursor }))
+          returnToDraft()
+        })
+        return select(vault.files[destination], undefined, cursor)
+      }
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
         if (!current && !saveDraft()) return
@@ -390,9 +414,9 @@ export function App() {
         setEntities(false)
         return setProperties(value => !value)
       case 'goal':
-        if (!chapter) return setError('Open a chapter to set a word goal.')
+        if (!chapter) return setError('Open a chapter to set a writing goal.')
         flushSync(() => { setFocused(false); setProperties(true); setEntities(false) })
-        document.querySelector<HTMLInputElement>('#word-target')?.select()
+        document.querySelector<HTMLInputElement>('#goal-target')?.select()
         return
       case 'snapshot':
         if (!current) return setError('Open a vault file to save a Git snapshot. Local drafts are outside Git.')
@@ -503,11 +527,11 @@ export function App() {
       setVault(previous => previous && { ...previous, files: [...previous.files, created] })
       apply()
       if (live.delay) setLive({ delay: readDelay() })
-      else if (!entityTarget) void analysis.analyze()
+      else if (modal === 'entity' && !entityTarget) void analysis.analyze()
     })
   }
   return <>
-    {modal === 'entity' && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
+    {(modal === 'entity' || modal === 'wiki-sheet') && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
       <h2>{entityTarget ? 'Link' : 'Create sheet for'} “{discovery}”</h2>
       {error && <p role="alert">{error}</p>}
@@ -516,14 +540,15 @@ export function App() {
         {entityTarget.hit.candidates.map(name =>
           <button key={name} disabled={busy} onClick={() => link(name)}>{name}</button>)}
       </> : <>
-        <SheetFields initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
+        <SheetFields fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
         {entityTarget && <button disabled={busy} onClick={() => link(discovery)}>Link only</button>}
       </>}
       <button disabled={locked} onClick={close}>Cancel</button>
     </Modal>}
     {modal === 'diff' && file.current && index !== null ?
       <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
-      <WriterHeader split={split} canSplit={canSplit} hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
+      <WriterHeader canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
+        split={split} canSplit={canSplit} hasVault={!!vault} file={current} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
     {modal === 'vaults' && <Modal aria-label="Switch vault" onCancel={close}>
       <button style={{ float: 'right' }} onClick={close}>Close</button>
       <h2>Switch vault</h2>
@@ -542,6 +567,12 @@ export function App() {
       run={action => { flushSync(close); run(action) }} />}
     {vault && [left, right].map(target => target.current &&
       <InlineLinks key={`links-${target.index}:${editorVersion}`} editor={target.file}
+        createSheet={name => {
+          setDiscovery(name)
+          setEntityTarget(undefined)
+          setError('')
+          setModal('wiki-sheet')
+        }}
         highlights={target.analysis.highlights} choose={chooseEntity}
         entities={catalog.entities} files={vault.files} open={select} />)}
     {current && <LinkCompletion key={`${index}:${editorVersion}`} editor={file} entities={catalog.entities} />}
@@ -551,7 +582,8 @@ export function App() {
         panel={vault && <Search key={vaultSession} left={left} right={right} files={vault.files}
           refresh={catalog.snapshot} launch={search} go={select} />} createChapter={() => run('new-chapter')} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
-      {[left, right].map((target, side) => {
+      {(swapped ? [right, left] : [left, right]).map(target => {
+        const side = target === right ? 1 : 0
         const entry = target.current
         const selected = target === pane
         const readOnly = locked || refreshing.some(i => i === target.index)
@@ -560,11 +592,32 @@ export function App() {
         return <main key={side} ref={target.scroll} data-typewriter={typewriter || undefined}
           hidden={!selected && (!entry || focused || modal === 'diff')}
           role={selected ? undefined : 'region'} aria-label={entry?.path} data-active={selected}
-          onFocusCapture={() => { if (!selected) setRightActive(!!side) }}>
+          onFocusCapture={event => {
+            if (!selected && !event.target.closest('.pane-controls')) setRightActive(!!side)
+          }}>
           {split && !focused && modal !== 'diff' && entry &&
-            <button className="pane-title" title={entry.path} onClick={() => target.file.current?.focus()}>
-              {title(entry)}{target.dirty || target.metadata ? ' •' : ''}
-            </button>}
+            <div className="pane-title">
+              <button title={entry.path} onClick={() => target.file.current?.focus()}>
+                {title(entry)}{target.dirty || target.metadata ? ' •' : ''}
+              </button>
+              <div className="pane-controls">
+                <button title="Swap sides" aria-label="Swap sides" disabled={readOnly}
+                  onClick={() => setSwapped(value => !value)}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M2 5h12l-3-3M14 11H2l3 3"/>
+                  </svg>
+                </button>
+                <button title="Close pane" aria-label={`Close pane: ${title(entry)}`} disabled={readOnly}
+                  onClick={() => transition(() => {
+                    target.open(null)
+                    setRightActive(target === left)
+                  })}>
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                    <path d="m3 3 10 10M13 3 3 13"/>
+                  </svg>
+                </button>
+              </div>
+            </div>}
           {welcome && <section id="welcome">
             <h1>Welcome to Threadmark</h1>
             <p>Choose an empty folder for a new vault or open an existing project.</p>
@@ -584,15 +637,14 @@ export function App() {
         </main>
       })}
       {current && properties && modal !== 'diff' &&
-        <Properties files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
-          results={<><SavedLinks catalog={catalog} current={current} files={vault?.files ?? []} go={select} />
-            {!catalog.unavailable && <Appearances files={vault?.files ?? []} entities={catalog.entities} loading={catalog.loading} go={select} />}
-            <Entities analysis={analysis} create={name => {
+        <Properties wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
+          results={<Entities catalog={catalog} current={current} editor={file} files={vault?.files ?? []} go={select}
+            analysis={analysis} create={name => {
               setDiscovery(name)
               setEntityTarget(undefined)
               setError('')
               setModal('entity')
-            }} settings={() => run('model')} /></>} draft={metadata} busy={busy}
+            }} settings={() => run('model')} />} draft={metadata} busy={busy}
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>

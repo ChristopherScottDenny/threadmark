@@ -92,6 +92,7 @@ test('palette quotes selected text and search controls reach the backend', async
   await expect(input).toHaveValue('"Quiet night"')
   await input.fill('tag:')
   await expect(page.locator('#query-options option')).toHaveAttribute('value', 'tag:Car')
+  await expect(input).toHaveAttribute('autocapitalize', 'off')
   await input.fill('slamed')
   for (const name of ['Match case','Whole words','Fuzzy']) await page.getByRole('button', {name, exact:true}).click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').at(-1))).toMatchObject({

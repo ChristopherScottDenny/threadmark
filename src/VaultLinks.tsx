@@ -33,30 +33,6 @@ export function useVaultLinks(vault: VaultSnapshot | null, signal: number, sessi
   return { snapshot: data, loading: !data && !warning, unavailable: !data && !!warning, entities: data?.entities ?? [], warning, rebuild: () => load('rebuild_db_index') }
 }
 
-export function SavedLinks({ catalog, current, files, go }: {
-  catalog: ReturnType<typeof useVaultLinks>
-  current: VaultFile
-  files: VaultFile[]
-  go: (file: VaultFile, link: Backlink) => void
-}) {
-  const linked = catalog.entities.filter(entity => entity.links.some(link => link.path === current.path))
-  return <section aria-label="Saved wikilinks">
-    <h3>Saved wikilinks</h3>
-    {catalog.warning && <small>{catalog.warning}</small>}
-    {!linked.length && <p>No saved links in this chapter.</p>}
-    {linked.map(entity => <details key={entity.key}>
-      <summary>{entity.name} · {entity.links.length}</summary>
-      <small>Backlinks across the vault</small>
-      {entity.links.map((link, i) => {
-        const source = files.find(file => file.path === link.path)
-        return <button key={i} disabled={!source} title={link.path} onClick={() => source && go(source, link)}>
-          {source?.navigation.title || link.path} · {link.line ? 'Line ' + link.line : 'Properties'}
-        </button>
-      })}
-    </details>)}
-  </section>
-}
-
 // Markdown line numbers include YAML. Locate the same occurrence in rendered prose.
 export function jumpToLink(editor: EditorHandle, file: VaultFile, link: Backlink | Appearance) {
   if ('scene' in link) return jumpToAppearance(editor, link)

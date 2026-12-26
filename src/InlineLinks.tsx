@@ -38,7 +38,8 @@ export function scan(block: Node) {
 
 type Menu = Link & { x: number, y: number, sheet?: VaultFile, doc: Node }
 
-export function InlineLinks({ editor, entities, files, open, highlights, choose }: {
+export function InlineLinks({ editor, entities, files, open, highlights, choose, createSheet }: {
+  createSheet: (target: string) => void
   highlights?: Highlights
   choose: (target: EntityTarget) => void
   editor: RefObject<EditorHandle | null>
@@ -115,7 +116,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose 
               Decoration.inline(start, end, {
                 class: 'wiki-reference wiki-' + kind,
                 'data-reference': String(from),
-                title: [entity?.name ?? link.target, preview, sheet && '⌘ / Ctrl + click to open'].filter(Boolean).join('\n'),
+                title: [entity?.name ?? link.target, preview, sheet ? '⌘ / Ctrl + click to open' : 'Right-click to create a sheet'].filter(Boolean).join('\n'),
               }),
               Decoration.inline(end, to, syntax),
             )
@@ -227,7 +228,8 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose 
     view.focus()
   }
   return <div ref={popup} className="wiki-menu" style={{ left: Math.min(menu.x, innerWidth - 196), top: Math.min(menu.y, innerHeight - 136) }}>
-    {menu.sheet && <button onClick={() => { setMenu(undefined); open(menu.sheet!) }}>Open Story Bible</button>}
+    {menu.sheet ? <button onClick={() => { setMenu(undefined); open(menu.sheet!) }}>Open Story Bible</button>
+      : <button onClick={() => { setMenu(undefined); createSheet(menu.target) }}>Create sheet…</button>}
     <button onClick={() => change(menu, false)}>Edit link</button>
     <button onClick={() => change(menu, true)}>Remove link</button>
   </div>

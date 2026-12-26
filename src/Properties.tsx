@@ -1,14 +1,16 @@
+import { PropertyList } from './PropertyList'
 import { collisions } from './storySheets'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { NodeSelection } from '@milkdown/kit/prose/state'
 import { insertBeat, editBeat } from './beats'
 import type { EditorHandle } from './EditorPane'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { isMap, isSeq, parseDocument, type Document } from 'yaml'
 import type { VaultFile } from './types/vault'
 
 type Path = (string | number)[]
 interface Props {
+  wpm?: number
   editor: React.RefObject<EditorHandle | null>
   markers: { pos: number, value: string }[]
   showEntities: boolean
@@ -22,7 +24,7 @@ interface Props {
   busy: boolean
 }
 
-export function Properties({ files, editor, markers, showEntities, switchTab, results, file, draft, update, close, busy }: Props) {
+export function Properties({ wpm = 240, files, editor, markers, showEntities, switchTab, results, file, draft, update, close, busy }: Props) {
   const original = useMemo(() => {
     const parsed: Document = parseDocument(file.frontmatter ?? '', { intAsBigInt: true })
     if (!parsed.contents) parsed.contents = parsed.createNode({})
@@ -30,17 +32,28 @@ export function Properties({ files, editor, markers, showEntities, switchTab, re
   }, [file.frontmatter])
   const doc = draft ?? original
   const chapter = file.path.startsWith('Chapters/')
-  const beats = doc.get('beats', true)
   const goals = doc.get('writing_goals', true)
   const unsupported = doc.errors.length || doc.warnings.length || !isMap(doc.contents)
-    || (chapter && ((beats && !isSeq(beats)) || (goals && !isMap(goals))
-      || (isSeq(beats) && beats.items.some(item => !isMap(item)))))
+    || (chapter && goals && !isMap(goals))
+  const [emptyUnit, setEmptyUnit] = useState('words')
+  const unit = doc.hasIn(['writing_goals', 'words']) ? 'words'
+    : doc.hasIn(['writing_goals', 'reading_time_seconds']) ? 'reading_time_seconds' : emptyUnit
+
+  function switchUnit(next: string) {
+    setEmptyUnit(next)
+    const value = doc.getIn(['writing_goals', unit])
+    if (value == null) return
+    const converted = Number(value) * (next === 'words' ? wpm / 60 : 60 / wpm)
+    change(['writing_goals', next], Math.max(1, Math.round(converted)))
+  }
 
   function change(path: Path, value?: unknown) {
     const next = doc.clone()
+    if (path[0] === 'writing_goals' && isMap(goals)) {
+      next.deleteIn(['writing_goals', path[1] === 'words' ? 'reading_time_seconds' : 'words'])
+    }
     if (value === undefined) {
       next.deleteIn(path)
-      if (path[0] === 'beats' && size === 1) next.delete('beats')
       const targets = next.get('writing_goals', true)
       if (path[0] === 'writing_goals' && isMap(targets) && !targets.items.length) next.delete('writing_goals')
     }
@@ -48,24 +61,30 @@ export function Properties({ files, editor, markers, showEntities, switchTab, re
     update(next)
   }
 
+  function list(label: string, key: 'characters' | 'places' | 'tags') {
+    const node = doc.get(key)
+    const items = isSeq(node) ? node.items.map((_, i) => String(node.get(i))) : node == null ? [] : [String(node)]
+    return <PropertyList field={key} label={label} items={items}
+      update={values => { if (values.length || doc.has(key)) change([key], values.length ? values : undefined) }} />
+  }
+
   function field(label: string, key: string | Path, kind: 'text' | 'number' | 'list' | 'long' = 'text') {
     const path = typeof key === 'string' ? [key] : key
     const node = doc.getIn(path)
     const value = isSeq(node) ? node.items.map((_, i) => node.get(i)).join('\n') : String(node ?? '')
     function edit(text: string) {
-      if (!text && path[0] !== 'beats') return change(path)
-      if (kind === 'number') return change(path, text === '' ? null : /^-?\d+$/.test(text) ? BigInt(text) : Number(text))
+      if (!text) return change(path)
+      if (kind === 'number') return change(path, /^-?\d+$/.test(text) ? BigInt(text) : Number(text))
       change(path, kind === 'list' ? text.split('\n') : text)
     }
     return <label>{label}
       {kind === 'long' || kind === 'list'
         ? <textarea rows={kind === 'long' ? 3 : 2} value={value}
             placeholder={kind === 'list' ? 'One per line' : undefined} onChange={e => edit(e.target.value)} />
-        : <input id={path[0] === 'writing_goals' && path[1] === 'words' ? 'word-target' : undefined} type={kind} min={kind === 'number' ? 1 : undefined} value={value} onChange={e => edit(e.target.value)} />}
+        : <input id={path[0] === 'writing_goals' ? 'goal-target' : undefined} type={kind} min={kind === 'number' ? 1 : undefined} value={value} onChange={e => edit(e.target.value)} />}
     </label>
   }
 
-  const size = isSeq(beats) ? beats.items.length : 0
   function accessBeat(pos: number, value: string, action: 'jump' | 'edit' | 'remove') {
     const view = editor.current?.view
     if (!view || view.state.doc.nodeAt(pos)?.attrs.value !== value) return
@@ -96,31 +115,21 @@ export function Properties({ files, editor, markers, showEntities, switchTab, re
     </details>}
     {unsupported ? <p>This YAML structure can’t be edited here. Edit the frontmatter in the Markdown file.</p> : <>
       {field('Title', 'title')}
-      {field('ID', 'id')}
       {chapter ? <>
-        {field('Position', 'position', 'number')}
         {field('Summary', 'summary', 'long')}
         <details open><summary>Writing goals</summary>
-          {field('Word target', ['writing_goals', 'words'], 'number')}
-          {field('Reading time (seconds)', ['writing_goals', 'reading_time_seconds'], 'number')}
+          <label>Goal type<select value={unit} onChange={e => switchUnit(e.target.value)}>
+            <option value="words">Words</option>
+            <option value="reading_time_seconds">Reading time</option>
+          </select></label>
+          {field(unit === 'words' ? 'Word target' : 'Reading time (seconds)', ['writing_goals', unit], 'number')}
         </details>
         <details><summary>Story details</summary>
           {field('Point of view', 'pov')}
           {field('Location', 'location')}
-          {field('Characters', 'characters', 'list')}
-          {field('Places', 'places', 'list')}
+          {list('Characters', 'characters')}
+          {list('Places', 'places')}
         </details>
-        {size > 0 && <details><summary>Legacy beats ({size})</summary>
-          {Array.from({length: size}, (_, i) => <fieldset key={i}>
-            <legend>Beat {i + 1}</legend>
-            {field('Beat ID', ['beats', i, 'id'])}
-            {field('Beat title', ['beats', i, 'title'])}
-            {field('Description', ['beats', i, 'description'], 'long')}
-            {field('Beat position', ['beats', i, 'position'], 'number')}
-            {field('Status', ['beats', i, 'status'])}
-            <button onClick={() => change(['beats', i])}>Remove beat</button>
-          </fieldset>)}
-        </details>}
       </> : <>
         <label>Type<select value={String(doc.get('type') ?? '')}
           onChange={e => change(['type'], e.target.value || undefined)}>
@@ -135,7 +144,7 @@ export function Properties({ files, editor, markers, showEntities, switchTab, re
         </p>)}
         {field('First appearance', 'first_appearance')}
       </>}
-      {field('Tags', 'tags', 'list')}
+      {list('Tags', 'tags')}
     </>}
     {draft && <button onClick={() => update(null)}>Reset properties</button>}
     </>}

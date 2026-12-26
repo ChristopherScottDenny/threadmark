@@ -8,7 +8,7 @@ import type { EditorEntity } from './types/vault'
 export const commands = {
   beat: 'Story Beat', scene: 'Scene break', note: 'Editorial note', epigraph: 'Epigraph',
   character: 'Character', location: 'Location', link: 'Link', snapshot: 'Snapshot',
-  goal: 'Word goal', export: 'Export',
+  goal: 'Writing goal', export: 'Export',
 }
 export type StoryCommand = keyof typeof commands
 
