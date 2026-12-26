@@ -377,3 +377,6 @@ Story Bible entry.
 **Linked** marks an explicit wikilink. **Detected** marks a dictionary match
 in saved prose. The list excludes metadata, code and ordinary Markdown links.
 It updates after saving. Current unsaved analysis appears separately below.
+The saved dictionary checks individual Markdown text runs. A name split
+across formatting, such as `Éva **Stone**`, can be missed. Use an explicit
+wikilink when you need a reference to count reliably.

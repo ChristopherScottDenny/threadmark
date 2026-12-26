@@ -116,6 +116,7 @@ threadmark goal clear my-novel --chapter 01-the-arrival.md
 ### Entity Sheet (`StoryBible/Characters/*.md` or `StoryBible/Places/*.md`)
 ```yaml
 ---
+title: Elena Rostova
 type: person # person | place | organization | event | object | concept | unknown
 aliases:
   - Elena
@@ -126,8 +127,11 @@ tags:
 ---
 ```
 
-`type` and `aliases` in a sheet are parsed metadata only; user corrections that
-affect entity resolution live in the `entities:` block (section 3).
+When a sheet has no explicit corrections, the index uses its title (or
+filename), type and aliases as its entity declaration. Explicit `entities:`
+corrections take precedence in the saved index. Live recognition reads sheet
+names and aliases directly. The editor can offer multiple candidates for a
+shared alias. The saved index leaves conflicting aliases unresolved.
 
 ### Typed frontmatter parsing
 

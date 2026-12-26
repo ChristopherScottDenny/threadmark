@@ -65,3 +65,39 @@ and requests garbage collection while chapter 13 is active. All 12 were
 collected. A separate teardown experiment found the last destroyed view
 still reachable five seconds after unmounting the whole editor. This test
 does not establish that native process memory returns to its starting value.
+
+## v0.3 validation
+
+The following measurements come from one run on Apple silicon macOS with
+Playwright Chromium and WebKit and an optimized Rust test executable.
+All values are milliseconds. Browser columns show Chromium / WebKit.
+They measure the editor separately from the Rust commands.
+
+| Words | Mount | Edit p95 | Scroll interval p95 | Save p95 | Dictionary batch | Single paragraph p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 3,000 | 65.2 / 70 | 0.7 / 2 | 16.8 / 19 | 5.20 | 1.88 | 0.205 |
+| 15,000 | 120.5 / 129 | 1.1 / 2 | 16.7 / 17 | 6.95 | 8.06 | 0.125 |
+| 30,000 | 244.8 / 216 | 1.7 / 2 | 16.7 / 17 | 6.95 | 16.00 | 0.179 |
+
+Run both browser benchmarks above and the following desktop check.
+
+```sh
+PROFILE_EDITOR=1 cargo test --release --manifest-path src-tauri/Cargo.toml --lib -- --nocapture
+```
+
+The desktop test uses a temporary vault, mock Tauri IPC and two dictionary
+entries with aliases. Each 75-word paragraph has ten matches. The batch
+column measures one request. The single-paragraph column measures the 19th
+sorted duration of 20 requests with a changing suffix. These values exclude
+the configured debounce, native WebView transport and model inference.
+
+A separate browser regression test uses 400 distinct paragraphs and a
+simulated extractor. After 60 rapid edits to one paragraph the next scan
+submits one paragraph. An unchanged scan submits none. All 400 mentions
+remain counted. The detached-view collection test runs in Chromium only.
+
+Before publishing, repeat the native checks above in packaged apps. Verify
+dictionary-only operation with networking disabled, then check GLiNER with
+installed assets. Confirm that live recognition preserves selection, undo,
+autosave and external reload in both panes. These native and model checks
+remain separate from the automated results above.
