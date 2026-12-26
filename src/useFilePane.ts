@@ -15,6 +15,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   const [editVersion, setEditVersion] = useState(0)
   const [reloadVersion, setReloadVersion] = useState(0)
   const analysis = useAnalysis(current?.path.startsWith('Chapters/') ? index : null, reloadVersion, file, live)
+  const [scene, setScene] = useState(1)
   const [sceneCount, setSceneCount] = useState(1)
   const [fileWords, setFileWords] = useState(0)
   const [beats, setBeats] = useState<{ pos: number, value: string }[]>([])
@@ -28,6 +29,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
     setFileWords(entry?.words ?? 0)
     setDirty(false)
     setMetadata(null)
+    setScene(1)
     setSceneCount(1)
     setBeats([])
     setReloadVersion(value => value + 1)
@@ -59,5 +61,5 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   }, [current, index, metadata, replace])
 
   return { index, current, file, scroll, analysis, metadata, setMetadata, dirty, editVersion,
-    reloadVersion, sceneCount, fileWords, beats, setBeats, open, updateFile, save }
+    reloadVersion, scene, setScene, sceneCount, fileWords, beats, setBeats, open, updateFile, save }
 }

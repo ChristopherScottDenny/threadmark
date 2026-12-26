@@ -87,7 +87,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#writing .ProseMirror')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+o')
-  await page.getByText('Chapters/a.md').click()
+  await page.locator('#quick-results [title="Chapters/a.md"]').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
@@ -232,7 +232,7 @@ test('autosave keeps the caret after multiple links during a delayed write and r
 
 test('reloading the other pane keeps the active selection', async ({ page }) => {
   await page.getByRole('button', { name: 'Split view' }).click()
-  await page.getByRole('button', { name: 'Chapters/b.md' }).click()
+  await page.locator('#quick-results [title="Chapters/b.md"]').click()
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toBeFocused()
   await page.keyboard.press('ArrowRight')

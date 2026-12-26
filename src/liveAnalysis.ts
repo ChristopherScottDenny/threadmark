@@ -8,8 +8,8 @@ export const delays = [0, 500, 1000, 2000]
 export const settingsChanged = 'threadmark-ner-changed'
 
 export function readDelay() {
-  const delay = Number(localStorage.getItem(liveKey))
-  return delays.includes(delay) ? delay : 0
+  const delay = Number(localStorage.getItem(liveKey) ?? 1000)
+  return delays.includes(delay) ? delay : 1000
 }
 
 // Each pane owns one cache. Identical paragraphs share inference but count separately.

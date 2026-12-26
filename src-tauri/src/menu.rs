@@ -35,7 +35,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &action("vaults", "Switch Vault…")?,
                     &separator()?,
                     &action("new-chapter", "New Chapter")?,
-                    &item("files", "Switch File…", "Cmd+P")?,
+                    &item("files", "Quick Open…", "Cmd+P")?,
                     &item("search", "Search Entire Vault…", "Cmd+Shift+F")?,
                     &action("search-selection", "Search for Selected Text")?,
                     &action("draft", "Return to Draft")?,

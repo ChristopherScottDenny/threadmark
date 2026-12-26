@@ -124,7 +124,7 @@ export function Entities({ catalog, analysis, current, editor, files, go, create
   const [search, setSearch] = useState('')
   const [ignored, setIgnored] = useState<string[]>([])
   const [message, setMessage] = useState('')
-  const { running, result, stale, live, analyze, error } = analysis
+  const { running, result, stale, live, analyze, error, status } = analysis
   const rows = useMemo(() => rowsFor(catalog.entities, vault ? undefined : current.path,
     vault ? [] : result?.findings ?? []), [catalog.entities, vault, current.path, result])
   const visible = rows.filter(row => (row.known || !ignored.includes(row.key)) &&
@@ -157,7 +157,8 @@ export function Entities({ catalog, analysis, current, editor, files, go, create
         <button className="entity-settings" aria-label="Entity model settings" title="Entity model settings" onClick={settings}>⚙</button>
       </div>
       {!vault && result && <small role="status" title={result.gliner ? 'GLiNER + dictionary' : 'Dictionary only'}>
-        {stale ? 'Changes since last analysis' : 'Analysis up to date'} · Saved passages below
+        {error ? 'Last scan failed' : running ? 'Analyzing…' : stale ? 'Changes since last analysis' :
+          status === 'Pending' ? 'Analysis pending' : 'Analysis up to date'} · Saved passages below
       </small>}
     </div>
     {(catalog.warning || (!vault && (error || result?.warning)) || message) &&

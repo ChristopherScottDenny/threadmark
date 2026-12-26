@@ -36,6 +36,7 @@ interface Props {
   initial: string
   createChapter?: () => void
   chapter?: boolean
+  onScene?: (scene: number) => void
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
   onBeats?: (items: { pos: number, value: string }[]) => void
   onReady?: () => void
@@ -43,8 +44,15 @@ interface Props {
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onUpdate, onBeats, onReady, onError }: Props) {
-  const [dialog, setDialog] = useState<StoryCommand>()
+export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onScene, onUpdate, onBeats, onReady, onError }: Props) {
+  const [dialog, setDialog] = useState<{ command: StoryCommand, breakPos?: number }>()
+  function openBreak(target: EventTarget) {
+    const view = ref.current?.view
+    if (!view || !(target instanceof HTMLHRElement) || target.parentElement !== view.dom) return
+    const index = Array.prototype.indexOf.call(view.dom.childNodes, target)
+    const breakPos = view.posAtDOM(view.dom, index)
+    if (view.state.doc.nodeAt(breakPos)?.type.name === 'hr') setDialog({ command: 'scene', breakPos })
+  }
   const action = useEffectEvent((id: string) => onCommand?.(id))
   const host = useRef<HTMLDivElement>(null)
   const initialText = useRef(initial)
@@ -71,7 +79,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       })
       .addFeature(blockEdit, {
         textGroup: { h4: null, h5: null, h6: null, divider: null },
-        advancedGroup: { codeBlock: null, math: null, table: null },
+        advancedGroup: null,
         buildMenu(builder) {
           const group = builder.addGroup('story', 'Story & Vault')
           const icons = { beat: '◆', scene: '⁂', note: '✎', epigraph: '“', character: '@', location: '⌖', link: '↗', snapshot: '◉', goal: '◎', export: '⇧' }
@@ -82,7 +90,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
                 if (!consumeQuery(view)) return
                 if (id === 'beat' || id === 'note') insertBeat(view, id)
                 else if (id === 'snapshot' || id === 'goal') action(id)
-                else setDialog(id)
+                else setDialog({ command: id })
               },
             })
           }
@@ -98,6 +106,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       return {
         ...rule,
         attrs: { stars: { default: false } },
+        toDOM: () => ['hr', { role: 'button', tabindex: '0', 'aria-label': 'Edit scene details', title: 'Edit scene details' }],
         toMarkdown: {
           ...rule.toMarkdown,
           runner(state, node) {
@@ -146,11 +155,17 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       return cachedBody
     }
     const changed = () => markdown() !== baseline
+    let sceneDoc: Node | undefined
+    let positions: number[] = []
     function sceneStarts() {
+      const doc = ref.current?.view.state.doc
+      if (doc && doc === sceneDoc) return positions
+      sceneDoc = doc
       const starts = [0]
       if (chapter) ref.current?.view.state.doc.forEach((node, offset) => {
         if (node.type.name === 'hr') starts.push(offset + node.nodeSize)
       })
+      positions = starts
       return starts
     }
     function notify() {
@@ -164,9 +179,13 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       }
       const doc = ref.current.view.state.doc
       const text = doc.textBetween(0, doc.content.size, ' ', ' ')
+      reportScene(ref.current.view.state.selection.head)
       update(text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, changed(), sceneStarts().length)
     }
-    editor.on(listener => listener.updated(notify))
+    function reportScene(head: number) {
+      if (chapter && !disposed && ref.current) onScene?.(sceneStarts().filter(pos => pos <= head).length)
+    }
+    editor.on(listener => listener.updated(notify).selectionUpdated((_, selection) => reportScene(selection.head)))
     const ready = editor.create().then(() => {
       if (disposed) return
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))
@@ -180,7 +199,9 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
           const pos = sceneStarts()[index]
           if (pos === undefined) return
           const { doc, tr } = view.state
-          view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(pos))).scrollIntoView())
+          const marker = doc.nodeAt(pos)
+          const start = marker?.type.name === 'scene_marker' ? pos + marker.nodeSize : pos
+          view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(start))).scrollIntoView())
           view.focus()
         },
         format: action => runFormat(action, view),
@@ -202,8 +223,14 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
     }
   }, [ref, chapter, onBeats])
   return <>
-    <div ref={host} />
-    {dialog && ref.current && <StoryDialog command={dialog} view={ref.current.view} entities={entities ?? []}
+    <div ref={host} onClick={event => openBreak(event.target)}
+      onKeyDownCapture={event => {
+        if (!(event.target instanceof HTMLHRElement) || !['Enter', ' '].includes(event.key)) return
+        event.preventDefault()
+        event.stopPropagation()
+        openBreak(event.target)
+      }} />
+    {dialog && ref.current && <StoryDialog {...dialog} view={ref.current.view} entities={entities ?? []}
       close={() => { flushSync(() => setDialog(undefined)); ref.current?.focus() }} />}
   </>
 })

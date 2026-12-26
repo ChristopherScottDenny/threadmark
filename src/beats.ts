@@ -26,20 +26,33 @@ function marker(kind: Kind) {
       const el = document.createElement('div')
       const value: string = node.attrs.value
       el.setAttribute(attribute, value)
-      el.textContent = value
-      if (kind === 'beat' && value.includes(' | ')) {
+      if (kind === 'scene') {
+        el.textContent = value
+      } else {
+        const content = document.createElement('span')
+        content.textContent = value
         const toggle = document.createElement('button')
         toggle.type = 'button'
-        toggle.ariaLabel = 'Toggle beat details'
-        toggle.ariaExpanded = 'true'
-        toggle.onmousedown = event => event.preventDefault()
+        const render = (expanded: boolean) => {
+          toggle.ariaExpanded = String(expanded)
+          toggle.ariaLabel = (expanded ? 'Minimize ' : 'Expand ') + kind + ' · ' + value
+          toggle.title = expanded ? 'Move ' + kind + ' to margin' : value
+          content.hidden = !expanded
+        }
+        // Keep the toggle separate from ProseMirror's click-to-edit handler.
+        toggle.onmousedown = event => {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        toggle.onkeydown = event => {
+          if (event.key === 'Enter' || event.key === ' ') event.stopPropagation()
+        }
         toggle.onclick = event => {
           event.stopPropagation()
-          const expanded = toggle.ariaExpanded !== 'true'
-          toggle.ariaExpanded = String(expanded)
-          el.replaceChildren(toggle, expanded ? value : value.split(' | ')[0])
+          render(toggle.ariaExpanded !== 'true')
         }
-        el.prepend(toggle)
+        el.append(toggle, content)
+        render(true)
       }
       return el
     },
@@ -59,6 +72,7 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
   const dialog = document.createElement('dialog')
   const beat = kind === 'beat'
   const titles = { beat: 'Story Beat', scene: 'Scene details', note: 'Editorial note' }
+  dialog.setAttribute('aria-label', titles[kind])
   dialog.innerHTML = `<form method="dialog" class="beat-form">
     <h2>${titles[kind]}</h2>
     <label>${beat ? 'Label' : 'Text'} <input required autofocus></label>

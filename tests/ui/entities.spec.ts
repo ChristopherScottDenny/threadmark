@@ -2,6 +2,7 @@ import { expect, test } from './fixture'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    localStorage.setItem('threadmark.liveAnalysisDelay', '0')
     let installed = false
     let configured = null as unknown
     const managed = { backend: 'gliner', model_path: '/models/model.onnx', tokenizer_path: '/models/tokenizer.json',
@@ -53,6 +54,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('manual analysis uses unsaved prose, keeps stale results and never auto-runs', async ({page}) => {
+  await expect(page.locator('#ner-status')).toHaveText('NER Manual')
   const requests = () => page.evaluate(() => Reflect.get(window, 'requests'))
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Ada met Alan Turing in London. Ada smiled.')
@@ -286,7 +288,7 @@ test('live analysis coalesces edits, reuses paragraphs and isolates split panes'
   await expect(panel).toContainText('Paris now')
   expect(await batches()).toEqual([['Ada arrived.'], ['London', 'Paris'], ['Paris now']])
   await page.getByRole('button', { name: 'Split view' }).click()
-  await page.getByRole('button', { name: 'Chapters/b.md' }).click()
+  await page.locator('#quick-results [title="Chapters/b.md"]').click()
   await expect(panel).toContainText('Intro')
   await expect(panel).not.toContainText('Paris now')
   await page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible').click()
@@ -566,4 +568,28 @@ test('link a detected chapter occurrence from its entity row', async ({ page }) 
   await panel.getByText('Ada Lovelace · 1').click()
   await panel.getByRole('button', {name: 'Link', exact: true}).click()
   await expect(page.locator('#preview .wiki-reference')).toHaveText('Ada')
+})
+
+test('default live analysis reports progress with the inspector closed and opens results', async ({page}) => {
+  const status = page.locator('#ner-status')
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: { paragraphs: string[] }) => {
+      if (command !== 'analyze_paragraphs') return original(command, args)
+      await new Promise(resolve => Reflect.set(window, 'finishScan', resolve))
+      return { gliner: true, warning: null, paragraphs: args.paragraphs.map(() => []) }
+    }
+    localStorage.removeItem('threadmark.liveAnalysisDelay')
+    window.dispatchEvent(new Event('threadmark-ner-changed'))
+  })
+  await expect(status).toHaveText('NER Pending')
+  await expect(status).toHaveText('NER Analyzing…')
+  await page.evaluate(() => Reflect.get(window, 'finishScan')())
+  await expect(status).toHaveText('NER Ready')
+  await expect(status).toHaveAttribute('title', /GLiNER/)
+  await expect(page.locator('#properties')).toBeHidden()
+  await status.click()
+  await expect(page.locator('#entities')).toBeVisible()
+  await expect(page.locator('#entities')).toContainText('Analysis up to date')
 })

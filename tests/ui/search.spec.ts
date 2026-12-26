@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
     const files = [
       { path: 'Chapters/a.md', navigation: { title: 'First', position: 1 }, words: 2, frontmatter: '', body: 'Quiet night' },
       { path: 'Chapters/b.md', navigation: { title: 'Second', position: 2 }, words: 4,
-        frontmatter: 'tags: [Car]', body: '**door** slammed. door slammed.' },
+        frontmatter: 'tags: [Car]\ncharacters: [Ada Lee, Ben]\nplaces: [Harbor]', body: '**door** slammed. door slammed.' },
     ]
     const requests: SearchRequest[] = []
     Object.assign(window, { isTauri: true, requests, __TAURI_INTERNALS__: {
@@ -57,7 +57,8 @@ test('search from the keyboard, select a repeated phrase, and keep the query acr
   await page.getByLabel('Search scope').selectOption('StoryBible/')
   await expect(page.locator('.vault-search')).toContainText('No matches')
   await input.fill('tag:')
-  await expect(page.locator('.vault-search')).toContainText('Enter a word')
+  await input.press('Escape')
+  await expect(page.getByRole('alert')).toContainText('Enter a word')
   await page.getByRole('button', { name: 'Go to error at position 5' }).click()
   await expect(input).toBeFocused()
   await expect(input).toHaveJSProperty('selectionStart', 4)
@@ -65,7 +66,7 @@ test('search from the keyboard, select a repeated phrase, and keep the query acr
 
 test('split view reuses the matching pane and protects unsaved changes', async ({page}) => {
   await page.getByRole('button', {name:'Split view', exact:true}).click()
-  await page.getByRole('button', {name:'Chapters/b.md'}).click()
+  await page.locator('#quick-results [title="Chapters/b.md"]').click()
   await expect(page.locator('#preview .ProseMirror')).toContainText('door')
   await page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible').click()
   await page.keyboard.press('ControlOrMeta+Shift+f')
@@ -91,11 +92,33 @@ test('palette quotes selected text and search controls reach the backend', async
   const input = page.getByLabel('Search vault', {exact:true})
   await expect(input).toHaveValue('"Quiet night"')
   await input.fill('tag:')
-  await expect(page.locator('#query-options option')).toHaveAttribute('value', 'tag:Car')
+  await expect(page.getByRole('option', {name:'Car'})).toBeVisible()
   await expect(input).toHaveAttribute('autocapitalize', 'off')
   await input.fill('slamed')
   for (const name of ['Match case','Whole words','Fuzzy']) await page.getByRole('button', {name, exact:true}).click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').at(-1))).toMatchObject({
     query:'slamed', case_sensitive:true, whole_word:true, fuzzy:true,
   })
+})
+
+test('property pills support mouse and keyboard completion in a compound search', async ({page}) => {
+  await page.keyboard.press('ControlOrMeta+Shift+f')
+  const input = page.getByLabel('Search vault', {exact: true})
+  await input.pressSequentially('tag:')
+  await expect(page.locator('.query-mirror b')).toHaveText('tag:')
+  await page.getByRole('option', {name:'Car'}).click()
+  await expect(input).toHaveValue('tag:Car')
+  await expect(page.locator('.file-match')).toBeVisible()
+  await input.pressSequentially(' AND character:')
+  await expect(page.locator('#query-options li')).toHaveText(['Ada Lee','Ben'])
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(input).toHaveValue('tag:Car AND character:"Ada Lee"')
+  await expect(page.locator('.query-mirror b')).toHaveText(['tag:', 'character:'])
+  await input.fill('"some tag: text" OR place:')
+  await expect(page.locator('.query-mirror b')).toHaveText('place:')
+  await expect(page.getByRole('option', {name:'Harbor'})).toBeVisible()
+  await input.press('Escape')
+  await expect(page.locator('#query-options')).toHaveCount(0)
+  await expect(input).toBeFocused()
 })
