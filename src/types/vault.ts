@@ -51,6 +51,7 @@ export interface Analysis {
 }
 
 export interface ParagraphMention {
+  candidates?: string[]
   text: string
   name: string
   kind: Finding['kind']

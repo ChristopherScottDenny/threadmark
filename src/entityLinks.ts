@@ -1,0 +1,53 @@
+import { closeHistory } from '@milkdown/kit/prose/history'
+import { Mark, type Node } from '@milkdown/kit/prose/model'
+import { TextSelection } from '@milkdown/kit/prose/state'
+import { Decoration, type EditorView } from '@milkdown/kit/prose/view'
+import type { ParagraphMention } from './types/vault'
+
+export type Highlights = WeakMap<Node, ParagraphMention[]>
+export type EntityTarget = { hit: ParagraphMention, from: number, to: number, doc: Node, view: EditorView }
+
+const unsafe = /[\[\]|#\r\n]/
+
+// Live offsets use the same UTF-16 units as ProseMirror text positions.
+// Exclude Markdown syntax, including incomplete wikilinks while the writer types.
+export function proseMentions(block: Node, text: string, hits: ParagraphMention[]) {
+  if (!hits.length) return []
+  const links = [...text.matchAll(/\[\[[^\n]*?(?:\]\]|$)/gm)]
+  return hits.filter(({ start, end, text: label, name }) => {
+    if (start < 0 || end <= start || end > text.length || text.slice(start, end) !== label ||
+        unsafe.test(label) || unsafe.test(name) || text[start - 1] === '\\' || text[start - 1] === '!') return false
+    if (links.some(link => start < link.index + link[0].length && end > link.index)) return false
+    // A wikilink is serialized as one text run. Never flatten mixed styles.
+    const marks = block.resolve(start).nodeAfter?.marks ?? []
+    let prose = true
+    block.nodesBetween(start, end, node => {
+      if (!node.isText || !Mark.sameSet(marks, node.marks) || node.marks.some(mark => mark.type.spec.code ||
+          ['inlineCode', 'inline_code', 'link'].includes(mark.type.name))) prose = false
+    })
+    return prose
+  })
+}
+
+export function highlight(hit: ParagraphMention, from: number, to: number) {
+  const kind = hit.known ? hit.kind : 'discovery'
+  const label = hit.candidates?.length ? 'Multiple matches' : !hit.known ? 'New discovery' :
+    kind === 'person' ? 'Character' : kind === 'place' ? 'Place' : kind
+  const action = hit.candidates?.length ? 'Choose a sheet' : hit.known ? 'Link' : 'Link or create a sheet'
+  const shortcut = /Mac/.test(navigator.platform) ? '⌘.' : 'Ctrl+.'
+  return Decoration.inline(from, to, {
+    class: 'entity-mention entity-' + kind,
+    title: label + ' · ' + hit.name + '\n' + action + ' (' + shortcut + ')',
+  })
+}
+
+export function insertEntityLink({ view, doc, hit, from, to }: EntityTarget, name: string) {
+  if (view.isDestroyed || view.state.doc !== doc || !name.trim() || unsafe.test(name)) return false
+  const source = '[[' + name + (name === hit.text ? '' : '|' + hit.text) + ']]'
+  const marks = doc.resolve(from).nodeAfter?.marks
+  const tr = closeHistory(view.state.tr).replaceWith(from, to, doc.type.schema.text(source, marks))
+  tr.setSelection(TextSelection.create(tr.doc, from + source.length))
+  view.dispatch(tr.scrollIntoView())
+  view.focus()
+  return true
+}

@@ -282,3 +282,139 @@ test('live analysis coalesces edits, reuses paragraphs and isolates split panes'
   await expect(panel).toContainText('Paris now')
   await expect(panel).not.toContainText('Intro')
 })
+
+async function liveNames(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: { paragraphs: string[], name: string, kind: string }) => {
+      if (command === 'create_sheet') {
+        Reflect.set(window, 'createdSheet', [args.name, args.kind])
+        return { path: 'StoryBible/Places/' + args.name + '.md', navigation: { title: args.name },
+          words: 0, frontmatter: 'type: place', body: '' }
+      }
+      if (command !== 'analyze_paragraphs') return original(command, args)
+      return { gliner: false, warning: null, paragraphs: args.paragraphs.map(text =>
+        [...text.matchAll(/Ada|Paris|Alex|Avalon/g)].map(({ 0: label, index }) => ({
+          text: label, name: label === 'Ada' ? 'Ada Lovelace' : label,
+          kind: label === 'Paris' ? 'place' : 'person', known: ['Paris', 'Ada'].includes(label),
+          candidates: label === 'Alex' ? ['Alex Smith', 'Alex White'] : undefined,
+          start: index, end: index + label.length, confidence: null,
+        }))) }
+    }
+    localStorage.setItem('threadmark.liveAnalysisDelay', '500')
+    window.dispatchEvent(new Event('threadmark-ner-changed'))
+  })
+  return page.locator('#preview .ProseMirror')
+}
+
+test('live names preserve formatted prose, link aliases once and undo in one step', async ({page}) => {
+  const editor = await liveNames(page)
+  const ada = editor.locator('.entity-person')
+  await expect(ada).toHaveText('Ada')
+  await expect(ada).toHaveAttribute('title', /Ada Lovelace.*Link/s)
+  await expect(editor.locator('strong')).toHaveText('Ada')
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+  await ada.click()
+  await page.keyboard.press('ControlOrMeta+.')
+  await expect(editor.locator('.wiki-reference')).toHaveText('Ada')
+  await expect(editor.locator('strong')).toHaveText('[[Ada Lovelace|Ada]]')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).toHaveText('Ada arrived.')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(editor).toHaveText('[[Ada Lovelace|Ada]] arrived.')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('**[[Ada Lovelace|Ada]]**')
+})
+
+test('disambiguate a selected alias or cancel without changing the chapter', async ({page}) => {
+  const editor = await liveNames(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Alex')
+  await expect(editor.locator('.entity-discovery')).toHaveText('Alex')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('ControlOrMeta+.')
+  const picker = page.getByRole('dialog', {name:'Link entity'})
+  await expect(picker).toContainText('Alex Smith')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveText('Alex')
+  await page.keyboard.press('ControlOrMeta+.')
+  await picker.getByText('Alex White').click()
+  await expect(editor).toHaveText('[[Alex White|Alex]]')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).toHaveText('Alex')
+})
+
+test('discoveries offer independent sheet creation and link-only actions', async ({page}) => {
+  const editor = await liveNames(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Avalon')
+  await expect(editor.locator('.entity-discovery')).toHaveText('Avalon')
+  await page.keyboard.press('ControlOrMeta+.')
+  await page.getByText('Link only', {exact:true}).click()
+  await expect(editor).toHaveText('[[Avalon]]')
+  expect(await page.evaluate(() => Reflect.get(window, 'createdSheet'))).toBeUndefined()
+  await page.keyboard.press('ControlOrMeta+z')
+  await editor.locator('.entity-discovery').click()
+  await page.keyboard.press('ControlOrMeta+.')
+  await page.getByRole('button', {name:'Create place'}).click()
+  await expect(editor).toHaveText('[[Avalon]]')
+  expect(await page.evaluate(() => Reflect.get(window, 'createdSheet'))).toEqual(['Avalon', 'place'])
+  await expect(page.locator('#explorer')).toContainText('Avalon')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).toHaveText('Avalon')
+})
+
+test('live marks skip inline code, links and wikilinks and hide in focus mode', async ({page}) => {
+  const editor = await liveNames(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Paris')
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('ControlOrMeta+e')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('[[Ada]] Paris')
+  const place = editor.locator('.entity-place')
+  await expect(place).toHaveCount(1)
+  await expect(editor.locator('code')).toHaveText('Paris')
+  await expect(editor.locator('.wiki-reference')).toHaveText('Ada')
+  await expect(editor.locator('.entity-mention')).toHaveCount(1)
+  await expect(place).toHaveCSS('text-decoration-line', 'underline')
+  await page.keyboard.press('ControlOrMeta+Shift+f')
+  await expect(place).toHaveCSS('text-decoration-line', 'none')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+.')
+  await expect(editor).toContainText('[[Ada]] [[Paris]]')
+})
+
+test('proofing keeps its shortcut outside an entity and existing links stay intact', async ({page}) => {
+  const editor = await liveNames(page)
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = (command: string, args: {blocks: string[]}) => {
+      if (command !== 'lint_range') return original(command, args)
+      return Promise.resolve(args.blocks.map(text => [...text.matchAll(/typoo/g)].map(match => ({
+        start: match.index, end: match.index + 5, category: 'Spelling', message: 'Check spelling',
+        replacements: ['typo'], rule: 'spelling',
+      }))))
+    }
+    localStorage.setItem('proofing', 'American')
+    window.dispatchEvent(new Event('proofing-change'))
+  })
+  await page.keyboard.press('ControlOrMeta+a')
+  await editor.evaluate(element => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/html', '<p><a href="https://example.org">Ada</a> Paris typoo</p>')
+    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  })
+  await expect(editor.locator('a')).toHaveText('Ada')
+  await expect(editor.locator('.entity-mention')).toHaveText('Paris')
+  await expect(editor.locator('.proof-spelling')).toHaveText('typoo')
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ControlOrMeta+.')
+  await expect(page.locator('.proof-menu')).toContainText('Check spelling')
+  await page.keyboard.press('Escape')
+  await expect(editor).toHaveText('Ada Paris typoo')
+})

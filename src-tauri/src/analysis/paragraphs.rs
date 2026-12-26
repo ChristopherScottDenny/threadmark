@@ -13,16 +13,19 @@ struct Mention {
     name: String,
     kind: EntityKind,
     known: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    candidates: Vec<String>,
     confidence: Option<f32>,
     start: usize,
     end: usize,
 }
 
-fn mentions(text: &str, hits: Vec<(EntitySpan, Option<&Entity>)>) -> Vec<Mention> {
+fn mentions(text: &str, hits: Vec<(EntitySpan, &[&Entity])>) -> Vec<Mention> {
     // Resolved spans are ordered and disjoint. Count each UTF-16 prefix only once.
     let (mut byte, mut offset) = (0, 0);
     hits.into_iter()
-        .map(|(hit, entity)| {
+        .map(|(hit, matches)| {
+            let entity = unique(matches);
             let start = offset + text[byte..hit.byte_start].encode_utf16().count();
             byte = hit.byte_end;
             offset = start + text[hit.byte_start..byte].encode_utf16().count();
@@ -30,6 +33,11 @@ fn mentions(text: &str, hits: Vec<(EntitySpan, Option<&Entity>)>) -> Vec<Mention
                 name: entity.map_or_else(|| hit.text.clone(), |e| e.display_name.clone()),
                 kind: entity.map_or(hit.entity_type, |e| e.kind),
                 known: entity.is_some(),
+                candidates: if matches.len() > 1 {
+                    matches.iter().map(|e| e.display_name.clone()).collect()
+                } else {
+                    Vec::new()
+                },
                 text: hit.text,
                 confidence: hit.confidence,
                 start,
@@ -89,6 +97,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn shared_alias_offers_distinct_choices() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let dir = tmp.path().join("StoryBible/Characters");
+        fs::create_dir_all(&dir)?;
+        for name in ["Alex Smith", "Alex White"] {
+            fs::write(
+                dir.join(format!("{name}.md")),
+                "---\naliases: [Alex, Alex]\n---\n",
+            )?;
+        }
+        let entities = catalog(&crate::read_vault(tmp.path())?.files);
+        let names = lookup(&entities);
+        let hits = DictionaryExtractor.extract("Alex", &entities)?;
+        let row = mentions("Alex", resolve(&names, hits, vec![]));
+        assert_eq!(row.len(), 1);
+        assert!(!row[0].known);
+        assert_eq!(row[0].candidates, ["Alex Smith", "Alex White"]);
+        Ok(())
+    }
+
+    #[test]
     fn resolves_alias_and_preserves_model_confidence() -> Result<(), Box<dyn std::error::Error>> {
         let tmp = tempfile::tempdir()?;
         let dir = tmp.path().join("StoryBible/Characters");
@@ -106,8 +135,9 @@ mod tests {
             byte_end: 5,
             confidence: Some(0.95),
         };
+        let names = lookup(&entities);
         let hits = resolve(
-            &lookup(&entities),
+            &names,
             DictionaryExtractor.extract(text, &entities)?,
             vec![prediction],
         );

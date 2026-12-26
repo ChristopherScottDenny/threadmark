@@ -599,3 +599,17 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 
 #actions > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid #8884 }
 #results .category { display: inline-block; min-width: 5em; margin-right: .75em; font-size: .85em; opacity: .75 }
+
+#root:not(:has(#focus-controls)) .entity-mention {
+  text-decoration: underline solid var(--entity-color, #679ade);
+  text-underline-offset: .21em;
+}
+.entity-person { --entity-color: #9981ca }
+.entity-place { --entity-color: #639c80 }
+.nord .entity-person, .nord-light .entity-person { --entity-color: #b48ead }
+.nord .entity-place, .nord-light .entity-place { --entity-color: #80a474 }
+#root:not(:has(#focus-controls)) .entity-discovery { text-decoration: underline dashed #c18b38 }
+#root:not(:has(#focus-controls)) .entity-mention:hover { background: #8882 }
+#entity-picker { width: min(360px, 80vw); overflow-wrap: anywhere }
+#entity-picker button { display: block; width: 100%; padding: 10px; text-align: left }
+#entity-picker button:hover { background: #8882 }

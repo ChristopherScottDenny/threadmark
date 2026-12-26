@@ -261,6 +261,26 @@ the dictionary remains available and settings offer reinstallation.
 See the [vault schema](https://christopherscottdenny.github.io/threadmark/schema/)
 for chapter and Story Bible examples.
 
+### Link a recognized name
+
+With **Live chapter analysis** on, solid purple and green underlines identify
+characters and places. A dashed gold line marks a discovery or a name with
+multiple matches. Existing wikilinks have dotted underlines. Hover over a
+name to see its match and available action. Focus mode hides the underlines.
+
+Place the caret in an underlined name or select it and press **Cmd+.** on
+macOS or **Ctrl+.** on Windows and Linux. The shortcut keeps your wording.
+For example, linking the alias Elena to Elena Rostova inserts
+`[[Elena Rostova|Elena]]`.
+
+- For a shared alias, choose the matching Story Bible entry. Use Tab and
+  Enter to choose from the keyboard, or Esc to cancel.
+- For a discovery, choose **Link only**, **Create character**, or **Create
+  place**. Creating a sheet saves pending edits and adds a Markdown file
+  under `StoryBible/Characters/` or `StoryBible/Places/`.
+- Undo and redo apply to the link in one step. Undo keeps a newly created
+  sheet in the vault.
+
 ### Wikilinks and backlinks
 
 In a vault document, type `[[` or `@` and part of a name or alias. Use the arrow
@@ -300,7 +320,8 @@ away to review earlier paragraphs until you type or move the cursor again.
 
 In the desktop app, open the left file explorer and choose an English
 dialect under **Proofing**. Select **Off** to hide the underlines. Click an
-underlined word or press **Cmd/Ctrl + .** at the cursor to review suggestions.
+underlined word to review suggestions. **Cmd/Ctrl + .** also opens suggestions
+when the cursor is outside a recognized entity.
 With a vault open, you can add unfamiliar words to its dictionary.
 
 Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, **Nord**, or **Nord Dark**.
