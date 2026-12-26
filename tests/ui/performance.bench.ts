@@ -97,3 +97,37 @@ test('replaced editor views can be collected', async ({ page, browserName }) => 
   }).toEqual([])
   await page.evaluate(() => Reflect.get(window, 'closeChapter')())
 })
+
+test('30k live analysis resends only the edited paragraph', async ({page}) => {
+  await page.goto('/')
+  await page.locator('.ProseMirror').first().waitFor({state:'attached'})
+  const batches = await page.evaluate(async () => {
+    const path = '/tests/ui/profile.ts'
+    const { EditorPane, createRoot, createElement, LiveAnalysis } = await import(path)
+    const root = createRoot(document.querySelector('main')!.appendChild(document.createElement('section')))
+    const ref = { current: null as any }
+    const initial = Array.from({length:400}, (_,i) => 'Éva ' + 'walked '.repeat(73) + i).join('\n\n')
+    await new Promise((resolve,reject) => root.render(createElement(EditorPane, {
+      ref, initial, chapter:true, onReady:resolve, onError:reject, onUpdate() {},
+    })))
+    const requests: number[] = []
+    Object.assign(window, { __TAURI_INTERNALS__: {
+      invoke(command: string, {paragraphs}: {paragraphs: string[]}) {
+        if (command !== 'analyze_paragraphs') throw Error(command)
+        requests.push(paragraphs.length)
+        return { gliner:false, warning:null, paragraphs:paragraphs.map(() => [
+          { text:'Éva', name:'Éva', kind:'person', known:true, start:0, end:3, confidence:null },
+        ]) }
+      },
+    } })
+    const scanner = new LiveAnalysis()
+    const {view} = ref.current
+    await scanner.scan(0, view.state.doc)
+    for (let i=0; i<60; i++) view.dispatch(view.state.tr.insertText('x', 6))
+    const result = await scanner.scan(0, view.state.doc)
+    await scanner.scan(0, view.state.doc)
+    root.unmount()
+    return { requests, count: result.findings[0].count }
+  })
+  expect(batches).toEqual({ requests:[400, 1], count:400 })
+})

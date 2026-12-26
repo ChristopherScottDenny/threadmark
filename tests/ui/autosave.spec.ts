@@ -245,3 +245,35 @@ test('reloading the other pane keeps the active selection', async ({ page }) => 
   await page.keyboard.type('X')
   await expect(editor).toHaveText('SXecond')
 })
+
+test('external reload discards delayed analysis and autosave writes only author edits', async ({page}) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: { paragraphs: string[] }) => {
+      if (command !== 'analyze_paragraphs') return original(command, args)
+      if (args.paragraphs[0] === 'Original') {
+        await new Promise(resolve => Reflect.set(window, 'releaseAnalysis', resolve))
+      }
+      return { gliner: false, warning: null, paragraphs: args.paragraphs.map(text =>
+        [{ name: text, text, known: true, kind: text === 'Original' ? 'place' : 'person',
+          start: 0, end: text.length, confidence: null }]) }
+    }
+    localStorage.setItem('threadmark.liveAnalysisDelay', '500')
+    window.dispatchEvent(new Event('threadmark-ner-changed'))
+  })
+  const editor = page.locator('#preview .ProseMirror')
+  const saves = () => page.evaluate(() => Reflect.get(window, 'saves').map((s: string) => s.trim()))
+  await expect.poll(() => page.evaluate(() => typeof Reflect.get(window, 'releaseAnalysis'))).toBe('function')
+  await page.evaluate(() => Reflect.get(window, 'externalEdit')('Éva Stone'))
+  await expect(editor.locator('.entity-person')).toHaveText('Éva Stone')
+  await page.evaluate(() => Reflect.get(window, 'releaseAnalysis')())
+  await expect(editor.locator('.entity-person')).toHaveText('Éva Stone')
+  expect(await saves()).toEqual([])
+  await editor.click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' walked into North Port.')
+  await expect(editor.locator('.entity-person')).toHaveText('Éva Stone walked into North Port.')
+  await expect.poll(saves).toEqual(['Éva Stone walked into North Port.'])
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+})
