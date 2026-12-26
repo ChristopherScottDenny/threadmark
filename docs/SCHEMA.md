@@ -257,12 +257,13 @@ so identical sources give identical content (only `last_rebuild_unix` differs).
 ```sql
 meta(key PRIMARY KEY, value)   -- schema_version, indexer_version, parser_version,
                                -- normalization_version, last_rebuild_unix
-documents(id PRIMARY KEY, path UNIQUE, title, frontmatter_json, input_json, fingerprint)
+documents(id PRIMARY KEY, path UNIQUE, title, frontmatter_json, input_json, fingerprint, scanned)
 entities(id PRIMARY KEY, canonical_name UNIQUE, display_name, kind,
          kind_source CHECK IN ('discovered','correction'))
 entity_aliases(alias_key PRIMARY KEY, entity_id -> entities, alias_display)
 links(id PRIMARY KEY, document_id -> documents, entity_id -> entities,
       original_text, origin, line)      -- origin: 'body' | 'frontmatter:<field>'
+appearances(document_id -> documents, entity_id -> entities, scene, line, text, linked, excerpt, ordinal)
 tags(document_id -> documents, tag, PRIMARY KEY(document_id, tag))
 conflicts(entity_key, field, document_path, value)
 ```
@@ -271,7 +272,15 @@ conflicts(entity_key, field, document_path, value)
 detection only). `frontmatter_json` is the frontmatter as JSON with sorted keys.
 The full DDL is in `crates/core/src/index/schema.rs`.
 
-Schema version 2 caches extracted links and corrections in `input_json`.
+Schema version 3 adds saved chapter appearances. The editor populates these
+on first refresh after a rebuild, including for chapters with zero matches.
+A prose edit clears the chapter's scanned flag. Resolution changes invalidate
+all scenes. Lines and scenes start at one, while ordinal counts identical
+source spellings within a scene from zero. The editor counts body wikilinks
+once and detects unlinked names using the resolved dictionary. It excludes
+YAML, code and ordinary Markdown links. These rows are disposable.
+
+The cache also stores extracted links and corrections in `input_json`.
 For character and place sheets without an explicit `entities` list, the
 title (or filename), type and aliases supply the entity declaration.
 The editor compares fingerprints and only parses changed documents. It

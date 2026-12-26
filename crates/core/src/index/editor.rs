@@ -156,6 +156,7 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
         inputs.push(input);
     }
     let invalidate = changed || !old.is_empty();
+    let mut catalog = None;
     if invalidate {
         for path in old.keys() {
             tx.execute("DELETE FROM documents WHERE path=?", [path])?;
@@ -174,11 +175,9 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
                 .copied()
                 .ok_or_else(|| ThreadmarkError::Cache(format!("Unknown path {path}")))
         })?;
-    }
-    if invalidate {
+        catalog = Some(snapshot.entities);
         tx.execute("UPDATE documents SET scanned=0", [])?;
     }
-    let mut catalog = None;
     for (path, bytes) in chapters_to_scan {
         let Some(&id) = ids.get(&path) else { continue };
         if tx.query_row("SELECT scanned FROM documents WHERE id=?", [id], |row| {

@@ -1,9 +1,6 @@
 //! Saved manuscript occurrences. Use the resolved catalog, never speculative model hits.
 use crate::{
-    entity::Entity,
-    error::Result,
-    extractor::{DictionaryExtractor, EntityExtractor},
-    normalize::normalize_link,
+    entity::Entity, error::Result, extractor::known_mentions, normalize::normalize_link,
     parser::split_frontmatter,
 };
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
@@ -38,6 +35,7 @@ pub(super) fn index_chapter(
 ) -> Result<()> {
     let source = source.trim_start_matches('\u{feff}');
     let (_, body) = split_frontmatter(source)?;
+    let mentions = known_mentions(entities);
     let mut names = BTreeMap::new();
     for entity in entities {
         names.insert(entity.canonical_name.clone(), entity.id);
@@ -122,7 +120,7 @@ pub(super) fn index_chapter(
                 }
             }
             Event::Text(_) if blocked == 0 => {
-                for hit in DictionaryExtractor.extract(&body[range.clone()], entities)? {
+                for hit in mentions(&body[range.clone()]) {
                     record(
                         &hit.text,
                         range.start + hit.byte_start,
