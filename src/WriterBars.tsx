@@ -8,6 +8,8 @@ import { desktop } from './useCommands'
 import type { Revision, VaultFile } from './types/vault'
 
 interface HeaderProps {
+  canBack: boolean
+  canForward: boolean
   split: boolean
   canSplit: boolean
   hasVault: boolean
@@ -22,15 +24,23 @@ interface HeaderProps {
 function SidebarIcon({ right = false }) {
   return <svg width="19" height="17" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
     <rect x="1" y="1" width="18" height="16" rx="3"/>
-    <path d={right ? 'M13 1v16' : 'M7 1v16'}/>
+    <path fill="currentColor" stroke="none" transform={right ? 'translate(20 0) scale(-1 1)' : undefined}
+      d="M7 1H4a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h3Z"/>
   </svg>
 }
 
-export function WriterHeader({ split, canSplit, hasVault, file, explorer, properties, dark, busy, run }: HeaderProps) {
+export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
-  const actions = [[palette], groups.File, groups.Settings,
-    groups.View.filter(([id]) => id === 'focus' || id === 'theme')]
+  const actions = {
+    'Commands and search': [palette, ...groups.File.filter(([id]) => id.startsWith('search'))],
+    Vault: groups.File.filter(([id]) => ['create', 'open', 'vaults'].includes(id)),
+    Document: groups.File.filter(([id]) => !id.startsWith('search') && !['create', 'open', 'vaults'].includes(id)),
+    'View and settings': [
+      ...groups.Settings.filter(([id]) => id !== 'model'),
+      ...groups.View.filter(([id]) => id === 'focus' || id === 'theme'),
+    ],
+  }
 
   useEffect(() => {
     function focusFirst(event: Event) {
@@ -48,6 +58,14 @@ export function WriterHeader({ split, canSplit, hasVault, file, explorer, proper
         aria-expanded={explorer} onClick={() => run('explorer')} title={`File explorer (${mod}\\)`}>
         <SidebarIcon />
       </button>}
+      {hasVault && <>
+        <button aria-label="Back" title={`Back (${mod}[)`} disabled={busy || !canBack} onClick={() => run('back')}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M11 2 5 8l6 6"/></svg>
+        </button>
+        <button aria-label="Forward" title={`Forward (${mod}])`} disabled={busy || !canForward} onClick={() => run('forward')}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="m5 2 6 6-6 6"/></svg>
+        </button>
+      </>}
     </div>
     <strong id="document-title" title={file?.path}>
       {file ? (number && title(file) !== `Chapter ${number}` ? `Chapter ${number} · ` : '') + title(file) : 'Local draft'}
@@ -81,9 +99,16 @@ export function WriterHeader({ split, canSplit, hasVault, file, explorer, proper
           (i + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
         items[index].focus()
       }}>
-      {actions.map(group => <div key={group[0][0]}>{group.map(([id, label, key]) => <button key={id} id={id === 'palette' ? 'commands' : id} onClick={() => run(id)}>
-        {id === 'theme' ? (dark ? 'Light mode' : 'Dark mode') : label}{key && <kbd>{key}</kbd>}
-      </button>)}</div>)}
+      {Object.entries(actions).map(([name, group]) => group.length > 0 && (
+        <div key={name} role="group" aria-label={name}>
+          <h3>{name}</h3>
+          {group.map(([id, label, key]) => (
+            <button key={id} id={id === 'palette' ? 'commands' : id} onClick={() => run(id)}>
+              {id === 'theme' ? (dark ? 'Light mode' : 'Dark mode') : label}{key && <kbd>{key}</kbd>}
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   </header>
 }
@@ -164,7 +189,7 @@ export function StatusBar({ database, file, metadata, count, wpm = 240, status, 
         {Math.ceil(seconds / 60)} min read
       </span></p>
       {goals.words && <Goal label="Word goal" target={goals.words} value={count} unit="words" />}
-      {goals.seconds && <Goal label="Reading goal" target={goals.seconds} value={seconds} unit="sec" />}
+      {!goals.words && goals.seconds && <Goal label="Reading goal" target={goals.seconds} value={seconds} unit="sec" />}
       {!goals.words && !goals.seconds && <p>{file?.path.startsWith('Chapters/')
         ? 'Set a goal in document properties.' : 'Goals are available for vault chapters.'}</p>}
     </section>

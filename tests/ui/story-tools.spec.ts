@@ -146,7 +146,7 @@ test.describe('vault tools', () => {
   }
 
   test('goal and snapshot use the existing YAML and Git workflows', async ({ page }) => {
-    await slash(page, 'goal', 'Word goal')
+    await slash(page, 'goal', 'Writing goal')
     const field = page.getByLabel('Word target')
     await expect(field).toBeFocused()
     await field.fill('1300')

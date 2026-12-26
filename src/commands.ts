@@ -26,7 +26,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (inFile) file.push(['diff', 'Review changes…'])
 
   const writing: Entry[] = [['scene', 'Insert scene break', 'Enter ×2']]
-  if (chapter) writing.push(['goal', 'Set word goal'], ['analyze', 'Analyze chapter (entities)'])
+  if (chapter) writing.push(['goal', 'Set writing goal'], ['analyze', 'Analyze chapter (entities)'])
   else writing.push(['chapter', 'Insert chapter heading', 'Enter ×3'])
 
   const view: Entry[] = []

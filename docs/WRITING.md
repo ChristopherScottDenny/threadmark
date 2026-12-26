@@ -135,7 +135,11 @@ a chapter heading in the same draft.
 In a vault with at least two files, open a chapter or Story Bible sheet.
 Choose **Split view** in the toolbar or command palette, or use
 **View → Toggle Split View**. Pick a second file from the same vault. The editors
-scroll independently and stack vertically in narrow windows.
+scroll independently and stack vertically in narrow windows. Use the arrows
+on either pane title to swap sides or the × to close that pane.
+
+Use Back and Forward beside the explorer button to revisit files in this vault
+session. The shortcuts are Cmd+[ and Cmd+] on macOS, Ctrl+[ and Ctrl+] elsewhere.
 
 Click in either pane to make it active. The explorer, properties, word count,
 and revision history follow that pane. Opening a third file replaces the
@@ -244,12 +248,15 @@ saving or opening another file. Beat markers appear inline and do not add to the
 
 Open a chapter or Story Bible sheet and choose the right sidebar icon
 or **View → Toggle Document Properties**. Edit chapter details, writing
-goals and tags in the right sidebar. List fields take one entry per line.
+goals and tags in the right sidebar. Choose a word or reading time target. Switching units converts the goal
+using the vault reading speed. Separate characters, places and tags with commas.
+Use `\,` for a comma inside a name. Select a pill to change its color. Colors
+follow the theme and are remembered on this device across vaults. Aliases
+still take one entry per line.
 Open **Beats** to jump to a marker, edit its label or note, or remove it.
 **Add beat** inserts at the current paragraph, or just after it if it contains prose.
 You can also type `/beat` on a blank line. Drag markers to reorder them.
-These edits belong to the manuscript and support Undo. Older YAML beats
-remain under **Legacy beats** until you remove them.
+These edits belong to the manuscript and support Undo. Older YAML beats are preserved in the file.
 
 **Reset properties** drops pending metadata edits and keeps your prose edits.
 Closing the sidebar retains changes. Autosave, Cmd+S or Ctrl+S, or switching files
@@ -299,14 +306,13 @@ Results group known names and aliases from the Story Bible and list new
 discoveries with mention counts. Editing marks the previous results as
 outdated. Analysis leaves the manuscript and links unchanged.
 
-To update the Entities panel automatically, open **Entity model settings**
+To update the Entities panel automatically, open **Settings → Entity recognition (NER)**
 and set **Live chapter analysis** to 0.5, 1 or 2 seconds of idle time.
 Threadmark scans chapter paragraphs locally, reuses unchanged results and
 keeps each split pane independent. This preference applies on this device.
 Choose **Manual only** (the default) to turn off background analysis.
 
-The dictionary is always available. Choose **More actions → Entity model
-settings → Download GLiNER** to add local inference. This downloads the
+The dictionary is always available. Choose **Entities → ⚙ → Download GLiNER** to add local inference. This downloads the
 [quantized GLiNER Small v2.1 model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
 (about 192 MB) into the application's local data folder under `models/`.
 Both files are verified against pinned SHA-256 hashes. No manuscript data is
@@ -338,7 +344,7 @@ For example, linking the alias Elena to Elena Rostova inserts
 
 ### Create a Story Bible sheet
 
-In **Entities → New discoveries**, choose **Create sheet** to add a character
+In **Entities → Discoveries**, choose **Create sheet** to add a character
 or place without inserting a link. If the results are outdated, analyze the
 chapter again. You can also use the keyboard shortcut above to create and
 link in one step.
@@ -359,14 +365,17 @@ For a new name, type `@Mira` and choose **Create [[Mira]]**. This inserts a
 wikilink without creating a Story Bible file. Space or Escape leaves the
 mention alone. Use `[[` for names containing spaces.
 
-Open **Properties → Entities** in a chapter and expand a saved wikilink to
-see references across the vault. Select a line to jump to the link or a
-properties reference to open its metadata. Files outside the explorer's
-supported folders appear as disabled references.
+Open **Entities** in a chapter to see characters, places and other entries.
+**This chapter** combines saved references with the latest chapter analysis.
+Use **Entire vault** for saved occurrences across files. Filter by name or
+alias, then expand a name to open its sheet or jump to a passage. A link
+also listed as an appearance counts once. Properties links open the metadata
+panel. If indexing fails, you can still edit and analyze the chapter.
 
-The list reflects saved Markdown, including frontmatter links. Manual
-analysis of unsaved prose stays separate. If the local index is unavailable,
-you can continue editing and saving.
+Use **Link** beside a detected passage in the current chapter to link that
+mention. In **Discoveries**, choose an existing sheet to link the first
+matching mention, or use **Ignore** to hide the suggestion for this panel
+session. **Restore ignored** brings hidden suggestions back.
 
 The editor hides the brackets around complete wikilinks. A link such as
 `[[Ada Lovelace#notes|Ada]]` displays as **Ada**. Place the caret inside the
@@ -376,7 +385,10 @@ Focus Mode hides the underlines.
 
 Hover over a reference to preview a matching Story Bible sheet. Use
 Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Right-click
-to edit the link or remove it while keeping the visible text.
+to edit the link or remove it while keeping the visible text. If the target
+has no sheet, right-click and choose **Create sheet…**, then **Create character**
+or **Create place**. For example, `[[London#History|the city]]` creates a sheet
+named London and keeps the original link intact.
 
 ## Writing preferences
 
@@ -424,14 +436,14 @@ recognition without renaming the Markdown file or rewriting chapters.
 
 ### Navigate saved appearances
 
-Open **Entities → Saved appearances** in a chapter. Search by name or alias
+Open **Entities → Entire vault** in a chapter. Search by name or alias
 and expand an entry to see mentions grouped by chapter and scene. Select
 an excerpt to jump to the passage, or choose **Open sheet** for a matching
 Story Bible entry.
 
 **Linked** marks an explicit wikilink. **Detected** marks a dictionary match
-in saved prose. The list excludes metadata, code and ordinary Markdown links.
-It updates after saving. Current unsaved analysis appears separately below.
+in saved prose. The scene list excludes metadata, code and ordinary Markdown links.
+It updates after saving. Chapter analysis can include unsaved mentions.
 The saved dictionary checks individual Markdown text runs. A name split
 across formatting, such as `Éva **Stone**`, can be missed. Use an explicit
 wikilink when you need a reference to count reliably.

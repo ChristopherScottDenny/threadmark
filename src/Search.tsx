@@ -185,17 +185,28 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
       if (i === 0 && e.key === 'ArrowUp') return input.current?.focus()
       hits[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + hits.length) % hits.length].focus()
     }}>
-    <input ref={input} type="search" aria-label="Search vault" placeholder="Search vault…" list="query-options"
+    <input ref={input} type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search vault" placeholder="Search vault…" list="query-options"
       value={query} onChange={e => setQuery(e.target.value)} />
     <datalist id="query-options">{options.map(option => <option key={option} value={option} />)}</datalist>
-    <select value={scope} aria-label="Search scope" onChange={e => setScope(e.target.value)}>
-      <option value="">Entire vault</option><option value="Chapters/">Manuscript</option>
-      <option value="StoryBible/">Story Bible</option>
-    </select>
     <div className="search-options">
-      <button aria-pressed={caseSensitive} onClick={() => setCase(!caseSensitive)}>Match case</button>
-      <button aria-pressed={whole} onClick={() => setWhole(!whole)}>Whole words</button>
-      <button aria-pressed={fuzzy} onClick={() => setFuzzy(!fuzzy)}>Fuzzy</button>
+      <select value={scope} aria-label="Search scope" onChange={e => setScope(e.target.value)}>
+        <option value="">Entire vault</option><option value="Chapters/">Manuscript</option>
+        <option value="StoryBible/">Story Bible</option>
+      </select>
+      <button title="Match case" aria-label="Match case" aria-pressed={caseSensitive} onClick={() => setCase(!caseSensitive)}>
+        <span aria-hidden="true">Aa</span>
+      </button>
+      <button title="Whole words" aria-label="Whole words" aria-pressed={whole} onClick={() => setWhole(!whole)}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20">
+          <text x="10" y="13" textAnchor="middle" fill="currentColor" fontSize="13">ab</text>
+          <path d="M2 14v3h16v-3" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+        </svg>
+      </button>
+      <button title="Fuzzy" aria-label="Fuzzy" aria-pressed={fuzzy} onClick={() => setFuzzy(!fuzzy)}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+          <path d="M3 8c5-6 9 6 14 0M3 13c5-6 9 6 14 0"/>
+        </svg>
+      </button>
     </div>
     {!query.trim() ? <p>Search prose or combine filters, like <code>tag:Car AND “door slammed”</code>.</p>
       : error ? <div role="alert">{error.message}

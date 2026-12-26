@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
       { path: 'Chapters/c.md', navigation: { position: 3, title: 'Night' }, words: 1, body: 'Night' },
       { path: 'Chapters/d.md', frontmatter: 'title: Morning # note\ncustom: keep\nposition: 2\n', navigation: { position: 2, title: 'Morning' }, words: 2, body: 'Day breaks' },
       { path: 'Chapters/loose.md', navigation: {}, words: 1, body: 'Loose' },
-      { path: 'StoryBible/Characters/ada.md', frontmatter: 'title: Ada\naliases: [Countess]\ncustom: keep', navigation: { title: 'Ada' }, words: 2, body: 'A character' },
+      { path: 'StoryBible/Characters/ada.md', frontmatter: 'id: ada-1\ntitle: Ada\naliases: [Countess]\ncustom: keep', navigation: { title: 'Ada' }, words: 2, body: 'A character' },
       { path: 'StoryBible/Places/harbor.md', navigation: {}, words: 1, body: 'Port' },
     ]
     const registry = { reopen: true, recent: [
@@ -48,7 +48,7 @@ test.beforeEach(async ({ page }) => {
         if (command === 'save_properties') {
           const yaml = args.frontmatter
           if (files[args.index].path.endsWith('/ada.md')) {
-            if (!yaml.includes('custom: keep') || args.body !== null) throw 'Lost metadata or changed prose'
+            if (!yaml.includes('id: ada-1') || !yaml.includes('custom: keep') || args.body !== null) throw 'Lost metadata or changed prose'
             return { ...files[args.index], frontmatter: yaml, navigation: { title: 'Ada Lovelace' } }
           }
           if (args.index !== 3 || !args.body?.includes('<!-- beat: Arrival beat -->') || !yaml.includes('title: Sunrise # note')
@@ -291,12 +291,19 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await page.locator('#toggle-properties').click()
   const panel = page.locator('#properties')
   await expect(panel.getByLabel('Title', {exact: true})).toHaveValue('Morning')
+  await expect(panel.getByLabel('ID', {exact: true})).toHaveCount(0)
+  await expect(panel.getByLabel('Position', {exact: true})).toHaveCount(0)
   await panel.getByLabel('Title', {exact: true}).fill('Sunrise')
   await panel.getByLabel('Word target').fill('2400')
   await page.locator('#count').click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('max', '2400')
   await expect(page.locator('#reading-time')).toHaveAttribute('title', /180 words per minute/)
-  await panel.getByLabel('Tags').fill('act one\nopening')
+  await panel.getByLabel('Tags').fill('act one, opening')
+  await panel.getByLabel('Color for opening').selectOption('Rose')
+  await panel.getByText('Story details').click()
+  await panel.getByLabel('Characters', {exact: true}).fill('Ada, Ben')
+  await panel.getByLabel('Places', {exact: true}).fill('London, Paris')
+  await expect(panel.locator('.property-pill')).toHaveCount(6)
   await panel.getByText('Beats (0)').click()
   await panel.getByText('Add beat').click()
   await page.getByRole('dialog').getByLabel('Label').fill('Arrival beat')
@@ -314,7 +321,8 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await expect(page.locator('#writing-summary')).toContainText('<0.1%')
   await page.locator('#toggle-properties').click()
   await expect(panel.getByLabel('Word target')).toHaveValue('2400')
-  await expect(panel.getByLabel('Tags')).toHaveValue('act one\nopening')
+  await expect(panel.getByLabel('Color for opening')).toHaveValue('Rose')
+  await expect(panel.getByLabel('Tags')).toHaveValue('act one, opening')
   await panel.getByText('Beats (1)').click()
   await panel.getByText('Arrival beat').click()
   await expect(page.locator('#preview [data-beat]')).toHaveClass(/ProseMirror-selectednode/)
@@ -330,6 +338,7 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await page.getByText('Story Bible').click()
   await page.locator('#explorer').getByText('Ada').click()
   await expect(panel.getByLabel('Aliases')).toBeVisible()
+  await expect(panel.getByLabel('ID', {exact: true})).toHaveCount(0)
   await expect(panel.getByLabel('Word target')).toHaveCount(0)
 })
 
@@ -449,17 +458,19 @@ test('Saved lists file revisions and opens the selected comparison', async ({ pa
   await expect(page.locator('#review')).toContainText('Change 1 of 1')
 })
 
-test('writing summary reports progress for both chapter goals', async ({ page }) => {
+test('switching goal types converts the target and shows one progress bar', async ({ page }) => {
   await page.locator('#toggle-explorer').click()
   await page.keyboard.press('ControlOrMeta+o')
   await page.getByText('Morning').click()
   await page.locator('#toggle-properties').click()
   await page.getByLabel('Word target').fill('4')
+  await page.getByLabel('Goal type').selectOption('reading_time_seconds')
+  await expect(page.getByLabel('Word target')).toHaveCount(0)
+  await expect(page.getByLabel('Reading time (seconds)')).toHaveValue('1')
   await page.getByLabel('Reading time (seconds)').fill('60')
   await page.locator('#count').click()
   const summary = page.getByRole('region', { name: 'Writing summary' })
-  await expect(summary).toContainText('50%')
-  await expect(summary.getByRole('progressbar')).toHaveCount(2)
+  await expect(summary.getByRole('progressbar')).toHaveAttribute('max', '60')
   await expect(summary).toContainText('1 min read')
 })
 
@@ -481,13 +492,17 @@ test('split view saves both editors and routes navigation to the focused pane', 
   await page.keyboard.type('Day breaks slowly')
   await expect(explorer.locator('#manuscript-total')).toHaveText('Manuscript · 6 words')
   await expect(morning).toBeFocused()
+  await page.getByRole('button', { name: 'Swap sides' }).first().click()
+  await expect(page.locator('.pane-title').first()).toContainText('Finale')
+  await expect(finale).toHaveText('Opening')
+  await expect(morning).toHaveText('Day breaks slowly')
   await explorer.getByText('Finale').click()
   await expect(finale).toBeFocused()
   await expect(morning).toHaveText('Day breaks slowly')
   await explorer.getByText('Night').click()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Night')
   await expect(morning).toHaveText('Day breaks slowly')
-  await page.getByRole('button', { name: 'Close other pane' }).click()
+  await page.getByRole('button', { name: 'Close pane: Morning' }).click()
   await expect(morning).toHaveCount(0)
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Night')
 })
@@ -555,10 +570,39 @@ test('searches aliases and warns about conflicting sheet names before saving', a
   await page.locator('#toggle-properties').click()
   const panel = page.locator('#properties')
   await panel.getByLabel('Title', { exact: true }).fill('Ada Lovelace')
+  await panel.getByLabel('Tags').fill('inventor, mathematician')
+  await expect(panel.locator('.property-pill')).toHaveCount(2)
+  await expect(panel.getByLabel('Color for inventor')).toBeVisible()
+  await expect(panel.getByLabel('Color for mathematician')).toBeVisible()
   await panel.getByLabel('Aliases').fill('Harbor')
   await expect(panel.getByRole('alert')).toContainText('harbor.md')
   await panel.getByLabel('Aliases').fill('Countess\nAda')
   await expect(panel.getByRole('alert')).toHaveCount(0)
   await page.keyboard.press('ControlOrMeta+s')
   await expect(tree.getByText('Ada Lovelace')).toBeVisible()
+})
+
+test('file history goes back and forward and drops a superseded destination', async ({ page }) => {
+  await page.locator('#toggle-explorer').click()
+  await page.keyboard.press('ControlOrMeta+o')
+  const tree = page.locator('#explorer')
+  const back = page.getByRole('button', { name: 'Back', exact: true })
+  const forward = page.getByRole('button', { name: 'Forward', exact: true })
+  const title = page.locator('#document-title')
+  await tree.getByText('Morning').click()
+  await expect(back).toBeDisabled()
+  await tree.getByText('Finale').click()
+  await back.click()
+  await expect(title).toContainText('Morning')
+  await forward.click()
+  await expect(title).toContainText('Finale')
+  await page.keyboard.press('ControlOrMeta+BracketLeft')
+  await expect(title).toContainText('Morning')
+  await tree.getByText('Night').click()
+  await expect(title).toContainText('Night')
+  await expect(forward).toBeDisabled()
+  await back.click()
+  await expect(title).toContainText('Morning')
+  await page.keyboard.press('ControlOrMeta+BracketRight')
+  await expect(title).toContainText('Night')
 })

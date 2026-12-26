@@ -366,10 +366,6 @@ footer button:is(#file-status, #count):hover, .footer-panel button:hover { backg
 .sidebar-tabs button { font: 550 15px "Inter Variable", sans-serif; padding: 6px 0; border-radius: 0; opacity: .6 }
 .sidebar-tabs button[aria-pressed=true] { opacity: 1; border-bottom: 2px solid #589488 }
 #entities, #model-settings { line-height: 1.55 }
-#entities h3 { margin: 20px 0 4px; font-weight: 600; font-size: 13px }
-#entities .finding { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid #8883 }
-.finding small { display: block; text-transform: capitalize }
-#entities .model-link { margin-top: 24px; padding: 0; border: none; text-decoration: underline; text-underline-offset: 3px }
 
 #root:has(#focus-controls) :is(#writer-header, #workspace > aside, .milkdown-block-handle, footer:not(:has(.error))) {
   display: none;
@@ -567,24 +563,28 @@ main:has(.pane-title) .milkdown .ProseMirror { padding-inline: clamp(32px, 4vw, 
   position: sticky;
   top: 0;
   z-index: 2;
-  width: 100%;
-  padding: 9px 16px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: none;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
   border-bottom: 2px solid #8883;
   border-radius: 0;
   background: inherit;
   backdrop-filter: blur(16px);
   font: inherit;
 }
+.pane-title button { margin: 0; border: none; border-radius: 6px; padding: 6px; font: inherit }
+.pane-title button:is(:hover, :focus-visible) { background: #8882 }
+.pane-title > button { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.pane-controls, .pane-controls button { display: flex; align-items: center }
 main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 600 }
-#writer-header:has([aria-pressed]) { grid-template-columns: minmax(116px, 1fr) minmax(0, auto) minmax(116px, 1fr) }
+#writer-header > div:first-child button { margin: 0 }
+#writer-header button:disabled { opacity: .35; cursor: default }
+#writer-header:has([aria-pressed], [aria-label="Back"]) { grid-template-columns: minmax(116px, 1fr) minmax(0, auto) minmax(116px, 1fr) }
 #writer-header button[aria-pressed="true"] { background: #8882 }
 @media (max-width: 680px) {
   #workspace:has(.pane-title) { flex-direction: column }
   main:has(.pane-title) { min-height: 0 }
+  .pane-controls button:first-child svg { transform: rotate(90deg) }
   main:not([hidden]) + main:not([hidden]) { border-inline-start: none; border-top: 1px solid #8885 }
 }
 
@@ -597,6 +597,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .recent-vaults .vault-name { padding: 0; border: none; font-weight: 600; font-size: 16px; text-align: left }
 .recent-vaults label { display: block; padding: 12px 0; border-top: 1px solid #8885 }
 
+#actions h3 { margin: 6px 12px 3px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; opacity: .75 }
 #actions > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid #8884 }
 #results .category { display: inline-block; min-width: 5em; margin-right: .75em; font-size: .85em; opacity: .75 }
 
@@ -616,14 +617,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 
 #entity-picker label { display: grid; gap: 4px; margin-block: 12px }
 #entity-picker input, #entity-picker textarea { box-sizing: border-box; width: 100%; padding: 8px; font: inherit; background: transparent; color: inherit; border: 1px solid #8888; border-radius: 5px }
-#entities .finding { align-items: center; flex-wrap: wrap; overflow-wrap: anywhere }
-#entities .finding button { font-size: 0.85em; margin-left: auto }
 #explorer input[type=search] { box-sizing: border-box; width: 100%; padding: 6px; color: inherit; background: transparent; border: 1px solid #8887; border-radius: 5px }
-.appearances { margin-block: 18px; overflow-wrap: anywhere }
-.appearances h3, .appearances h4 { margin: 12px 0 6px }
-.appearances input { margin-block: 10px }
-.appearances button { display: block; width: 100%; text-align: left; white-space: normal; padding: 8px; margin-block: 5px }
-.appearances button small { display: block; margin-bottom: 4px }
 
 #explorer .sidebar-switch, #explorer .search-options {
   display: flex;
@@ -631,7 +625,18 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
   gap: 3px;
 }
 #explorer .sidebar-switch { margin: 0 10px 12px; border-bottom: 1px solid #8884; padding-bottom: 6px }
-#explorer .sidebar-switch button, #explorer .search-options button {
+#explorer .search-options select { flex: 1 1 100px; min-width: 96px }
+#explorer .search-options button {
+  margin: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+#explorer .search-options button[aria-pressed=true] { box-shadow: inset 0 0 0 1px currentColor }
+#explorer .sidebar-switch button {
   width: auto;
   justify-content: center;
   flex: auto;
@@ -645,3 +650,69 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .search-results { overflow: auto; min-height: 72px; overflow-wrap: anywhere }
 #explorer .search-results button.passage { display: block; font-size: 13px; line-height: 1.55; margin-bottom: 4px }
 .search-results mark { background: #edb73f65; color: inherit; border-radius: 2px }
+
+:is(.property-pills, #entities) {
+  --blue: #3983df;
+  --green: #49a552;
+  --gold: #e09a19;
+  --rose: #e05a79;
+  --purple: #9d68d8;
+  --teal: #13aaa5;
+}
+.property-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+:is(.nord, .nord-light) :is(.property-pills, #entities) {
+  --blue: #81a1c1;
+  --green: #a3be8c;
+  --gold: #ebcb8b;
+  --rose: #bf616a;
+  --purple: #b48ead;
+  --teal: #8fbcbb;
+}
+.property-pills:not(:empty) { margin: -7px 0 14px }
+.property-pill {
+  position: relative;
+  border-radius: 1em;
+  padding: 3px 9px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--tone) 24%, transparent);
+}
+.dark .property-pill { background: color-mix(in srgb, var(--tone) 32%, transparent) }
+[data-color=Blue] { --tone: var(--blue) }
+[data-color=Green] { --tone: var(--green) }
+[data-color=Gold] { --tone: var(--gold) }
+[data-color=Rose] { --tone: var(--rose) }
+[data-color=Purple] { --tone: var(--purple) }
+[data-color=Teal] { --tone: var(--teal) }
+.property-pill::after { content: '⌄'; margin-left: 5px }
+.property-pill:is(:hover, :focus-within) { outline: 1px solid currentColor }
+#properties .property-pill select {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.entity-tools { padding-block: 10px; display: grid; gap: 6px }
+.entity-actions { display: flex; align-items: center; gap: 5px; margin-block: 6px; flex-wrap: wrap }
+#entities button { font: inherit; margin: 0; padding: 5px 9px; border-radius: 6px; border: 1px solid #8885 }
+#entities button:hover, #entities button[aria-pressed=true] { background: #729c9133 }
+#entities button:disabled { opacity: .5 }
+#entities .sidebar-tabs { gap: 4px }
+#entities .sidebar-tabs button { flex: 1; padding: 5px 2px; opacity: 1 }
+#entities .sidebar-tabs button[aria-pressed=true] { border-color: #589488; font-weight: 600 }
+#entities .entity-settings { margin-left: auto; font-size: 18px; line-height: 1; border: none }
+#entities .entity-row, #entities .entity-row details { border: none; padding: 5px 0 3px 10px }
+#entities .entity-row summary { font-weight: 450 }
+.entity-row i { display: inline-block; width: 9px; height: 9px; margin-right: 7px; background: var(--tone); border-radius: 50% }
+.entity-row section { margin-top: 8px }
+#entities .entity-passage { flex: 1; min-width: 100px; text-align: left; overflow-wrap: anywhere }
+.entity-passage small, .discovery small { display: block }
+.discovery { margin-top: 10px; padding: 10px; border-radius: 8px; background: #8881 }
