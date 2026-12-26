@@ -3,7 +3,7 @@
 pub use crate::normalize::NORMALIZATION_VERSION;
 
 /// Physical schema version of `index.sqlite`.
-pub const SCHEMA_VERSION: u32 = 2;
+pub const SCHEMA_VERSION: u32 = 3;
 
 /// Version of link/frontmatter/correction extraction semantics.
 pub const PARSER_VERSION: u32 = 1;
@@ -24,6 +24,7 @@ CREATE TABLE documents (
     title TEXT,
     frontmatter_json TEXT,
     input_json TEXT NOT NULL,
+    scanned INTEGER NOT NULL DEFAULT 0,
     fingerprint TEXT NOT NULL
 );
 CREATE TABLE entities (
@@ -48,6 +49,14 @@ CREATE TABLE links (
 );
 CREATE INDEX links_entity ON links(entity_id);
 CREATE INDEX links_document ON links(document_id);
+CREATE TABLE appearances (
+    document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    entity_id INTEGER NOT NULL REFERENCES entities(id) ON DELETE CASCADE,
+    scene INTEGER NOT NULL, line INTEGER NOT NULL, text TEXT NOT NULL,
+    linked INTEGER NOT NULL, excerpt TEXT NOT NULL, ordinal INTEGER NOT NULL
+);
+CREATE INDEX appearances_document ON appearances(document_id);
+CREATE INDEX appearances_entity ON appearances(entity_id);
 CREATE TABLE tags (
     document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
     tag TEXT NOT NULL,

@@ -10,6 +10,8 @@
 //! SQLite access lives in `store` and only sees an [`IndexSnapshot`](crate::index::IndexSnapshot) of
 //! plain data; parsing and resolution know nothing about SQLite.
 
+mod appearances;
+pub use appearances::Appearance;
 mod editor;
 pub use editor::{rebuild_editor, refresh_editor, Backlink, EditorEntity, EditorIndex};
 mod rebuild;

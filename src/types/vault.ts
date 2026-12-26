@@ -74,12 +74,23 @@ export interface Backlink {
   target: string
 }
 
+export interface Appearance {
+  path: string
+  scene: number
+  line: number
+  text: string
+  linked: boolean
+  excerpt: string
+  ordinal: number
+}
+
 export interface EditorEntity {
   kind: Finding["kind"]
   name: string
   key: string
   aliases: string[]
   links: Backlink[]
+  appearances: Appearance[]
 }
 
 export interface EditorIndex {

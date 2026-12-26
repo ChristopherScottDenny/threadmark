@@ -34,6 +34,8 @@ pub struct EditorEntity {
     pub aliases: Vec<String>,
     /// Includes frontmatter references.
     pub links: Vec<Backlink>,
+    /// Linked and detected chapter occurrences.
+    pub appearances: Vec<super::Appearance>,
 }
 /// Saved index state.
 #[derive(Serialize, Debug)]
@@ -98,9 +100,13 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
     let mut inputs = Vec::<DocumentInput>::new();
     let mut ids = BTreeMap::new();
     let mut changed = false;
+    let mut chapters_to_scan = BTreeMap::new();
     for (path, file) in scan(root)? {
         let bytes = std::fs::read(file)?;
         let hash = fingerprint(&bytes);
+        if path.starts_with("Chapters/") {
+            chapters_to_scan.insert(path.clone(), bytes.clone());
+        }
         if let Some((id, previous, json)) = old.get(&path) {
             if previous == &hash {
                 if let Ok(input) = serde_json::from_str::<DocumentInput>(json) {
@@ -132,7 +138,7 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
             "INSERT INTO documents(path,title,frontmatter_json,fingerprint,input_json)
              VALUES(?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET
              title=excluded.title, frontmatter_json=excluded.frontmatter_json,
-             fingerprint=excluded.fingerprint, input_json=excluded.input_json RETURNING id",
+             scanned=0, fingerprint=excluded.fingerprint, input_json=excluded.input_json RETURNING id",
             params![
                 path,
                 doc.title,
@@ -149,7 +155,8 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
         ids.insert(path, id);
         inputs.push(input);
     }
-    if changed || !old.is_empty() {
+    let invalidate = changed || !old.is_empty();
+    if invalidate {
         for path in old.keys() {
             tx.execute("DELETE FROM documents WHERE path=?", [path])?;
         }
@@ -167,6 +174,27 @@ fn update_editor(root: &Path, rebuild: bool) -> Result<EditorIndex> {
                 .copied()
                 .ok_or_else(|| ThreadmarkError::Cache(format!("Unknown path {path}")))
         })?;
+    }
+    if invalidate {
+        tx.execute("UPDATE documents SET scanned=0", [])?;
+    }
+    let mut catalog = None;
+    for (path, bytes) in chapters_to_scan {
+        let Some(&id) = ids.get(&path) else { continue };
+        if tx.query_row("SELECT scanned FROM documents WHERE id=?", [id], |row| {
+            row.get::<_, bool>(0)
+        })? {
+            continue;
+        }
+        let entities = catalog.get_or_insert_with(|| resolve(&inputs).entities);
+        tx.execute("DELETE FROM appearances WHERE document_id=?", [id])?;
+        super::appearances::index_chapter(
+            &tx,
+            id,
+            std::str::from_utf8(&bytes)
+                .map_err(|_| ThreadmarkError::Parse("Invalid UTF-8".into()))?,
+            entities,
+        )?;
     }
     let entities = query(&tx)?;
     tx.commit()?;
@@ -194,6 +222,7 @@ fn query(db: &Connection) -> Result<Vec<EditorEntity>> {
                     key: r.get(2)?,
                     aliases: vec![],
                     links: vec![],
+                    appearances: vec![],
                 },
             ))
         })?
@@ -227,6 +256,26 @@ fn query(db: &Connection) -> Result<Vec<EditorEntity>> {
         let (id, link) = row?;
         if let Some(entity) = entities.get_mut(&id) {
             entity.links.push(link);
+        }
+    }
+    let mut appearances = db.prepare("SELECT entity_id,path,scene,line,text,linked,excerpt,ordinal FROM appearances JOIN documents ON documents.id=document_id ORDER BY path,appearances.rowid")?;
+    for row in appearances.query_map([], |r| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            super::Appearance {
+                path: r.get(1)?,
+                scene: r.get(2)?,
+                line: r.get(3)?,
+                text: r.get(4)?,
+                linked: r.get(5)?,
+                excerpt: r.get(6)?,
+                ordinal: r.get(7)?,
+            },
+        ))
+    })? {
+        let (id, occurrence) = row?;
+        if let Some(entity) = entities.get_mut(&id) {
+            entity.appearances.push(occurrence);
         }
     }
     Ok(entities.into_values().collect())
