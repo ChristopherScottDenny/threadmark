@@ -4,6 +4,15 @@
 - **v0.2 — Tauri Editor Shell:** Tauri v2, React and Milkdown Crepe. The [desktop editor](WRITING.md) on `develop` includes a vault explorer, inline scenes, smart typography, word counts, editable properties, manual entity analysis and local Git revisions.
   - The editor also supports debounced vault autosave, external reload, Focus Mode and split-pane editing. Planned editor work includes spellcheck with a Story Bible dictionary.
 - **v0.3 — Live NER & Story Bible:** On `develop`, writers can opt into local paragraph recognition, link names with Cmd+. or Ctrl+., create and search Markdown sheets, edit YAML aliases and navigate saved appearances by scene. See the [writing guide](WRITING.md#check-characters-and-places) and [validation results](EDITOR_PERFORMANCE.md#v03-validation).
-- **v0.4 — Writer Git & BYOK AI:** Idle auto-checkpoints, word-count prose diffs, "Alternate Scene" branching, OS `keyring` storage, and unified OpenAI/Ollama Structured Outputs client with diff-preview approval modal.
+- **[v0.4 — Search](https://github.com/ChristopherScottDenny/threadmark/milestone/4)**
+  - Open [global search](https://github.com/ChristopherScottDenny/threadmark/issues/126) from the command palette or a keyboard shortcut. The sidebar groups excerpts in manuscript order and stays open as writers jump between matches. Search the whole vault, the manuscript or the Story Bible.
+  - [Combine text and metadata](https://github.com/ChristopherScottDenny/threadmark/issues/132) with [Boolean queries](https://github.com/ChristopherScottDenny/threadmark/issues/130). For example, `tag: Car AND “door slammed”` finds documents tagged Car that contain the exact phrase. [Tag and YAML filters](https://github.com/ChristopherScottDenny/threadmark/issues/129) support custom properties, with [suggestions](https://github.com/ChristopherScottDenny/threadmark/issues/133) for fields and values. [Optional fuzzy matching](https://github.com/ChristopherScottDenny/threadmark/issues/134) tolerates typos in prose while keeping filters exact.
+  - Search runs offline in Rust using [SQLite FTS5](https://github.com/ChristopherScottDenny/threadmark/issues/125) in the rebuildable vault cache. [Unsaved edits](https://github.com/ChristopherScottDenny/threadmark/issues/131) from both panes take precedence over saved results. Markdown remains the source of truth.
+  - [Find](https://github.com/ChristopherScottDenny/threadmark/issues/127) searches the active pane’s live text. [Quick Open](https://github.com/ChristopherScottDenny/threadmark/issues/128) supports fuzzy matching on titles and paths.
 - **v0.5 — Export & Revision:** Drag-and-drop scene ordering, project-wide Find & Replace, `%% comments %%`, and pure-Rust compilation to `.docx`, `.epub`, and Typst `.pdf`.
 - **v1.0 — Public Open-Core Release:** Bundled quantized ONNX NER (`ort` + `tokenizers`), GitHub Actions cross-platform installers (`.dmg`, `.msi`, `.AppImage`), and optional paid signed auto-updates / cloud Git sync.
+
+## Unscheduled work
+
+- **Writer Git** includes idle auto-checkpoints, word-count prose diffs and “Alternate Scene” branching.
+- **BYOK AI** includes OS `keyring` storage and a unified OpenAI/Ollama Structured Outputs client with a diff preview for approval.

@@ -383,7 +383,7 @@ test('live marks skip inline code, links and wikilinks and hide in focus mode', 
   await expect(editor.locator('.wiki-reference')).toHaveText('Ada')
   await expect(editor.locator('.entity-mention')).toHaveCount(1)
   await expect(place).toHaveCSS('text-decoration-line', 'underline')
-  await page.keyboard.press('ControlOrMeta+Shift+f')
+  await page.keyboard.press('ControlOrMeta+Shift+j')
   await expect(place).toHaveCSS('text-decoration-line', 'none')
   await page.keyboard.press('Escape')
   await page.keyboard.press('ControlOrMeta+.')

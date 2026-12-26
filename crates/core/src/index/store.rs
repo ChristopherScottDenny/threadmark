@@ -33,6 +33,7 @@ pub(super) fn write_new(path: &Path, snapshot: &IndexSnapshot, now_unix: u64) ->
                 doc.fingerprint,
                 doc.input_json
             ])?;
+            write_paragraphs(&tx, index as i64 + 1, &doc.paragraphs)?;
         }
     }
     let document_id = |path: &str| -> Result<i64> {
@@ -81,7 +82,16 @@ fn validate(conn: &Connection, snapshot: &IndexSnapshot) -> Result<()> {
     if violations != 0 {
         return fail(format!("{violations} foreign key violations"));
     }
+    // rank=1 checks FTS postings against the external content table too.
+    conn.execute(
+        "INSERT INTO prose(prose,rank) VALUES('integrity-check',1)",
+        [],
+    )?;
     for (table, expected) in [
+        (
+            "paragraphs",
+            snapshot.documents.iter().map(|d| d.paragraphs.len()).sum(),
+        ),
         ("documents", snapshot.documents.len()),
         ("entities", snapshot.entities.len()),
         ("links", snapshot.links.len()),
@@ -217,6 +227,7 @@ pub fn logical_dump(root: impl AsRef<Path>) -> Result<Vec<String>> {
     let queries = [
         ("meta", "SELECT key || '=' || value FROM meta WHERE key != 'last_rebuild_unix' ORDER BY key"),
         ("documents", "SELECT id || '|' || path || '|' || IFNULL(title,'~') || '|' || IFNULL(frontmatter_json,'~') || '|' || fingerprint FROM documents ORDER BY id"),
+        ("paragraphs", "SELECT document_id || '|' || ordinal || '|' || body FROM paragraphs ORDER BY document_id, ordinal"),
         ("entities", "SELECT id || '|' || canonical_name || '|' || display_name || '|' || kind || '|' || kind_source FROM entities ORDER BY id"),
         ("entity_aliases", "SELECT alias_key || '|' || entity_id || '|' || alias_display FROM entity_aliases ORDER BY alias_key"),
         ("links", "SELECT document_id || '|' || entity_id || '|' || original_text || '|' || origin || '|' || IFNULL(line,'~') FROM links ORDER BY id"),
@@ -288,6 +299,15 @@ pub(super) fn write_resolution(
                 ],
             )?;
         }
+    }
+    Ok(())
+}
+
+pub(super) fn write_paragraphs(db: &Connection, id: i64, blocks: &[String]) -> Result<()> {
+    let mut insert =
+        db.prepare_cached("INSERT INTO paragraphs(document_id,ordinal,body) VALUES(?,?,?)")?;
+    for (ordinal, body) in blocks.iter().enumerate() {
+        insert.execute(params![id, ordinal as i64, body])?;
     }
     Ok(())
 }

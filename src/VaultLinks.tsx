@@ -30,7 +30,7 @@ export function useVaultLinks(vault: VaultSnapshot | null, signal: number, sessi
     const timer = setTimeout(() => void load('editor_index'), 150)
     return () => { request.current++; clearTimeout(timer) }
   }, [vault, signal])
-  return { loading: !data && !warning, unavailable: !data && !!warning, entities: data?.entities ?? [], warning, rebuild: () => load('rebuild_db_index') }
+  return { snapshot: data, loading: !data && !warning, unavailable: !data && !!warning, entities: data?.entities ?? [], warning, rebuild: () => load('rebuild_db_index') }
 }
 
 export function SavedLinks({ catalog, current, files, go }: {

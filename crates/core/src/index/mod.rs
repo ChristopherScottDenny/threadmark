@@ -16,6 +16,7 @@ mod editor;
 pub use editor::{rebuild_editor, refresh_editor, Backlink, EditorEntity, EditorIndex};
 mod rebuild;
 pub mod schema;
+pub mod search;
 mod store;
 
 pub use rebuild::{ensure, rebuild};
@@ -42,6 +43,8 @@ pub struct DocumentRecord {
     pub fingerprint: String,
     /// Extracted links and corrections for incremental resolution.
     pub input_json: String,
+    /// Visible text blocks in reading order.
+    pub paragraphs: Vec<String>,
 }
 
 /// Everything written to the cache by one rebuild.

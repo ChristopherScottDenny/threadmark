@@ -171,7 +171,7 @@ type Parsed = (DocumentRecord, DocumentInput, Vec<String>);
 
 pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> Result<Parsed> {
     let content = content.trim_start_matches('\u{feff}');
-    let (metadata, _) = split_frontmatter(content)?;
+    let (metadata, body) = split_frontmatter(content)?;
     let (title, tags, frontmatter_json) = match &metadata {
         Some(yaml) => (
             optional_string(yaml, "title")?,
@@ -209,6 +209,7 @@ pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> 
             });
     }
     let record = DocumentRecord {
+        paragraphs: super::search::paragraphs(body),
         input_json: serde_json::to_string(&input)
             .map_err(|e| ThreadmarkError::Cache(e.to_string()))?,
         path: path.to_owned(),
@@ -219,7 +220,7 @@ pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> 
     Ok((record, input, tags))
 }
 
-fn yaml_to_json(yaml: &Yaml) -> serde_json::Value {
+pub(super) fn yaml_to_json(yaml: &Yaml) -> serde_json::Value {
     use serde_json::Value;
     match yaml {
         Yaml::Real(text) => text

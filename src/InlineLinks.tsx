@@ -16,7 +16,7 @@ interface Link {
   offset: number
 }
 
-function scan(block: Node) {
+export function scan(block: Node) {
   const links: Link[] = []
   const text = block.textBetween(0, block.content.size, '', '\n')
   for (const match of text.matchAll(/(?<![\\!])\[\[([^\[\]\n]+)\]\]/g)) {

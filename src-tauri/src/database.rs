@@ -124,3 +124,22 @@ async fn update<R: Runtime>(app: AppHandle<R>, rebuild: bool) -> Result<EditorIn
     .await
     .map_err(|e| e.to_string())?
 }
+
+#[tauri::command]
+pub(crate) async fn search_vault<R: Runtime>(
+    app: AppHandle<R>,
+    request: index::search::Request,
+) -> Result<Vec<index::search::FileResult>, String> {
+    let generation = app.state::<Database>().lock()?.generation;
+    let root = revision_root(&app.state::<VaultState>())?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _guard = INDEX_LOCK.lock().map_err(|_| "Index unavailable")?;
+        super::vaults::validate(&root)?;
+        if app.state::<Database>().lock()?.generation != generation {
+            return Err("Vault changed during search".into());
+        }
+        index::search::search(&root, &request).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}

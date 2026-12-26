@@ -63,9 +63,43 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 | Switch files in a vault | Cmd/Ctrl+P |
 | Toggle the file explorer | Cmd/Ctrl+&#92; |
 | Save | Cmd/Ctrl+S |
-| Toggle focus mode | Cmd/Ctrl+Shift+F |
+| Search entire vault | Cmd/Ctrl+Shift+F |
+| Toggle focus mode | Cmd/Ctrl+Shift+J |
 | Toggle typewriter scrolling | Cmd/Ctrl+Shift+T |
 | Switch between light and dark | Cmd/Ctrl+Shift+D |
+
+## Search a vault
+
+Open **Search** beside **Explorer** or press **Cmd/Ctrl+Shift+F**. To look
+up selected prose, choose **Search for selected text** in the command palette.
+Threadmark quotes the selection so words like AND are treated literally.
+
+| Query | What it finds |
+| --- | --- |
+| `door slammed` | Both terms anywhere in the same file |
+| `"door slammed"` | The phrase within one paragraph, even across emphasis |
+| `tag: Car AND “door slammed”` | That phrase in a file tagged Car |
+| `(tag:Car OR tag:Truck) NOT status:draft` | Files with either tag, excluding drafts |
+| `pov:"Elena Voss"` | A matching top-level YAML value or list item |
+| `path:StoryBible/Characters/` | Files under the specified path |
+| `"door slamed"~` | The phrase with a small spelling difference |
+
+Use uppercase operators. NOT takes precedence over AND, then OR. Parentheses
+override that order. A space between terms implies AND. In quotes, use
+`\"` for a literal double quote and `\\` for a backslash. Property names are
+case-sensitive. Values match the whole value regardless of case. Start typing
+a field or `tag:` to see suggestions.
+
+Choose **Manuscript** or **Story Bible** to narrow the scope. **Match case**,
+**Whole words** and **Fuzzy** apply to prose. Fuzzy matching allows one or
+two edits for words or phrases of 4–80 characters. Shorter and longer terms
+use literal matching. Search includes unsaved edits from both panes.
+The local index stores saved prose and can be rebuilt from the Markdown files.
+
+Use the arrow keys to move through matches and Enter to open one. Enter in
+the search box opens the first visible result. Select a file heading to
+collapse its matches. Filters alone show matching files. Switch back to
+Explorer and return to Search to resume the same query in this vault.
 
 ## Start a chapter
 
