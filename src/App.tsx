@@ -1,3 +1,4 @@
+import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
 import { RecentVaults } from './RecentVaults'
@@ -62,8 +63,10 @@ export function App() {
     right.open(null)
     setRightActive(false)
   }
+  const [discovery, setDiscovery] = useState('')
   const [entityTarget, setEntityTarget] = useState<EntityTarget>()
   const chooseEntity = useCallback((target: EntityTarget) => {
+    setDiscovery(target.hit.text)
     setEntityTarget(target)
     setModal('entity')
   }, [])
@@ -459,39 +462,37 @@ export function App() {
     setReviewRevision('')
     setModal(null)
   }
-  function link(name: string, kind?: 'person' | 'place') {
-    if (!entityTarget || busy) return
+  function link(name: string, kind?: 'person' | 'place', aliases: string[] = []) {
+    if (busy) return
     const apply = () => {
       close()
-      if (!insertEntityLink(entityTarget, name)) setError('Chapter changed. Select the name again.')
+      if (entityTarget && !insertEntityLink(entityTarget, name)) setError('Chapter changed. Select the name again.')
     }
     if (!kind) return apply()
     void transition(async () => {
-      if (entityTarget.view.isDestroyed || entityTarget.view.state.doc !== entityTarget.doc) {
+      if (entityTarget && (entityTarget.view.isDestroyed || entityTarget.view.state.doc !== entityTarget.doc)) {
         close()
         throw new Error('Chapter changed. Select the name again.')
       }
-      const created = await invoke<VaultFile>('create_sheet', { name, kind })
+      const created = await invoke<VaultFile>('create_sheet', { name, kind, aliases })
       setVault(previous => previous && { ...previous, files: [...previous.files, created] })
-      setLive({ delay: readDelay() })
       apply()
+      if (live.delay) setLive({ delay: readDelay() })
+      else if (!entityTarget) void analysis.analyze()
     })
   }
   return <>
-    {modal === 'entity' && entityTarget && <Modal id="entity-picker" aria-label="Link entity"
+    {modal === 'entity' && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
-      <h2>Link “{entityTarget.hit.text}”</h2>
+      <h2>{entityTarget ? 'Link' : 'Create sheet for'} “{discovery}”</h2>
       {error && <p role="alert">{error}</p>}
-      {entityTarget.hit.candidates?.length ? <>
+      {entityTarget?.hit.candidates?.length ? <>
         <p>Choose a Story Bible entry.</p>
         {entityTarget.hit.candidates.map(name =>
           <button key={name} disabled={busy} onClick={() => link(name)}>{name}</button>)}
       </> : <>
-        <p>Create a Story Bible sheet and link it, or insert a link only.
-          Undo removes the link and keeps any new sheet.</p>
-        <button disabled={busy} onClick={() => link(entityTarget.hit.text, 'person')}>Create character</button>
-        <button disabled={busy} onClick={() => link(entityTarget.hit.text, 'place')}>Create place</button>
-        <button disabled={busy} onClick={() => link(entityTarget.hit.text)}>Link only</button>
+        <SheetFields initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
+        {entityTarget && <button disabled={busy} onClick={() => link(discovery)}>Link only</button>}
       </>}
       <button disabled={locked} onClick={close}>Cancel</button>
     </Modal>}
@@ -558,7 +559,12 @@ export function App() {
       {current && properties && modal !== 'diff' &&
         <Properties editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
           results={<><SavedLinks catalog={catalog} current={current} files={vault?.files ?? []} go={select} />
-            <Entities analysis={analysis} settings={() => run('model')} /></>} draft={metadata} busy={busy}
+            <Entities analysis={analysis} create={name => {
+              setDiscovery(name)
+              setEntityTarget(undefined)
+              setError('')
+              setModal('entity')
+            }} settings={() => run('model')} /></>} draft={metadata} busy={busy}
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>

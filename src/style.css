@@ -613,3 +613,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #entity-picker { width: min(360px, 80vw); overflow-wrap: anywhere }
 #entity-picker button { display: block; width: 100%; padding: 10px; text-align: left }
 #entity-picker button:hover { background: #8882 }
+
+#entity-picker label { display: grid; gap: 4px; margin-block: 12px }
+#entity-picker input, #entity-picker textarea { box-sizing: border-box; width: 100%; padding: 8px; font: inherit; background: transparent; color: inherit; border: 1px solid #8888; border-radius: 5px }
+#entities .finding { align-items: center; flex-wrap: wrap; overflow-wrap: anywhere }
+#entities .finding button { font-size: 0.85em; margin-left: auto }
