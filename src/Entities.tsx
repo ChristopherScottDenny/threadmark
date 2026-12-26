@@ -93,7 +93,8 @@ export function useAnalysis(index: number | null, reloadVersion: number, editor:
   return { result, error, running, stale, analyze, check, highlights }
 }
 
-export function Entities({ analysis, settings }: {
+export function Entities({ analysis, settings, create }: {
+  create: (name: string) => void
   analysis: ReturnType<typeof useAnalysis>
   settings: () => void
 }) {
@@ -117,6 +118,7 @@ export function Entities({ analysis, settings }: {
         <h3>{label} · {items.length}</h3>
         {items.map(item => <div className="finding" key={item.kind + ':' + item.name}>
           <span>{item.name}{!item.known && <small>{item.kind === 'person' ? 'character' : item.kind}</small>}</span>
+          {!item.known && <button disabled={running || stale} onClick={() => create(item.name)}>Create sheet</button>}
           <span title="Mentions">{item.count}</span>
         </div>)}
       </section>)}

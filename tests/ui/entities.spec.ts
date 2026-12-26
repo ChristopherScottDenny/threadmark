@@ -418,3 +418,42 @@ test('proofing keeps its shortcut outside an entity and existing links stay inta
   await page.keyboard.press('Escape')
   await expect(editor).toHaveText('Ada Paris typoo')
 })
+
+test('sidebar discovery creates a character with aliases without inserting a link', async ({page}) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: unknown) => {
+      if (command !== 'create_sheet') return original(command, args)
+      Reflect.set(window, 'createdSheet', args)
+      return { path:'StoryBible/Characters/Alan Mathison Turing.md', navigation:{title:'Alan Mathison Turing'},
+        words:0, body:'', frontmatter:'type: person' }
+    }
+  })
+  const editor = page.locator('#preview .ProseMirror')
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', {name:'Entities', exact:true}).click()
+  await page.locator('#entities').getByText('Analyze chapter', {exact:true}).click()
+  await page.getByRole('button', {name:'Create sheet'}).click()
+  await expect(page.getByLabel('Canonical name')).toHaveValue('Alan Turing')
+  await page.getByLabel('Canonical name').fill('Alan Mathison Turing')
+  await page.getByLabel('Aliases (one per line)').fill('Alan Turing\n Alan ')
+  await page.getByRole('button', {name:'Create character'}).click()
+  await expect(page.locator('#explorer')).toContainText('Alan Mathison Turing')
+  expect(await page.evaluate(() => Reflect.get(window, 'createdSheet'))).toEqual({
+    name:'Alan Mathison Turing', kind:'person', aliases:['Alan Turing', 'Alan'],
+  })
+  await expect(editor).toHaveText('Ada arrived.')
+})
+
+test('renamed place keeps the original phrase as its wikilink caption', async ({page}) => {
+  const editor = await liveNames(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Avalon')
+  await expect(editor.locator('.entity-discovery')).toHaveText('Avalon')
+  await page.keyboard.press('ControlOrMeta+.')
+  await page.getByLabel('Canonical name').fill('Isle of Avalon')
+  await page.getByLabel('Aliases (one per line)').fill('Avalon')
+  await page.getByRole('button', {name:'Create place'}).click()
+  await expect(editor).toHaveText('[[Isle of Avalon|Avalon]]')
+})

@@ -281,6 +281,21 @@ For example, linking the alias Elena to Elena Rostova inserts
 - Undo and redo apply to the link in one step. Undo keeps a newly created
   sheet in the vault.
 
+### Create a Story Bible sheet
+
+In **Entities → New discoveries**, choose **Create sheet** to add a character
+or place without inserting a link. If the results are outdated, analyze the
+chapter again. You can also use the keyboard shortcut above to create and
+link in one step.
+
+Review the canonical name and enter optional aliases, one per line. For
+example, use **Isle of Avalon** as the name and **Avalon** as an alias.
+Choose **Create place** to save `StoryBible/Places/Isle of Avalon.md`.
+The shortcut preserves the original wording as `[[Isle of Avalon|Avalon]]`.
+The sidebar leaves the prose unchanged. Both actions save pending edits first.
+Names and aliases must be distinct across sheets. An existing file is never
+overwritten.
+
 ### Wikilinks and backlinks
 
 In a vault document, type `[[` or `@` and part of a name or alias. Use the arrow
