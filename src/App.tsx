@@ -36,6 +36,7 @@ export function App() {
   const [vault, setVault] = useState<VaultSnapshot | null>(null)
   const [vaultSession, setVaultSession] = useState(0)
   const replace = useCallback((index: number, file: VaultFile) => {
+    if (file.path.startsWith('StoryBible/')) setLive({ delay: readDelay() })
     setVault(previous => previous && {
       ...previous, files: previous.files.map((entry, i) => i === index ? file : entry),
     })
@@ -557,7 +558,7 @@ export function App() {
         </main>
       })}
       {current && properties && modal !== 'diff' &&
-        <Properties editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
+        <Properties files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
           results={<><SavedLinks catalog={catalog} current={current} files={vault?.files ?? []} go={select} />
             <Entities analysis={analysis} create={name => {
               setDiscovery(name)

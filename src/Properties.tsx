@@ -1,3 +1,4 @@
+import { collisions } from './storySheets'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { NodeSelection } from '@milkdown/kit/prose/state'
 import { insertBeat, editBeat } from './beats'
@@ -13,6 +14,7 @@ interface Props {
   showEntities: boolean
   switchTab: (entities: boolean) => void
   results: React.ReactNode
+  files: VaultFile[]
   file: VaultFile
   draft: Document | null
   update: (value: Document | null) => void
@@ -20,7 +22,7 @@ interface Props {
   busy: boolean
 }
 
-export function Properties({ editor, markers, showEntities, switchTab, results, file, draft, update, close, busy }: Props) {
+export function Properties({ files, editor, markers, showEntities, switchTab, results, file, draft, update, close, busy }: Props) {
   const original = useMemo(() => {
     const parsed: Document = parseDocument(file.frontmatter ?? '', { intAsBigInt: true })
     if (!parsed.contents) parsed.contents = parsed.createNode({})
@@ -127,6 +129,10 @@ export function Properties({ editor, markers, showEntities, switchTab, results, 
             <option key={type}>{type}</option>)}
         </select></label>
         {field('Aliases', 'aliases', 'list')}
+        <small>Title sets the canonical name. Keep the old title as an alias to preserve existing links.</small>
+        {collisions(files, file, doc).map(other => <p role="alert" key={other.path}>
+          Name or alias also used by {other.path}. Shared names can be ambiguous.
+        </p>)}
         {field('First appearance', 'first_appearance')}
       </>}
       {field('Tags', 'tags', 'list')}

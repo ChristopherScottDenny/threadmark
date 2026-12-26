@@ -1,3 +1,4 @@
+import { nameKey, sheetNames } from './storySheets'
 import { refreshProofing } from './proofing'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { VaultFile, VaultSnapshot } from './types/vault'
@@ -21,6 +22,7 @@ interface Props {
 }
 
 function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'visible' | 'createChapter'>) {
+  const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
   if (!vault.files.length) return <>No Markdown files found.</>
 
@@ -51,8 +53,11 @@ function Tree({ vault, active, select, sceneCount, jumpToScene }: Omit<Props, 'v
     </details>}
     {!!folder('StoryBible').length && <details>
       <summary>Story Bible</summary>
+      <input type="search" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
+        onChange={event => setSearch(event.target.value)} />
       {['Characters', 'Places'].map(kind => {
-        const items = folder('StoryBible/' + kind)
+        const items = folder('StoryBible/' + kind).filter(file => !search ||
+          sheetNames(file).some(name => nameKey(name).includes(nameKey(search))))
         return items.length ? <details key={kind} open>
           <summary>{kind}</summary>
           {items.map(row)}
