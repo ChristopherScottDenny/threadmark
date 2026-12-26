@@ -618,3 +618,4 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #entity-picker input, #entity-picker textarea { box-sizing: border-box; width: 100%; padding: 8px; font: inherit; background: transparent; color: inherit; border: 1px solid #8888; border-radius: 5px }
 #entities .finding { align-items: center; flex-wrap: wrap; overflow-wrap: anywhere }
 #entities .finding button { font-size: 0.85em; margin-left: auto }
+#explorer input[type=search] { box-sizing: border-box; width: 100%; padding: 6px; color: inherit; background: transparent; border: 1px solid #8887; border-radius: 5px }
