@@ -157,6 +157,12 @@ fn is_internal_joiner(ch: char) -> bool {
     matches!(ch, '-' | '\u{2010}' | '\u{2011}' | '\'' | '\u{2019}')
 }
 
+// Compile once per chapter and avoid speculative candidates for saved appearances.
+pub(crate) fn known_mentions(entities: &[Entity]) -> impl Fn(&str) -> Vec<EntitySpan> {
+    let patterns = entity_patterns(entities);
+    move |text| match_known(&words(text), &patterns, text)
+}
+
 fn entity_patterns(entities: &[Entity]) -> BTreeMap<Vec<String>, BTreeSet<EntityKind>> {
     let mut patterns = BTreeMap::new();
     for entity in entities {

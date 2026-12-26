@@ -365,3 +365,59 @@ fn editor_recovers_and_keeps_links_on_prose_only_saves() {
     assert_eq!(invalid.skipped, ["Chapters/a.md"]);
     assert!(invalid.entities.is_empty());
 }
+
+#[test]
+fn appearances_track_saved_scenes_aliases_and_prose_edits() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    Vault::init(root).unwrap();
+    let sheet = "StoryBible/Characters/ada.md";
+    let chapter = "Chapters/a.md";
+    write(
+        root,
+        sheet,
+        "---\ntitle: Ada Lovelace\naliases: [Countess]\ntype: person\n---\n",
+    );
+    write(root, chapter, "---\npov: '[[Countess]]'\n---\nCountess met [[Ada Lovelace|Countess]]. Countess.\n\n---\n\n**Countess** and `Countess`.");
+    for data in [
+        index::refresh_editor(root).unwrap(),
+        index::rebuild_editor(root).unwrap(),
+    ] {
+        let hits = &data.entities[0].appearances;
+        assert_eq!(hits.len(), 4, "{hits:?}");
+        assert_eq!((hits[0].line, hits[0].scene), (4, 1));
+        assert!(hits[1].linked);
+        assert_eq!(hits[1].text, "[[Ada Lovelace|Countess]]");
+        assert_eq!(hits[2].ordinal, 1);
+        assert_eq!((hits[3].scene, hits[3].ordinal), (2, 0));
+    }
+    write(root, chapter, "Countess.");
+    assert_eq!(
+        index::refresh_editor(root).unwrap().entities[0]
+            .appearances
+            .len(),
+        1
+    );
+    write(root, chapter, "Countess. Countess.");
+    assert_eq!(
+        index::refresh_editor(root).unwrap().entities[0]
+            .appearances
+            .len(),
+        2
+    );
+    write(root, sheet, "---\ntitle: Ada Lovelace\n---\n");
+    assert!(index::refresh_editor(root).unwrap().entities[0]
+        .appearances
+        .is_empty());
+    write(root, chapter, "Ada Lovelace");
+    assert_eq!(
+        index::refresh_editor(root).unwrap().entities[0]
+            .appearances
+            .len(),
+        1
+    );
+    fs::remove_file(root.join(chapter)).unwrap();
+    assert!(index::refresh_editor(root).unwrap().entities[0]
+        .appearances
+        .is_empty());
+}
