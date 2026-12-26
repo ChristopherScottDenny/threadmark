@@ -21,7 +21,10 @@ test.beforeEach(async ({ page }) => {
         ] }
         if (command === 'save_file') { Object.assign(window, { saved: Reflect.get(args, 'body') }); return 2 }
         if (command === 'editor_index') return { skipped: [], entities: [
-          { name:'Ada Lovelace', kind:'person', key:'ada lovelace', aliases:['Countess'], links:[
+          { name:'Ada Lovelace', kind:'person', key:'ada lovelace', aliases:['Countess'], appearances:[
+            { path:'Chapters/a.md', scene:1, line:4, text:'Ada', linked:false, ordinal:0, excerpt:'Ada arrived.' },
+            { path:'Chapters/b.md', scene:1, line:3, text:'[[Ada Lovelace]]', linked:true, ordinal:0, excerpt:'[[Ada Lovelace]]' },
+          ], links:[
             { path:'Chapters/a.md', target:'Ada Lovelace', line:4 },
             { path:'Chapters/b.md', target:'Ada Lovelace', line:3 },
           ] },
@@ -124,7 +127,7 @@ test('completes an alias, saves a wikilink and follows a backlink', async ({ pag
   await expect(page.locator('#preview .ProseMirror')).toHaveText('[[Ada Lovelace]]')
   await page.locator('#toggle-properties').click()
   await page.getByRole('button', {name:'Entities', exact:true}).click()
-  await page.locator('#properties summary').filter({hasText:'Ada Lovelace'}).click()
+  await page.getByRole('region', {name:'Saved wikilinks'}).locator('summary').filter({hasText:'Ada Lovelace'}).click()
   await page.getByRole('button', {name:'Departure · Line 3'}).click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Ada Lovelace]]')
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('Ada Lovelace')
@@ -456,4 +459,48 @@ test('renamed place keeps the original phrase as its wikilink caption', async ({
   await page.getByLabel('Aliases (one per line)').fill('Avalon')
   await page.getByRole('button', {name:'Create place'}).click()
   await expect(editor).toHaveText('[[Isle of Avalon|Avalon]]')
+})
+
+test('saved appearances filter by alias and jump to detected, linked and sheet destinations', async ({page}) => {
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', {name:'Entities', exact:true}).click()
+  const panel = page.getByRole('region', {name:'Saved appearances'})
+  await panel.getByLabel('Filter appearances').fill('missing')
+  await expect(panel).toContainText('No matching names')
+  await panel.getByLabel('Filter appearances').fill('countess')
+  await panel.getByText('Ada Lovelace · 2').click()
+  await panel.getByText('Detected · Line 4').click()
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('Ada')
+  await panel.getByText('Linked · Line 3').click()
+  await expect(page.locator('#document-title')).toContainText('Departure')
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toContain('Ada Lovelace')
+  await panel.getByText('Ada Lovelace · 2').click()
+  await panel.getByText('Open sheet').click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Mathematician and writer.')
+})
+
+test('appearance navigation selects the second occurrence in a later scene', async ({ page }) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: unknown) => {
+      if (command !== 'editor_index') return original(command, args)
+      return { skipped: [], entities: [{ name:'Ada', key:'ada', aliases:[], links:[], appearances:[
+        { path:'Chapters/a.md', scene:2, line:7, text:'Ada', linked:false, ordinal:1, excerpt:'Ada and Ada' },
+      ] }] }
+    }
+  })
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Ada')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('---')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Ada and Ada')
+  await page.keyboard.press('ControlOrMeta+s')
+  await page.locator('#toggle-properties').click()
+  await page.getByRole('button', {name:'Entities', exact:true}).click()
+  const panel = page.getByRole('region', {name:'Saved appearances'})
+  await panel.getByText('Ada · 1').click()
+  await panel.getByText('Detected · Line 7').click()
+  await expect.poll(() => page.evaluate(() => [getSelection()?.toString(), getSelection()?.anchorOffset])).toEqual(['Ada',8])
 })
