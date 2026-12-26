@@ -1,4 +1,3 @@
-error: fsmonitor_ipc__send_query: unspecified error on '.git/fsmonitor--daemon.ipc'
 # Threadmark Version Roadmap
 
 - **v0.1 — Rust Core Engine (CLI):** `crates/core` library + `cargo test`: `Vault::init` creates the standard `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, and `.threadmark/` layout and ensures the local cache is ignored by Git; `.md`/YAML parser (`gray_matter`), `git2` init/commit/diff, disposable `.threadmark/index.sqlite` (`rusqlite`), and stubbed `EntityExtractor` trait.
