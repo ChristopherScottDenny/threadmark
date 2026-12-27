@@ -858,3 +858,15 @@ test('Story Bible summary and custom links keep indexed first appearance out of 
   await expect.poll(yaml).toContain('first_appearance:')
   await expect(panel.getByText('First indexed appearance · Arrival')).toBeHidden()
 })
+
+test('left History opens a selected Git revision and returns to Explorer', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  const sidebar = page.locator('#explorer')
+  await sidebar.getByRole('button', { name: 'History', exact: true }).click()
+  await sidebar.getByText(/Full scene/).click()
+  await expect(page.getByLabel('Git revision')).toHaveValue('abc1236')
+  await page.locator('#review').getByText('Done').click()
+  await sidebar.getByRole('button', { name: 'Explorer', exact: true }).click()
+  await expect(sidebar.getByText('Morning')).toBeVisible()
+})

@@ -208,7 +208,10 @@ Reopen the vault to discover files added or renamed outside Threadmark.
 
 ### Check history and progress
 
-Click **Saved** in the footer to see the current vault file’s Git revisions.
+Choose **History** beside **Explorer** and **Search** in the left sidebar to
+see Git revisions for the active file. The clock icon opens History when the
+sidebar is collapsed. **Save Revision** opens the vault-wide revision dialog.
+You can also click **Saved** in the footer to see the file’s revisions.
 Choose a revision to compare it with the current text. Autosaving a file
 does not create a Git revision.
 

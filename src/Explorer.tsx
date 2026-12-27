@@ -28,7 +28,8 @@ export function orderedFiles(files: VaultFile[]) {
 
 interface Props {
   panel: React.ReactNode
-  searching: boolean
+  mode: 'explorer' | 'search' | 'history'
+  history: () => void
   browse: () => void
   search: () => void
   editBook: () => void
@@ -94,7 +95,8 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+  const panelOpen = mode !== 'explorer'
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -106,14 +108,14 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
   }
 
   useLayoutEffect(() => {
-    if (searching || !visible || !active) return
+    if (panelOpen || !visible || !active) return
     const button = pane.current?.querySelector('[aria-current="page"]')
     if (!button) return
     for (let node = button.closest('details'); node; node = node.parentElement?.closest('details') ?? null) {
       node.open = true
     }
     button.scrollIntoView({ block: 'nearest' })
-  }, [active, visible, searching])
+  }, [active, visible, panelOpen])
 
   return <aside ref={pane} id="explorer" aria-label="File explorer" hidden={!visible}
     style={{ '--width': width + 'px' } as CSSProperties}>
@@ -135,12 +137,13 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
         </button>}
       </div>
       {vault && <div className="sidebar-switch">
-        <button aria-pressed={!searching} onClick={browse}>Explorer</button>
-        <button aria-pressed={searching} onClick={search}>Search</button>
+        <button aria-pressed={!panelOpen} onClick={browse}>Explorer</button>
+        <button aria-pressed={mode === 'search'} onClick={search}>Search</button>
+        <button aria-pressed={mode === 'history'} onClick={history}>History</button>
       </div>}
     </div>
     {panel}
-    <nav aria-label="Vault files" hidden={searching}>
+    <nav aria-label="Vault files" hidden={panelOpen}>
       <Tree key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing
       <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
