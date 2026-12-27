@@ -319,6 +319,24 @@ place or tag. Use `\,` for a comma inside a name. Click the name on a pill
 to choose its color or click × to remove that item from this file. Colors
 follow the theme and are remembered on this device across vaults. Aliases
 still take one entry per line.
+
+New chapters start in **draft**. Choose outline, draft, revising, edited or
+final under **Status**, or type a stage of your own. Search for
+`status:revising` to find chapters in that stage. Clear the field to remove it.
+
+Both chapters and Story Bible sheets have a **Summary**. On a sheet,
+**First appearance** shows the earliest indexed chapter in manuscript order
+when available. Type a chapter link to override it or clear the field to
+return to the suggestion.
+
+Open **Custom properties → Add property** to add a named value. Choose
+Text, Number, Boolean, Date, Wikilink or List (one item per line).
+**Select** suggests existing text values for that name across the vault.
+Select values and dates reopen as plain text. Choose **Apply** to include
+the change in the next document save. Use **Edit → Remove** to delete a
+custom property. Edit nested mappings, mixed lists and anchored values
+in the Markdown file.
+
 Open **Beats** for a numbered list in manuscript order. Click a title to
 jump to the marker, the pencil to edit it, or × to remove it.
 **Add beat** inserts at the current paragraph, or just after it if it contains prose.

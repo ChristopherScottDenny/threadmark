@@ -1,12 +1,14 @@
 import { PropertyList } from './PropertyList'
-import { collisions } from './storySheets'
+import { CustomProperties } from './CustomProperties'
+import { orderedFiles, title } from './Explorer'
+import { nameKey, sheetNames, collisions } from './storySheets'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { NodeSelection } from '@milkdown/kit/prose/state'
 import { insertBeat, editBeat } from './beats'
 import type { EditorHandle } from './EditorPane'
 import { useMemo, useState } from 'react'
 import { isMap, isSeq, parseDocument, type Document } from 'yaml'
-import type { VaultFile } from './types/vault'
+import type { EditorEntity, VaultFile } from './types/vault'
 
 type Path = (string | number)[]
 interface Props {
@@ -16,6 +18,7 @@ interface Props {
   showEntities: boolean
   switchTab: (entities: boolean) => void
   results: React.ReactNode
+  entities: EditorEntity[]
   files: VaultFile[]
   file: VaultFile
   draft: Document | null
@@ -24,7 +27,7 @@ interface Props {
   busy: boolean
 }
 
-export function Properties({ wpm = 240, files, editor, markers, showEntities, switchTab, results, file, draft, update, close, busy }: Props) {
+export function Properties({ wpm = 240, entities, files, editor, markers, showEntities, switchTab, results, file, draft, update, close, busy }: Props) {
   const original = useMemo(() => {
     const parsed: Document = parseDocument(file.frontmatter ?? '', { intAsBigInt: true })
     if (!parsed.contents) parsed.contents = parsed.createNode({})
@@ -32,6 +35,13 @@ export function Properties({ wpm = 240, files, editor, markers, showEntities, sw
   }, [file.frontmatter])
   const doc = draft ?? original
   const chapter = file.path.startsWith('Chapters/')
+  const first = useMemo(() => {
+    if (chapter) return
+    const name = nameKey(file.navigation.title ?? sheetNames(file)[0] ?? '')
+    const entity = entities.find(item => nameKey(item.name) === name)
+    const paths = new Set(entity?.appearances?.map(hit => hit.path))
+    return orderedFiles(files.filter(entry => entry.path.startsWith('Chapters/') && paths.has(entry.path)))[0]
+  }, [chapter, file, entities, files])
   const goals = doc.get('writing_goals', true)
   const unsupported = doc.errors.length || doc.warnings.length || !isMap(doc.contents)
     || (chapter && goals && !isMap(goals))
@@ -129,6 +139,11 @@ export function Properties({ wpm = 240, files, editor, markers, showEntities, sw
     {unsupported ? <p>This YAML structure can’t be edited here. Edit the frontmatter in the Markdown file.</p> : <>
       {field('Title', 'title')}
       {chapter ? <>
+        <label>Status<input list="chapter-status" placeholder="Unspecified" value={String(doc.get('status') ?? '')}
+          onChange={e => change(['status'], e.target.value || undefined)} /></label>
+        <datalist id="chapter-status">
+          {['outline', 'draft', 'revising', 'edited', 'final'].map(value => <option key={value} value={value} />)}
+        </datalist>
         {field('Summary', 'summary', 'long')}
         <details open><summary>Writing goals</summary>
           <label>Goal type<select value={unit} onChange={e => switchUnit(e.target.value)}>
@@ -150,14 +165,17 @@ export function Properties({ wpm = 240, files, editor, markers, showEntities, sw
           {['person', 'place', 'organization', 'event', 'object', 'concept', 'unknown'].map(type =>
             <option key={type}>{type}</option>)}
         </select></label>
+        {field('Summary', 'summary', 'long')}
         {field('Aliases', 'aliases', 'list')}
         <small>Title sets the canonical name. Keep the old title as an alias to preserve existing links.</small>
         {collisions(files, file, doc).map(other => <p role="alert" key={other.path}>
           Name or alias also used by {other.path}. Shared names can be ambiguous.
         </p>)}
         {field('First appearance', 'first_appearance')}
+        {first && !doc.get('first_appearance') && <small>First indexed appearance · {title(first)}</small>}
       </>}
       {list('Tags', 'tags')}
+      <CustomProperties files={files} doc={doc} change={change} />
     </>}
     {draft && <button onClick={() => update(null)}>Reset properties</button>}
     </>}

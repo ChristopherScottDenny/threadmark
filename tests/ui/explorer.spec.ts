@@ -31,6 +31,10 @@ test.beforeEach(async ({ page }) => {
           sessionStorage.setItem('book', Reflect.get(args, 'source'))
           return 240
         }
+        if (command === 'editor_index' && sessionStorage.getItem('metadata')) return {
+          skipped: [], chapters: 5, entities: [{ name: 'Ada', key: 'ada', kind: 'person', aliases: [], links: [],
+            appearances: [files[0], files[1]].map(file => ({ path: file.path })) }],
+        }
         if (command === 'file_changed') return false
         if (command === 'refresh_file') return null
         if (command === 'quick_start_folder') return Reflect.get(args, 'choose') ? '/Stories' : '/Documents/Threadmark'
@@ -62,6 +66,10 @@ test.beforeEach(async ({ page }) => {
         if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
         if (command === 'save_properties') {
           const yaml = args.frontmatter
+          if (sessionStorage.getItem('metadata')) {
+            sessionStorage.setItem(files[args.index].path, yaml)
+            return { ...files[args.index], frontmatter: yaml }
+          }
           if (files[args.index].path.endsWith('/ada.md')) {
             if (!yaml.includes('id: ada-1') || !yaml.includes('custom: keep') || args.body !== null) throw 'Lost metadata or changed prose'
             return { ...files[args.index], frontmatter: yaml, navigation: { title: 'Ada Lovelace' } }
@@ -797,4 +805,56 @@ test('Book Properties creates a minimal book only on Save', async ({ page }) => 
   await dialog.getByText('Save').click()
   await expect(dialog).toBeHidden()
   expect(await page.evaluate(() => sessionStorage.getItem('book'))).toBe('title: Moonrise\n')
+})
+
+test('chapter status and custom properties save with their YAML types', async ({page}) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  await page.locator('#toggle-properties').click()
+  const panel = page.locator('#properties')
+  await panel.getByLabel('Status', {exact: true}).fill('fact-checking')
+  await panel.getByText('Custom properties (1)').click()
+  await panel.getByText('+ Add property').click()
+  await panel.getByLabel('Property name').fill('position')
+  await expect(panel.getByText('Apply')).toBeDisabled()
+  await panel.getByLabel('Property name').fill('act')
+  await panel.getByLabel('Value type').selectOption('Number')
+  await panel.getByLabel('Property value').fill('3')
+  await panel.getByText('Apply').click()
+  await page.keyboard.press('ControlOrMeta+s')
+  const yaml = () => page.evaluate(() => sessionStorage.getItem('Chapters/d.md'))
+  await expect.poll(yaml).toContain('act: 3')
+  expect(await yaml()).toContain('status: fact-checking')
+  expect(await yaml()).toContain('title: Morning # note')
+  await panel.getByRole('button', {name: 'Edit act'}).click()
+  await panel.getByText('Remove', {exact: true}).click()
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(yaml).not.toContain('act: 3')
+})
+
+test('Story Bible summary and custom links keep indexed first appearance out of YAML until overridden', async ({page}) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
+  await openWithExplorer(page)
+  await page.getByText('Story Bible').click()
+  await page.locator('#explorer').getByText('Ada').click()
+  await page.locator('#toggle-properties').click()
+  const panel = page.locator('#properties')
+  await expect(panel.getByText('First indexed appearance · Arrival')).toBeVisible()
+  await panel.getByLabel('Summary').fill('A mathematician')
+  await panel.getByText('Custom properties (1)').click()
+  await panel.getByText('+ Add property').click()
+  await panel.getByLabel('Property name').fill('home')
+  await panel.getByLabel('Value type').selectOption('Wikilink')
+  await panel.getByLabel('Property value').fill('Port')
+  await panel.getByText('Apply').click()
+  await page.keyboard.press('ControlOrMeta+s')
+  const yaml = () => page.evaluate(() => sessionStorage.getItem('StoryBible/Characters/ada.md'))
+  await expect.poll(yaml).toContain('[[Port]]')
+  expect(await yaml()).toContain('summary: A mathematician')
+  expect(await yaml()).not.toContain('first_appearance')
+  await panel.getByLabel('First appearance').fill('[[Finale]]')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(yaml).toContain('first_appearance:')
+  await expect(panel.getByText('First indexed appearance · Arrival')).toBeHidden()
 })

@@ -1085,3 +1085,16 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #book-properties progress { display: block; width: 100%; margin: 8px 0; accent-color: #42816e }
 #book-properties [role=alert] { color: #b63434 }
 .dark #book-properties [role=alert] { color: #ffabab }
+
+.custom-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 4px; margin: 12px 0; overflow-wrap: anywhere;
+}
+.custom-row small { grid-column: 1 / -1; white-space: pre-wrap }
+.custom-actions { display: flex; flex-wrap: wrap; gap: 6px }
+.custom-properties button {
+  margin-top: 6px; padding: 5px 9px; border: 1px solid #8886;
+  border-radius: 6px; background: transparent; color: inherit; cursor: pointer;
+}
+.custom-properties button:hover { background: #8882 }
+.custom-properties button:disabled { opacity: .5; cursor: default }

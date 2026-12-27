@@ -665,6 +665,7 @@ fn creates_unique_editable_chapters() -> Result<(), String> {
     let chapter = append_chapter(&mut vault)?;
     assert_eq!(chapter.path, "Chapters/chapter-004.md");
     assert_eq!(chapter.navigation.position, Some(4));
+    assert!(chapter.frontmatter.contains("status: draft\n"));
     vault.files[1].save("Opening")?;
     assert_eq!(append_chapter(&mut vault)?.navigation.position, Some(5));
     let reopened = read_vault(root.path())?;

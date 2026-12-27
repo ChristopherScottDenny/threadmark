@@ -35,6 +35,7 @@ These settings stay on the current device.
 id: chapter-001
 title: The Arrival
 position: 1
+status: draft
 pov: "[[Elena Rostova]]"
 location: "[[Blackwood Harbor]]"
 characters:
@@ -59,6 +60,9 @@ The station was nearly empty when Elena stepped through the doors.
 
 Rain collected against the glass.
 ```
+
+Chapter `status` is optional free text. New desktop chapters start with
+`draft`. Existing chapters without a status remain unspecified.
 
 Each chapter contains its own prose. Its stable `id` identifies the chapter
 and `position` determines chapter order. Only the opening YAML block is
@@ -136,11 +140,20 @@ type: person # person | place | organization | event | object | concept | unknow
 aliases:
   - Elena
   - Rostova
+summary: A naval officer searching for her captain.
 first_appearance: "[[chapter-001]]"
 tags:
   - protagonist
 ---
 ```
+
+Sheet `summary` is optional text. The optional `first_appearance` field
+overrides the earliest indexed chapter in manuscript order. The automatic
+suggestion is never stored in frontmatter. Empty aliases are omitted on creation.
+
+Custom properties are top-level YAML keys. Text, select values, dates
+(`YYYY-MM-DD`) and wikilinks are strings. Numbers, booleans and string lists
+use native YAML types. The editor stores no extra field definitions.
 
 When a sheet has no explicit corrections, the index uses its title (or
 filename), type and aliases as its entity declaration. Explicit `entities:`
