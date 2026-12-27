@@ -31,6 +31,7 @@ interface Props {
   searching: boolean
   browse: () => void
   search: () => void
+  editBook: () => void
   switchVault: () => void
   quickOpen: () => void
   scene: number
@@ -93,7 +94,7 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -122,6 +123,11 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
           <h2 title={vault?.name}>{vault ? <button onClick={switchVault} title="Switch vault">{vault.name}</button> : 'File explorer'}</h2>
           {total !== null && <div id="manuscript-total">Manuscript · {words(total)}</div>}
         </div>
+        {vault && <button aria-label="Book Properties" title="Book Properties" onClick={editBook}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>
+          </svg>
+        </button>}
         {vault && <button aria-label="Quick Open" title={`Quick Open (${mod}P)`} onClick={quickOpen}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>

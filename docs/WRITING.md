@@ -289,6 +289,26 @@ scene’s goal, POV and location. Choose **Save scene** to keep the details
 hidden behind the stars. Clear all three fields and save to remove the
 details while keeping the scene break. Press Escape to cancel.
 
+## Book properties
+
+Open a vault and choose **File → Book Properties…**, click the sliders beside
+the vault name, or search for **Book Properties** in the command palette.
+
+- **General** holds the title, subtitle, author, language, genre, series,
+  book number and synopsis. The vault name and system language appear as
+  hints when those fields are blank. Changing the title leaves the folder
+  and vault name alone.
+- **Writing Goals** shows the chapter word total and estimated reading time.
+  Set a target word count, a reading duration, or both. Clear all three time
+  fields to remove the duration. Leave reading speed blank to use 240 words
+  per minute across the vault.
+
+**Save** writes both tabs to `book.yaml` in the vault root, creating it if
+needed. Custom fields are retained, though YAML formatting can change.
+**Cancel** or Escape discards pending edits. If another editor changes the
+file, copy any pending edits before closing and reopening Book Properties.
+Files with explicit YAML tags must be edited externally.
+
 ## Document properties
 
 Open a chapter or Story Bible sheet and choose the right sidebar icon

@@ -33,6 +33,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &action("create", "New Vault…")?,
                     &item("open", "Open Vault…", "Cmd+O")?,
                     &item("vaults", "Switch Vault…", "Cmd+Shift+O")?,
+                    &action("book", "Book Properties…")?,
                     &action("close-vault", "Close Vault")?,
                     &separator()?,
                     &action("new-chapter", "New Chapter")?,

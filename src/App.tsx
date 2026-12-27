@@ -19,7 +19,8 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { EditorPane, type EditorHandle } from './EditorPane'
 import { SaveRevision } from './SaveRevision'
 import { DiffReview } from './DiffReview'
-import { Explorer, title } from './Explorer'
+import { BookProperties } from './BookProperties'
+import { Explorer, manuscriptWords, title } from './Explorer'
 import { WriterHeader, StatusBar } from './WriterBars'
 import { FilePicker } from './FilePicker'
 import { AnalysisStatus, ModelSettings } from './Entities'
@@ -32,7 +33,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -411,6 +412,7 @@ export function App() {
           pane.open(vault.files.length, created)
           if (matchMedia('(max-width: 680px)').matches) setVisible(false)
         })
+      case 'book': return vault && setModal('book')
       case 'settings': return setModal('settings')
       case 'model': return setModal('model')
       case 'analyze':
@@ -592,6 +594,8 @@ export function App() {
         <button disabled={busy}>Choose parent folder…</button>
       </form>
     </Modal>}
+    {modal === 'book' && vault && <BookProperties name={vault.name} words={manuscriptWords(vault.files)}
+      close={close} saved={wpm => { setVault(previous => previous && { ...previous, wpm }); close() }} />}
     {modal === 'settings' && <Settings workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
@@ -622,7 +626,7 @@ export function App() {
         Search: vault ? () => run('search') : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
+      {desktop && <Explorer editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
         panel={vault && <Search key={vaultSession} left={left} right={right} files={vault.files}
           refresh={catalog.snapshot} launch={search} go={select} />} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}

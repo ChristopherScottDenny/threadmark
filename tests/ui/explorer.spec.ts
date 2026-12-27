@@ -22,6 +22,15 @@ test.beforeEach(async ({ page }) => {
       async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
+        if (command === 'load_book' && sessionStorage.getItem('emptyBook')) return { source: null }
+        if (command === 'load_book') return {
+          source: 'title: Dawn # keep\ncustom: [one, two]\nwriting_goals: {reading_time_seconds: 65, custom: true}\n',
+          title: 'Dawn', reading_time_seconds: 65,
+        }
+        if (command === 'save_book') {
+          sessionStorage.setItem('book', Reflect.get(args, 'source'))
+          return 240
+        }
         if (command === 'file_changed') return false
         if (command === 'refresh_file') return null
         if (command === 'quick_start_folder') return Reflect.get(args, 'choose') ? '/Stories' : '/Documents/Threadmark'
@@ -755,4 +764,37 @@ test('launcher settings can change the Quick Start destination', async ({ page }
   await expect(settings).toContainText('/Stories')
   await settings.getByText('Done').click()
   await expect(page.locator('#welcome')).toBeVisible()
+})
+
+test('Book Properties saves both tabs and retains custom YAML', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.getByRole('button', { name: 'Book Properties', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Book Properties' })
+  await dialog.getByLabel('Title', { exact: true }).fill('Evening')
+  await dialog.getByText('Writing Goals').click()
+  await expect(dialog.getByLabel('Seconds')).toHaveValue('5')
+  await dialog.getByLabel('Target word count').fill('-3')
+  await expect(dialog.getByText('Save')).toBeDisabled()
+  await dialog.getByLabel('Target word count').fill('1000')
+  await dialog.getByText('Save').click()
+  await expect(dialog).toBeHidden()
+  const yaml = await page.evaluate(() => sessionStorage.getItem('book'))
+  for (const part of ['title: Evening # keep', 'custom: [', 'reading_time_seconds: 65', 'custom: true', 'words: 1000'])
+    expect(yaml).toContain(part)
+})
+
+test('Book Properties creates a minimal book only on Save', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.evaluate(() => sessionStorage.setItem('emptyBook', '1'))
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('dialog').getByText('Book Properties…').click()
+  const dialog = page.getByRole('dialog', { name: 'Book Properties' })
+  await dialog.getByLabel('Author').fill('Discard')
+  await dialog.getByText('Cancel').click()
+  expect(await page.evaluate(() => sessionStorage.getItem('book'))).toBeNull()
+  await page.getByRole('button', { name: 'Book Properties', exact: true }).click()
+  await dialog.getByLabel('Title', { exact: true }).fill('Moonrise')
+  await dialog.getByText('Save').click()
+  await expect(dialog).toBeHidden()
+  expect(await page.evaluate(() => sessionStorage.getItem('book'))).toBe('title: Moonrise\n')
 })
