@@ -7,6 +7,26 @@ Threadmark is a local-first writing studio for novels. Keep your chapters and
 Story Bible in ordinary Markdown files, write scene by scene, and review local
 revisions without uploading your manuscript.
 
+![The chapter editor with the chapter list and Story Bible open on the left](./screenshots/hero.webp)
+
+## Download Threadmark
+
+<a class="download-button" href="https://github.com/ChristopherScottDenny/threadmark/releases">Download Threadmark on GitHub</a>
+
+Open **Assets** under the newest release. Choose a file starting with
+`Threadmark-v` and ending with the text for your computer.
+
+| Computer | Installer filename ending | Alternative |
+| --- | --- | --- |
+| Mac with Apple silicon (M series) | `aarch64-apple-darwin.dmg` | `.app.zip` for Apple silicon |
+| Mac with Intel processor | `x86_64-apple-darwin.dmg` | `.app.zip` for Intel |
+| Windows (x64) | `x86_64-pc-windows-msvc-setup.exe` | `.msi` |
+| Linux (x64) | `x86_64-unknown-linux-gnu.AppImage` | `.deb` for Debian or Ubuntu |
+
+If no releases are listed, installers haven’t been published yet.
+The [developer guide](https://github.com/ChristopherScottDenny/threadmark/blob/develop/docs/DEVELOPMENT.md#run-locally)
+explains how to run Threadmark from source.
+
 ## Get started
 
 - [Open a project and learn the writing workflow](/threadmark/writing/)
@@ -15,12 +35,6 @@ revisions without uploading your manuscript.
 - [Recover from a save error](/threadmark/writing/#recover-from-a-save-error)
 - [Install and use the command-line tools](/threadmark/cli/)
 - [Explore the vault and frontmatter schema](/threadmark/schema/)
-
-## Need the desktop app?
-
-Find a [Threadmark release on GitHub](https://github.com/ChristopherScottDenny/threadmark/releases),
-or follow the [developer guide](https://github.com/ChristopherScottDenny/threadmark/blob/develop/docs/DEVELOPMENT.md)
-to run it from source.
 
 ## Support Threadmark
 

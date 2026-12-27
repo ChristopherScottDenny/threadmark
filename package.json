@@ -7,6 +7,7 @@
     "version:check": "node scripts/release-version.mjs",
     "build:desktop": "node scripts/release-version.mjs && node scripts/build-desktop.mjs",
     "test:ui": "playwright test",
+    "screenshots": "playwright test --config playwright.screenshots.ts",
     "coverage:ui": "node scripts/ui-coverage.mjs",
     "dev": "vite --port 1420 --strictPort",
     "docs:dev": "pnpm --filter @threadmark/docs dev",

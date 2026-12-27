@@ -223,3 +223,15 @@ described above. It checks detections near both ends of synthetic chapters
 and reports median wall time over three warm runs, including tokenization
 and merging. It uses person and location labels at 0.35 confidence without
 writing settings. Timings exclude model loading and are diagnostic only.
+
+## Regenerate public screenshots
+
+After installing the workspace dependencies, run `pnpm exec playwright install chromium`
+once and then `pnpm screenshots`. Leave port 1438 free for the local Vite server.
+The command overwrites the framed WebP files in [docs/screenshots](screenshots/).
+Review them at full size before publishing. System fonts can vary across machines.
+
+Edit the fictional Tide Atlas manuscript and scenes in
+[public.screenshots.ts](../tests/ui/public.screenshots.ts). The renderer uses the
+real frontend in Chromium with simulated Tauri responses for the vault, analysis
+and revision history. It never opens a local manuscript or captures OS window chrome.
