@@ -31,6 +31,7 @@ interface Props {
   searching: boolean
   browse: () => void
   search: () => void
+  switchVault: () => void
   quickOpen: () => void
   scene: number
   vault: VaultSnapshot | null
@@ -92,7 +93,7 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -118,7 +119,7 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
     <div>
       <div className="vault-heading">
         <div>
-          <h2 title={vault?.name}>{vault?.name ?? 'File explorer'}</h2>
+          <h2 title={vault?.name}>{vault ? <button onClick={switchVault} title="Switch vault">{vault.name}</button> : 'File explorer'}</h2>
           {total !== null && <div id="manuscript-total">Manuscript · {words(total)}</div>}
         </div>
         {vault && <button aria-label="Quick Open" title={`Quick Open (${mod}P)`} onClick={quickOpen}>

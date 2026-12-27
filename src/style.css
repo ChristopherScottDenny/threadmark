@@ -191,12 +191,15 @@ main { flex: 1; min-width: 0 }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+#explorer .vault-heading h2 button {
+  font: inherit; padding: 0; max-width: 100%; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis
+}
 #manuscript-total { margin-top: 4px; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums }
-#explorer .vault-heading button { width: 32px; flex: none; padding: 7px; border: 1px solid #8884; border-radius: 9px }
+#explorer .vault-heading > button { width: 32px; flex: none; padding: 7px; border: 1px solid #8884; border-radius: 9px }
 @container (max-width: 220px) {
   .vault-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 10px 10px 12px }
   .vault-heading > div { display: contents }
-  #explorer .vault-heading button { grid-area: 1 / 2 }
+  #explorer .vault-heading > button { grid-area: 1 / 2 }
   #manuscript-total { grid-column: 1 / -1; margin-top: 0; font-size: 11px }
   .sidebar-proofing select { max-width: 100px }
 }
@@ -531,13 +534,6 @@ body.nord, body.nord #root {
 .nord .wiki-organization { --reference-color: #81a1c1 }
 .nord ::selection { background: #4c566a; color: #eceff4 }
 
-#welcome { max-width: 460px; margin: 7vh auto 0; padding: 0 24px; text-align: center }
-#welcome h1 { font: 32px "Literata Variable", Georgia, serif }
-#welcome p { line-height: 1.6; margin-bottom: 24px }
-#welcome > button { margin: 5px; padding: 9px 16px }
-#welcome > button:first-of-type { background: #306657; color: white }
-.nord #welcome > button:first-of-type { background: #88c0d0; color: #2e3440 }
-#welcome > button:last-child { display: block; margin: 12px auto; border: none; text-decoration: underline }
 
 .ProseMirror [data-beat] {
   width: fit-content; max-width: 100%; overflow-wrap: anywhere;
@@ -709,14 +705,40 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
   main:not([hidden]) + main:not([hidden]) { border-inline-start: none; border-top: 1px solid #8885 }
 }
 
-.recent-vaults { margin: 24px 0 16px; border: 0; padding: 0; text-align: left; min-width: 0 }
-.recent-vaults legend { font-weight: 600; padding: 0 0 8px }
-.recent-vaults article { padding: 12px 0; border-top: 1px solid #8885; overflow-wrap: anywhere }
-.recent-vaults small { display: block; opacity: .8; margin: 4px 0 }
-.recent-vaults div, .recent-vaults form { float: none; display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 0 }
-.recent-vaults button { margin: 0; font-size: 13px }
-.recent-vaults .vault-name { padding: 0; border: none; font-weight: 600; font-size: 16px; text-align: left }
-.recent-vaults label { display: block; padding: 12px 0; border-top: 1px solid #8885 }
+#welcome { max-width: 830px; margin: 5vh auto 0; padding: 0 16px }
+#vault-manager { width: min(830px, 92vw); padding: 0 }
+.recent-vaults {
+  display: grid; grid-template-columns: 190px minmax(0,1fr); min-width: 0; margin: 0;
+  border: 1px solid #8884; border-radius: 14px; padding: 0; overflow: hidden;
+}
+.vault-actions { background: #59857512; display: flex; flex-direction: column; gap: 8px; padding: 24px 16px }
+.vault-actions strong { font: 22px "Literata Variable", Georgia, serif; margin-bottom: 16px }
+.recent-vaults button { margin: 0; text-align: left; padding: 8px 10px }
+.vault-actions button:first-of-type, #create-vault button:last-child { background: #306657; color: white }
+.vault-actions button:nth-of-type(3) { margin-top: auto }
+.vault-list { padding: 24px; max-height: 58vh; overflow: auto }
+.vault-list h2 { margin: 0 0 16px; font: 550 22px "Inter Variable", sans-serif }
+.vault-list h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .75; margin: 20px 0 4px }
+.vault-list input[type=search], #create-vault input {
+  display: block; width: 100%; box-sizing: border-box; font: inherit; color: inherit;
+  background: #8881; border: 1px solid #8886; border-radius: 7px; padding: 10px; margin-top: 8px
+}
+.vault-list article, .vault-list article div, .vault-list form {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; float: none; margin: 0
+}
+.vault-list article { padding: 6px 0; border-top: 1px solid #8883 }
+.vault-list article div { width: 100% }
+.vault-list .vault-name { flex: 1; min-width: 0; overflow-wrap: anywhere; border: none; background: transparent; font-size: 15px; font-weight: 600 }
+.vault-list .vault-name:hover { background: #59857518 }
+.vault-list small { display: block; opacity: .78; margin-top: 4px; font-weight: 400; font-size: 12px }
+.vault-list label { display: block; padding-top: 14px; border-top: 1px solid #8884 }
+#create-vault form { margin: 20px 0 0; float: none; line-height: 1.5 }
+@media (max-width: 720px) {
+  .recent-vaults { grid-template-columns: minmax(0,1fr) }
+  .vault-actions { flex-direction: row; flex-wrap: wrap; padding: 12px }
+  .vault-actions strong { width: 100%; margin: 0 }
+  .vault-list { padding: 16px }
+}
 
 #actions h3 { margin: 6px 12px 3px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; opacity: .75 }
 #actions > div + div { margin-top: 4px; padding-top: 4px; border-top: 1px solid #8884 }

@@ -83,8 +83,8 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
   const actions = {
     'Commands and search': [palette, ...groups.File.filter(([id]) => id.startsWith('search'))],
-    Vault: groups.File.filter(([id]) => ['create', 'open', 'vaults'].includes(id)),
-    Document: groups.File.filter(([id]) => !id.startsWith('search') && !['create', 'open', 'vaults'].includes(id)),
+    Vault: groups.File.filter(([id]) => ['create', 'open', 'vaults', 'close-vault'].includes(id)),
+    Document: groups.File.filter(([id]) => !id.startsWith('search') && !['create', 'open', 'vaults', 'close-vault'].includes(id)),
     'View and settings': [
       ...groups.Settings.filter(([id]) => id !== 'model'),
       ...groups.View.filter(([id]) => id === 'focus' || id === 'theme'),

@@ -4,7 +4,7 @@ import { Entities } from './Appearances'
 import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
-import { RecentVaults } from './RecentVaults'
+import { VaultManager } from './VaultManager'
 import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
@@ -32,7 +32,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [welcome, setWelcome] = useState(false)
@@ -192,8 +192,8 @@ export function App() {
     }
   }, [locked, modal, active, dark, focused, welcome])
   useLayoutEffect(() => {
-    if (!current) left.scroll.current!.scrollTop = draftScroll.current
-  }, [index])
+    if (!current) left.scroll.current!.scrollTop = welcome ? 0 : draftScroll.current
+  }, [index, welcome])
 
   const saveDraft = useCallback(() => {
     if (!draft.current) return
@@ -379,16 +379,28 @@ export function App() {
     })
   }
 
-  async function openVault(create = false) {
+  async function openVault(name?: string) {
+    const create = !!name
     try {
-      const result = await invoke<VaultSnapshot | null>('open_vault', { create })
+      const result = await invoke<VaultSnapshot | null>('open_vault', { create, name })
       if (result) enterVault(result, create)
     } catch (reason) {
-      if (welcome || create) setError(String(reason))
+      if (welcome || create || modal === 'vaults') setError(String(reason))
       else {
         setPickerError(String(reason))
         setModal('files')
       }
+    }
+  }
+
+  function managerAction(action: string) {
+    if (action !== 'draft') return run(action)
+    if (!current) {
+      close()
+      setWelcome(false)
+      active.current?.focus()
+    } else {
+      void transition(() => { returnToDraft(); close() })
     }
   }
 
@@ -464,10 +476,24 @@ export function App() {
       }
       case 'theme': return toggleTheme()
       case 'explorer': return explorerBar.cycle()
-      case 'create':
+      case 'close-vault':
+        if (!vault || (!current && !saveDraft())) return
+        return transition(async () => {
+          await invoke('close_vault')
+          returnToDraft()
+          pendingLink.current = null
+          setVault(null)
+          setVaultSession(id => id + 1)
+          setSearch(null)
+          setRecentFiles([])
+          setNavigation({ entries: [], cursor: -1 })
+          setFocused(false)
+          setWelcome(true)
+        })
+      case 'create': return setModal('create')
       case 'open':
         if (!current && !saveDraft()) return
-        return transition(() => openVault(action === 'create'))
+        return transition(() => openVault())
       case 'split':
         if (!current || !canSplit) return
         setFocused(false)
@@ -568,13 +594,24 @@ export function App() {
       <WriterHeader canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
         split={split} canSplit={canSplit} hasVault={!!vault} file={current} files={vault?.files ?? []} select={select} jumpToScene={jumpToScene}
         scene={pane.scene} sceneCount={chapter ? sceneCount : 0} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
-    {modal === 'vaults' && <Modal aria-label="Switch vault" onCancel={close}>
-      <button style={{ float: 'right' }} onClick={close}>Close</button>
-      <h2>Switch vault</h2>
-      {error && <p role="alert">{error}</p>}
-      <RecentVaults busy={busy} select={selectRecent} rename={name => setVault(v => v && { ...v, name })} />
-      <button disabled={busy} onClick={() => { close(); run('open') }}>Open vault…</button>
-      <button disabled={busy} onClick={() => { close(); run('create') }}>Create vault…</button>
+    {modal === 'vaults' && <Modal id="vault-manager" aria-label="Switch vault" onCancel={close}>
+      <VaultManager busy={busy} select={selectRecent} message={error} run={managerAction} close={close}
+        rename={name => setVault(v => v && { ...v, name })} />
+    </Modal>}
+    {modal === 'create' && <Modal id="create-vault" aria-label="Create vault" onCancel={close}>
+      <h2>Create a vault</h2>
+      <form onSubmit={event => {
+        event.preventDefault()
+        const name = String(new FormData(event.currentTarget).get('name')).trim()
+        if (!name || (!current && !saveDraft())) return
+        void transition(() => openVault(name))
+      }}>
+        <label>Vault name<input name="name" required autoFocus pattern=".*\S.*" disabled={busy} /></label>
+        <p>Choose a parent folder next. Threadmark will create a new folder with this name and a blank chapter inside.</p>
+        {error && <p role="alert">{error}</p>}
+        <button type="button" disabled={busy} onClick={close}>Cancel</button>
+        <button disabled={busy}>Choose parent folder…</button>
+      </form>
     </Modal>}
     {modal === 'settings' && <Settings typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
@@ -604,7 +641,7 @@ export function App() {
         Search: vault ? () => run('search') : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer folder={folder} scene={pane.scene} quickOpen={() => run('files')} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
+      {desktop && <Explorer switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
         panel={vault && <Search key={vaultSession} left={left} right={right} files={vault.files}
           refresh={catalog.snapshot} launch={search} go={select} />} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
@@ -645,12 +682,7 @@ export function App() {
               </div>
             </div>}
           {welcome && <section id="welcome">
-            <h1>Welcome to Threadmark</h1>
-            <p>Choose an empty folder for a new vault or open an existing project.</p>
-            <button disabled={busy} onClick={() => run('create')}>Create vault</button>
-            <button disabled={busy} onClick={() => run('open')}>Open vault</button>
-            <RecentVaults busy={busy} select={selectRecent} />
-            <button disabled={busy} onClick={() => setWelcome(false)}>Continue with local draft</button>
+            <VaultManager busy={busy} select={selectRecent} run={managerAction} message={error} />
           </section>}
           {side === 0 && <section id="writing" aria-label="Draft" hidden={!!current}>
             <EditorPane onCommand={run} entities={catalog.entities} ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />

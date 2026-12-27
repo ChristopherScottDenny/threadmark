@@ -511,9 +511,50 @@ fn create_vault(root: &Path) -> Result<VaultSnapshot, String> {
     Ok(vault)
 }
 
+fn create_named_vault(parent: &Path, name: &str) -> Result<VaultSnapshot, String> {
+    let name = name.trim();
+    if name.is_empty()
+        || name.ends_with('.')
+        || name.contains(['/', '\\', ':'])
+        || name.chars().any(char::is_control)
+    {
+        return Err(
+            "Enter a single folder name without path separators or a trailing period.".into(),
+        );
+    }
+    let root = parent.join(name);
+    fs::create_dir(&root).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            "That name is already in use. Choose another name or location.".to_owned()
+        }
+        _ => e.to_string(),
+    })?;
+    create_vault(&root)
+}
+
+#[tauri::command]
+fn close_vault(
+    state: tauri::State<'_, VaultState>,
+    watch: tauri::State<'_, WatchState>,
+    db: tauri::State<'_, database::Database>,
+    last: tauri::State<'_, LastVault>,
+) -> Result<(), String> {
+    let mut current = state.lock().map_err(|_| "Vault unavailable")?;
+    let mut active = watch.lock().map_err(|_| "Vault watcher unavailable")?;
+    let _index = database::INDEX_LOCK
+        .lock()
+        .map_err(|_| "Index unavailable")?;
+    last.clear_last().map_err(|e| e.to_string())?;
+    db.reset()?;
+    active.take();
+    current.take();
+    Ok(())
+}
+
 #[tauri::command]
 async fn open_vault<R: tauri::Runtime>(
     create: Option<bool>,
+    name: Option<String>,
     recent: Option<PathBuf>,
     locate: Option<PathBuf>,
     picker: tauri::State<'_, FolderPicker>,
@@ -521,7 +562,9 @@ async fn open_vault<R: tauri::Runtime>(
 ) -> Result<Option<VaultSnapshot>, String> {
     let create = create.unwrap_or(false);
     let folder = if recent.is_none() {
-        let dialog = rfd::AsyncFileDialog::new().set_title(if create {
+        let dialog = rfd::AsyncFileDialog::new().set_title(if create && name.is_some() {
+            "Choose a parent folder for your new vault"
+        } else if create {
             "Choose an empty folder for your new vault"
         } else {
             "Open Threadmark vault"
@@ -539,7 +582,10 @@ async fn open_vault<R: tauri::Runtime>(
             last.registered(old)?;
         }
         let vault = match folder {
-            Some(dir) if create => create_vault(dir.path())?,
+            Some(dir) if create => match name {
+                Some(name) => create_named_vault(dir.path(), &name)?,
+                None => create_vault(dir.path())?,
+            },
             Some(dir) => read_vault(dir.path())?,
             None => last.open(&recent.ok_or("Missing vault")?)?,
         };
@@ -667,6 +713,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             analysis::paragraphs::analyze_paragraphs,
             vaults::vault_registry,
             open_vault,
+            close_vault,
             startup_theme,
             restore_vault,
             create_chapter,
