@@ -21,7 +21,7 @@ import { SaveRevision } from './SaveRevision'
 import { DiffReview } from './DiffReview'
 import { BookProperties } from './BookProperties'
 import { Explorer, manuscriptWords, title } from './Explorer'
-import { WriterHeader, StatusBar } from './WriterBars'
+import { WriterHeader, StatusBar, RevisionList } from './WriterBars'
 import { FilePicker } from './FilePicker'
 import { AnalysisStatus, ModelSettings } from './Entities'
 import { Properties } from './Properties'
@@ -101,7 +101,7 @@ export function App() {
   const setVisible = explorerBar.show
   const [folder, setFolder] = useState<'chapters' | 'bible'>()
   function browseFolder(target: 'chapters' | 'bible') {
-    setSearch(null)
+    setLeftPanel(null)
     setFolder(target)
     setVisible(true)
   }
@@ -136,7 +136,12 @@ export function App() {
   const busy = locked || autosaving || refreshing.length > 0
   const [externalSignal, setExternalSignal] = useState(0)
   const catalog = useVaultLinks(vault, externalSignal, vaultSession)
-  const [search, setSearch] = useState<{ seed?: string } | null>(null)
+  const [leftPanel, setLeftPanel] = useState<{ seed?: string } | 'history' | null>(null)
+  const historyOpen = leftPanel === 'history'
+  function showHistory() {
+    setVisible(true)
+    setLeftPanel('history')
+  }
   const pendingLink = useRef<Backlink | Appearance | SearchHit | null>(null)
   const jump = useCallback((editor: EditorHandle, entry: VaultFile, link: Backlink | Appearance | SearchHit) => {
     if ('passage' in link) {
@@ -347,7 +352,7 @@ export function App() {
     right.open(null)
     setRightActive(false)
     left.open(next, next === null ? undefined : result.files[next])
-    setSearch(null)
+    setLeftPanel(null)
     setRecentFiles([])
     setNavigation({ entries: [], cursor: -1 })
     setVaultSession(id => id + 1)
@@ -451,7 +456,7 @@ export function App() {
         }
         setFocused(false)
         setVisible(true)
-        setSearch({ seed })
+        setLeftPanel({ seed })
         return
       }
       case 'theme': return toggleTheme()
@@ -464,7 +469,7 @@ export function App() {
           pendingLink.current = null
           setVault(null)
           setVaultSession(id => id + 1)
-          setSearch(null)
+          setLeftPanel(null)
           setRecentFiles([])
           setNavigation({ entries: [], cursor: -1 })
           setFocused(false)
@@ -527,6 +532,10 @@ export function App() {
     }
   }, [welcome])
 
+  function review(id: string) {
+    setReviewRevision(id)
+    run('diff')
+  }
   const [reviewRevision, setReviewRevision] = useState('')
   const close = () => {
     setEntityTarget(undefined)
@@ -624,11 +633,20 @@ export function App() {
         Chapters: vault ? () => browseFolder('chapters') : undefined,
         'Story Bible': vault ? () => browseFolder('bible') : undefined,
         Search: vault ? () => run('search') : undefined,
+        History: vault ? showHistory : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
-        panel={vault && <Search key={vaultSession} left={left} right={right} files={vault.files}
-          refresh={catalog.snapshot} launch={search} go={select} />} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
+      {desktop && <Explorer editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} mode={historyOpen ? 'history' : leftPanel ? 'search' : 'explorer'} history={showHistory} browse={() => setLeftPanel(null)} search={() => run('search')}
+        panel={vault && <><Search key={vaultSession} left={left} right={right} files={vault.files}
+          refresh={catalog.snapshot} launch={historyOpen ? null : leftPanel} go={select} />
+          {historyOpen && visible && <section className="file-history" aria-label="Git history">
+            <button onClick={() => run('revision')}>Save Revision</button>
+            {current && index !== null ? <>
+              <strong>{title(current)}</strong>
+              {modal !== 'revision' && modal !== 'diff' &&
+                <RevisionList key={vaultSession + ':' + index} index={index} review={review} />}
+            </> : <p>Open a file to see its Git history.</p>}
+          </section>}</>} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       {(swapped ? [right, left] : [left, right]).map(target => {
         const side = target === right ? 1 : 0
@@ -704,7 +722,7 @@ export function App() {
         setProperties(true)
       }} />}
       historyIndex={modal === null ? index : null}
-      review={id => { setReviewRevision(id); run('diff') }}
+      review={review}
       wpm={current ? vault?.wpm : undefined}
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
       status={error || (!current ? (desktop ? 'No file selected' : draftStatus) : busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved')}

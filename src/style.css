@@ -1098,3 +1098,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 }
 .custom-properties button:hover { background: #8882 }
 .custom-properties button:disabled { opacity: .5; cursor: default }
+
+#explorer .file-history { overflow: auto; padding: 0 12px; font-size: 13px; overflow-wrap: anywhere }
+#explorer .file-history strong { display: block; margin: 14px 0 6px }
+#explorer .file-history button { display: block; white-space: normal; text-align: left; padding: 8px 4px }
+.file-history code { opacity: .75; margin-right: 6px }

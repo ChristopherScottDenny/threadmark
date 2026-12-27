@@ -180,29 +180,36 @@ interface FooterProps {
   discard: () => void
 }
 
-function SavedHistory({ index, review }: { index: number, review: FooterProps['review'] }) {
+type HistoryProps = { index: number, review: FooterProps['review'] }
+
+export function RevisionList({ index, review }: HistoryProps) {
   const [items, setItems] = useState<Revision[]>([])
-  const [message, setMessage] = useState('')
-  const request = useRef(0)
-  function load() {
-    const id = ++request.current
-    setMessage('Loading history…')
-    setItems([])
+  const [message, setMessage] = useState('Loading history…')
+  useEffect(() => {
+    let active = true
     void invoke<Revision[]>('file_history', { index }).then(rows => {
-      if (id !== request.current) return
+      if (!active) return
       setItems(rows)
       setMessage(rows.length ? '' : 'No Git revisions for this file yet.')
-    }).catch(error => { if (id === request.current) setMessage(String(error)) })
-  }
+    }).catch(error => { if (active) setMessage(String(error)) })
+    return () => { active = false }
+  }, [index])
   return <>
-    <button id="file-status" popoverTarget="saved-history" title="Show revision history"
-      onClick={() => { if (!document.querySelector('#saved-history:popover-open')) load() }}>Saved</button>
-    <section id="saved-history" className="footer-panel" popover="auto" aria-label="Revision history">
+    {message && <p role="status">{message}</p>}
+    {items.map(item => <button key={item.id} onClick={() => review(item.id)}>
+      <code>{item.id.slice(0, 7)}</code> {item.summary}
+    </button>)}
+  </>
+}
+
+function SavedHistory(props: HistoryProps) {
+  const [open, setOpen] = useState(false)
+  return <>
+    <button id="file-status" popoverTarget="saved-history" title="Show revision history">Saved</button>
+    <section id="saved-history" className="footer-panel" popover="auto" aria-label="Revision history"
+      onToggle={event => setOpen(event.newState === 'open')}>
       <strong>Revision history</strong>
-      {message && <p role="status">{message}</p>}
-      {items.map(item => <button key={item.id} onClick={() => review(item.id)}>
-        <code>{item.id.slice(0, 7)}</code> {item.summary}
-      </button>)}
+      {open && <RevisionList {...props} />}
     </section>
   </>
 }
