@@ -8,6 +8,7 @@ export default defineConfig({
     starlight({
       title: 'Threadmark Documentation',
       description: 'Guides and references for writing with Threadmark.',
+      customCss: ['./src/downloads.css'],
       social: [
         {
           icon: 'github',

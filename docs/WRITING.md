@@ -3,6 +3,10 @@ title: Writing in Threadmark
 description: Open a vault, write scenes, edit chapter properties, save revisions, and analyze characters and places.
 ---
 
+<a class="download-button" href="https://github.com/ChristopherScottDenny/threadmark/releases">Download Threadmark on GitHub</a>
+
+Use the [download guide](https://christopherscottdenny.github.io/threadmark/#download-threadmark) to choose the right file for your computer.
+
 ## Open a project
 
 A **vault** is a folder containing your chapters and Story Bible. In the
@@ -167,11 +171,24 @@ break with a new chapter file.
 
 ## Edit two files at once
 
-In a vault with at least two files, open a chapter or Story Bible sheet.
-Choose **Split view** in the toolbar or command palette, or use
-**View → Toggle Split View**. Pick a second file from the same vault. The editors
-scroll independently and stack vertically in narrow windows. Use the arrows
-on either pane title to swap sides or the × to close that pane.
+To keep a character’s notes beside your draft, open a chapter in a vault
+that already has a character sheet.
+
+1. Press **Cmd/Ctrl+P** to open **Quick Open**. Choose **Characters** and type
+   part of the name. In this example, typing `Mara` finds Mara Vale.
+
+   ![Quick Open filtered to Characters with Mara Vale highlighted](./screenshots/quick-open.webp)
+
+2. Highlight the sheet with ↑ or ↓ and press **Shift+Enter**. The chapter
+   stays open beside the character sheet. Pressing Enter alone replaces
+   the active file.
+
+   ![The chapter on the left and Mara Vale’s notes on the right](./screenshots/split.webp)
+
+You can also choose **Split view** in the toolbar or command palette, or
+**View → Toggle Split View**, then pick a second file from the same vault.
+The editors scroll independently and stack vertically in narrow windows.
+Use the arrows on either pane title to swap sides or the × to close that pane.
 
 Use Back and Forward beside the explorer button to revisit files in this vault
 session. The shortcuts are Cmd+[ and Cmd+] on macOS, Ctrl+[ and Ctrl+] elsewhere.
@@ -193,6 +210,11 @@ Vault files and property changes save automatically after one second without
 edits. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
 Switching files also saves pending edits. Check the footer for save errors;
 automatic saving stops after an error until you save successfully.
+
+Use **Toggle file explorer** to hide the chapter list while you write.
+Select it again to bring the list back.
+
+![A chapter with the file explorer tucked away](./screenshots/writing.webp)
 
 ### Recover from a save error
 
@@ -291,10 +313,15 @@ writes a standalone `---` surrounded by blank lines. The explorer lists
 scenes under the open chapter. Selecting a scene moves the caret without
 saving or opening another file. Beat markers appear inline and do not add to the word count.
 
-Click the three stars at any scene break to add or edit the following
-scene’s goal, POV and location. Choose **Save scene** to keep the details
-hidden behind the stars. Clear all three fields and save to remove the
-details while keeping the scene break. Press Escape to cancel.
+1. Click the three stars at a scene break to edit the scene that follows.
+2. Fill in the **Scene goal**, **POV** (point of view), or **Location**.
+   For example, give Mara a deadline for reaching the church.
+
+   ![Scene details showing Mara Vale’s goal of reaching the church before the tide turns in Greyhaven](./screenshots/scene-details.webp)
+
+3. Choose **Save scene** to keep the details hidden behind the stars.
+   To remove the details without deleting the break, clear all three fields
+   and save. Press Escape to cancel.
 
 ## Book properties
 
@@ -357,16 +384,25 @@ keep the original frontmatter formatting.
 
 ## Save a revision
 
-Choose **More actions → Save revision** or search for **commit** in the
-command palette. **File → Save Revision** opens the same dialog.
-Threadmark saves pending file and property edits before showing the changes.
-If the vault has no repository, **Start local history** initializes Git there.
+1. Press **Cmd/Ctrl+Shift+P**, type `revision`, and choose **Save revision**.
+   You can also use **More actions → Save revision** or **File → Save Revision**.
 
-Review the list of new, edited, and removed files, give the revision a name,
-and optionally describe what changed. **Save revision** creates one local
-Git commit on the current branch. The name becomes its subject and the
-description becomes its message body. Threadmark uses your Git identity,
-falling back to `Threadmark Writer <writer@threadmark.local>` if unavailable.
+   ![Command palette with Save revision selected after searching for revision](./screenshots/command-palette.webp)
+
+2. Threadmark saves pending file and property edits. If the vault has no Git
+   repository, choose **Start local history** to initialize one. Review the
+   list of new, edited, and removed files.
+3. Enter a **Revision name** you’ll recognize later. Use **What changed?**
+   to record why you made the edit.
+
+   ![An edited chapter with the revision name Revise the opening and a note about the ink on the chart](./screenshots/save-revision.webp)
+
+4. Choose **Save revision** to create one local Git commit on the current
+   branch. The name becomes its subject and the description becomes its
+   message body.
+
+Threadmark uses your Git identity, falling back to
+`Threadmark Writer <writer@threadmark.local>` if unavailable.
 
 The desktop revision includes Markdown files directly under `Chapters/`,
 `StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml` and
@@ -377,12 +413,20 @@ Use **Refresh** if files changed while you were writing the description.
 
 ## Review a manuscript against Git
 
-Open a vault file and choose **More actions → Review changes** or search for
-**diff** in the command palette. Pick a Git revision to compare its body with the current editor,
-including unsaved edits. The list follows first-parent history at the current
+1. Open a chapter and choose **History** in the left sidebar.
+
+   ![The History tab listing three saved revisions of the open chapter](./screenshots/history.webp)
+
+2. Select a revision to compare it with your current text, including unsaved
+   edits. In this example, the old word *path* appears in red strikethrough
+   and its replacement *bridge* appears in green.
+
+   ![Review changes showing path replaced by bridge and the Keep and Revert buttons](./screenshots/compare.webp)
+
+You can also choose **More actions → Review changes** or search for **diff**
+in the command palette. The list follows first-parent history at the current
 path and collapses consecutive identical file versions.
 
-Red strikethrough shows the committed text and green shows the working text.
 Use **Previous** and **Next** to inspect each change. **Keep** leaves
 the working text intact. **Revert** marks a change for restoration from Git.
 Apply the selected reverts as one undoable edit, or press Escape to cancel.
@@ -397,6 +441,8 @@ the sidebar hidden. **Pending** means Threadmark is waiting for a pause,
 **Analyzing…** means a scan is running, and **Ready** means results are current.
 Hover for the last scan’s engine or error details. Click the indicator to open
 **Entities**.
+
+![The Entities panel showing character and place mentions beside the chapter](./screenshots/entities.webp)
 
 To scan immediately, choose **Refresh** in Entities, **Analyze chapter** in
 manual mode, or **Writing → Analyze Chapter**. This manual scan uses the current editor prose, including unsaved
@@ -455,6 +501,11 @@ The shortcut preserves the original wording as `[[Isle of Avalon|Avalon]]`.
 The sidebar leaves the prose unchanged. Both actions save pending edits first.
 Names and aliases must be distinct across sheets. An existing file is never
 overwritten.
+
+Open **Story Bible** in the file explorer and select a character to edit
+their sheet. You can use headings to organize goals and relationships.
+
+![Mara Vale’s Story Bible sheet with her goals and relationships](./screenshots/story-bible.webp)
 
 ### Wikilinks and backlinks
 
@@ -523,6 +574,8 @@ Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, **Nord**
 The light/dark shortcut switches within the selected palette.
 **Default** follows the desktop startup theme in `settings.toml` when configured,
 or your last default light/dark preference otherwise.
+
+![The chapter editor and file explorer in Nord Dark](./screenshots/dark.webp)
 
 ## Configure entity recognition
 

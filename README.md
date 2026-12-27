@@ -9,6 +9,8 @@ in any editor.
 
 [Writer’s guide](docs/WRITING.md) · [Documentation site](https://christopherscottdenny.github.io/threadmark/) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
 
+![The chapter editor with the chapter list and Story Bible open on the left](docs/screenshots/hero.webp)
+
 ## Get started
 
 The desktop editor is in development. Check [GitHub Releases](https://github.com/ChristopherScottDenny/threadmark/releases)
@@ -33,6 +35,31 @@ Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#
 | [Track progress](docs/WRITING.md#document-properties) | Set word-count and reading-time goals for each chapter in YAML frontmatter. |
 | [Check characters and places](docs/WRITING.md#check-characters-and-places) | Find names and aliases on your computer without uploading your manuscript. |
 | [Review revisions](docs/WRITING.md#save-a-revision) | Save named local Git revisions, compare drafts, and restore individual edits. |
+
+<details>
+<summary>View five more screenshots</summary>
+
+**Writing with the explorer hidden**
+
+![A chapter with the file explorer tucked away](docs/screenshots/writing.webp)
+
+**Story Bible**
+
+![Mara Vale’s Story Bible sheet with her goals and relationships](docs/screenshots/story-bible.webp)
+
+**Characters and places**
+
+![The Entities panel showing character and place mentions beside the chapter](docs/screenshots/entities.webp)
+
+**Revision history**
+
+![The History tab listing three saved revisions of the open chapter](docs/screenshots/history.webp)
+
+**Nord Dark**
+
+![The chapter editor and file explorer in Nord Dark](docs/screenshots/dark.webp)
+
+</details>
 
 For command-line workflows, see the [CLI guide](docs/CLI.md). The
 [vault schema](docs/SCHEMA.md) explains the folder layout, YAML fields, and

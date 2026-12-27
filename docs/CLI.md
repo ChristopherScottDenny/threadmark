@@ -5,9 +5,23 @@ description: Install and use the Threadmark CLI to manage vaults, goals, local h
 
 ## Installation
 
-Check [GitHub Releases](https://github.com/ChristopherScottDenny/threadmark/releases)
-for a CLI binary for your platform. To install from a source checkout with
-Rust and Cargo, run this from the repository root.
+<a class="download-button" href="https://github.com/ChristopherScottDenny/threadmark/releases">Download the CLI on GitHub</a>
+
+Under **Assets**, choose the archive starting with `threadmark-` and ending
+with the text for your platform.
+
+| Platform | Archive filename ending |
+| --- | --- |
+| macOS (Apple silicon) | `aarch64-apple-darwin.tar.gz` |
+| macOS (Intel) | `x86_64-apple-darwin.tar.gz` |
+| Windows (x64) | `x86_64-pc-windows-msvc.zip` |
+| Linux (x64) | `x86_64-unknown-linux-gnu.tar.gz` |
+
+Extract the archive and put `threadmark` (or `threadmark.exe` on Windows)
+in a directory on your `PATH`. Run `threadmark --help` to check the installation.
+
+If no release is available, you can install from a source checkout with
+Rust and Cargo. Run this from the repository root.
 
 ```bash
 cargo install --path crates/cli --locked
