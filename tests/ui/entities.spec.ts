@@ -18,8 +18,14 @@ test.beforeEach(async ({ page }) => {
         if (command === 'open_vault') return { name: 'Novel', files: [
           { path:'Chapters/a.md', navigation:{ title:'Arrival' }, words: 2, frontmatter:'title: Arrival', body:'**Ada** arrived.' },
           { path:'Chapters/b.md', navigation:{ title:'Departure' }, words: 0, frontmatter:'', body:'Intro\n\n[[Ada Lovelace]]' },
-          { path:'StoryBible/Characters/ada.md', navigation:{ title:'Ada Lovelace' }, words: 2, frontmatter:'', body:'Mathematician and writer.' },
+          { path:'StoryBible/Characters/ada.md', navigation:{ title:'Ada Lovelace' }, words: 2, frontmatter:'title: Ada Lovelace\naliases: [Countess, Ada]', body:'Mathematician and writer.' },
         ] }
+        if (command === 'save_properties') {
+          const frontmatter = Reflect.get(args, 'frontmatter')
+          Object.assign(window, { aliasEdit: args })
+          return { path:'StoryBible/Characters/ada.md', navigation:{ title:'Ada Lovelace' }, words:2,
+            frontmatter, body:'Mathematician and writer.' }
+        }
         if (command === 'save_file') { Object.assign(window, { saved: Reflect.get(args, 'body') }); return 2 }
         if (command === 'editor_index') return { skipped: [], entities: [
           { name:'Ada Lovelace', kind:'person', key:'ada lovelace', aliases:['Countess'], appearances:[
@@ -147,7 +153,7 @@ test('renders and edits references without exposing delimiters while reading', a
   const link = editor.locator('.wiki-person')
   await expect(link).toHaveText('Ada Lovelace')
   await expect(editor).toHaveText('Intro Ada Lovelace', { useInnerText: true })
-  await link.click({ button: 'right' })
+  await link.click()
   await page.getByRole('button', { name:'Edit link' }).click()
   await expect(editor.locator('.wiki-syntax').first()).toBeVisible()
   await page.keyboard.press('End')
@@ -169,6 +175,7 @@ test('shows captions and keeps unfinished links editable', async ({ page }) => {
   await expect(editor).toHaveText('Meet Ada and London here. [[unfinished', { useInnerText: true })
   await expect(editor.locator('.wiki-person')).toHaveAttribute('title', /Mathematician/)
   await editor.locator('.wiki-person').click()
+  await page.getByRole('button', { name: 'Edit link' }).click()
   await expect(editor).toHaveText('Meet [[Countess#notes|Ada]] and London here. [[unfinished', { useInnerText: true })
   await page.locator('#explorer').getByText('Departure').click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[Countess#notes|Ada]]')
@@ -631,3 +638,40 @@ for (const keyboard of [true, false]) {
     await expect(editor).toHaveText('@Countess')
   })
 }
+
+test('alias toolbar opens a sheet or removes only the confirmed alias', async ({page}) => {
+  const editor = await liveNames(page)
+  const ada = editor.locator('.entity-person')
+  await ada.click()
+  const toolbar = page.locator('.milkdown-toolbar')
+  await expect(toolbar.getByRole('button', {name:'Bold'})).toBeVisible()
+  await toolbar.getByRole('button', {name:'Remove alias'}).click()
+  const dialog = page.getByRole('dialog', {name:'Remove alias'})
+  await dialog.getByText('Cancel').click()
+  await expect(editor).toHaveText('Ada arrived.')
+  expect(await page.evaluate(() => Reflect.get(window, 'aliasEdit'))).toBeUndefined()
+  await ada.click()
+  await toolbar.getByRole('button', {name:'Remove alias'}).click()
+  await dialog.getByRole('button', {name:'Remove alias'}).click()
+  await expect(dialog).toBeHidden()
+  const edit = await page.evaluate(() => Reflect.get(window, 'aliasEdit'))
+  expect(edit).toMatchObject({index:2, body:null})
+  expect(edit.frontmatter).toContain('aliases: [ Countess ]')
+  await expect(editor).toHaveText('Ada arrived.')
+  await ada.click()
+  await toolbar.getByRole('button', {name:'Open Story Bible'}).click()
+  await expect(editor).toHaveText('Mathematician and writer.')
+})
+
+test('link icon preserves an alias caption and keeps removal actions distinct', async ({page}) => {
+  const editor = await liveNames(page)
+  await editor.locator('.entity-person').click()
+  const toolbar = page.locator('.milkdown-toolbar')
+  await toolbar.getByRole('button', {name:'Link entity'}).click()
+  await expect(editor).toContainText('[[Ada Lovelace|Ada]]')
+  await editor.locator('.wiki-reference').click()
+  await expect(toolbar.getByRole('button', {name:'Remove alias'})).toBeVisible()
+  await toolbar.getByRole('button', {name:'Remove link'}).click()
+  await expect(editor).toHaveText('Ada arrived.')
+  expect(await page.evaluate(() => Reflect.get(window, 'aliasEdit'))).toBeUndefined()
+})

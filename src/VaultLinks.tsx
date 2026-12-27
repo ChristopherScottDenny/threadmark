@@ -179,6 +179,12 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       }
       handle = event => {
         if (event.isComposing || !['ArrowUp','ArrowDown','Enter','Tab','Escape'].includes(event.key)) return
+        // Rapid arrow presses can move the caret before selectionchange fires.
+        // Rebuild the choices for that position before accepting a keyboard action.
+        if (view.state.doc !== state.doc || !view.state.selection.eq(state.selection)) {
+          update()
+          return handle?.(event)
+        }
         event.preventDefault()
         event.stopImmediatePropagation()
         if (event.key === 'Escape') close()

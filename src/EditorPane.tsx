@@ -1,3 +1,4 @@
+import { buildToolbar } from './storyToolbar'
 import { typewriter } from './typewriter'
 import { proofing, refreshProofing } from './proofing'
 import { flushSync } from 'react-dom'
@@ -71,12 +72,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       preserveSource: true,
     })
       .addFeature(linkTooltip)
-      .addFeature(toolbar, {
-        buildToolbar(builder) {
-          const { group } = builder.getGroup('function')
-          group.items = group.items.filter(item => item.key === 'link')
-        },
-      })
+      .addFeature(toolbar, { buildToolbar })
       .addFeature(blockEdit, {
         textGroup: { h4: null, h5: null, h6: null, divider: null },
         advancedGroup: null,

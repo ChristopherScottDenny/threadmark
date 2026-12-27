@@ -39,7 +39,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (inFile && canSplit) view.push(['split', split ? 'Close other pane' : 'Split view'])
   const editing = inFile || !desktop
   if (editing) view.push(['focus', 'Toggle focus mode', mod+shift+'J'])
-  view.push(['typewriter', 'Toggle typewriter scrolling', mod+shift+'T'],
+  view.push(['typewriter', 'Toggle typewriter scrolling in Focus mode', mod+shift+'T'],
     ['theme', 'Toggle dark mode', mod+shift+'D'])
 
   const format: Entry[] = [

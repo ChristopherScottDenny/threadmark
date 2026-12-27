@@ -52,6 +52,9 @@ time. The command preserves existing files.
 
 ## Find a command
 
+The sidebars start as icon strips. Click a tool to expand its panel.
+The explorer remembers your last layout.
+
 - **More actions** (…) in the header gives quick access to file commands,
   revisions, settings, focus mode, and the light/dark switch.
 - **View → Command Palette** lets you search by name. Try `goal` in a chapter,
@@ -86,6 +89,7 @@ chapter number, filename, path or Story Bible alias. You can skip letters,
 so `mrng` finds `Morning`. Filter by **Chapters**, **Characters** or **Places**
 to narrow the list. Hover over a result to see its file path.
 
+Use ← and → to cycle through file types without clearing your search.
 Use ↑ and ↓ to highlight a file, Enter to open it, or Esc to cancel.
 With a file open, press Shift+Enter on a different file to open it beside
 the active one. If the window is already split, this uses the other pane.
@@ -485,20 +489,28 @@ Dotted underlines distinguish characters, places, and organizations.
 Focus Mode hides the underlines.
 
 Hover over a reference to preview a matching Story Bible sheet. Use
-Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Right-click
-to edit the link or remove it while keeping the visible text. If the target
-has no sheet, right-click and choose **Create sheet…**, then **Create character**
+Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Click or
+right-click a reference for icons beside **Bold** and **Italic**. Hover over
+an icon to see its action. **Remove link** keeps the visible text.
+
+Click an underlined name to link it or open its Story Bible sheet. For a
+recognized alias, **Remove alias** asks for confirmation before removing it
+from the sheet throughout the vault. The manuscript text stays unchanged.
+
+If a reference has no sheet, choose **Create sheet…**, then **Create character**
 or **Create place**. For example, `[[London#History|the city]]` creates a sheet
 named London and keeps the original link intact.
 
 ## Writing preferences
 
 Choose **View → Toggle Focus Mode** to hide the surrounding controls and
-concentrate on the active pane. Press Esc to leave focus mode.
+concentrate on the active pane. Beats, notes, scene labels, proofing marks
+and the formatting toolbar stay hidden while you write. Press Esc to leave focus mode.
 
 Open **More actions → Settings** to change the focus highlight, choose a
 theme, adjust typography, or enable **Typewriter scrolling**. Press
-**Cmd/Ctrl + Shift + T** while writing to toggle centering. You can scroll
+**Cmd/Ctrl + Shift + T** to toggle this preference. Centering only runs in
+Focus mode. You can scroll
 away to review earlier paragraphs until you type or move the cursor again.
 
 In the desktop app, open the left file explorer and choose an English

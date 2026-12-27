@@ -33,15 +33,16 @@ export function proseMentions(block: Node, text: string, hits: ParagraphMention[
   })
 }
 
-export function highlight(hit: ParagraphMention, from: number, to: number) {
+export function highlight(hit: ParagraphMention, from: number, to: number, focused: boolean) {
   const kind = hit.known ? hit.kind : 'discovery'
   const label = hit.candidates?.length ? 'Multiple matches' : !hit.known ? 'New discovery' :
     kind === 'person' ? 'Character' : kind === 'place' ? 'Place' : kind
   const action = hit.candidates?.length ? 'Choose a sheet' : hit.known ? 'Link' : 'Link or create a sheet'
   const shortcut = /Mac/.test(navigator.platform) ? '⌘.' : 'Ctrl+.'
   return Decoration.inline(from, to, {
+    'data-mention': String(from),
     class: 'entity-mention entity-' + kind,
-    title: label + ' · ' + hit.name + '\n' + action + ' (' + shortcut + ')',
+    title: focused ? '' : label + ' · ' + hit.name + '\n' + action + ' (' + shortcut + ')',
   })
 }
 

@@ -1,5 +1,7 @@
+import { storyActions, type StoryActions } from './storyToolbar'
+import { sheetNames } from './storySheets'
 import { sheetName, highlight, insertEntityLink, type EntityTarget, type Highlights } from './entityLinks'
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { useLayoutEffect, type RefObject } from 'react'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet, type EditorProps } from '@milkdown/kit/prose/view'
 import type { Node } from '@milkdown/kit/prose/model'
@@ -36,9 +38,9 @@ export function scan(block: Node) {
   return links
 }
 
-type Menu = Link & { x: number, y: number, sheet?: VaultFile, doc: Node }
-
-export function InlineLinks({ editor, entities, files, open, highlights, choose, createSheet }: {
+export function InlineLinks({ editor, entities, files, open, highlights, choose, createSheet, removeAlias, focused }: {
+  focused: boolean
+  removeAlias: (file: VaultFile, alias: string) => void
   createSheet: (target: string) => void
   highlights?: Highlights
   choose: (target: EntityTarget) => void
@@ -47,8 +49,6 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
   files: VaultFile[]
   open: (file: VaultFile) => void
 }) {
-  const [menu, setMenu] = useState<Menu>()
-  const popup = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const view = editor.current?.view
     if (!view) return
@@ -68,6 +68,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
       for (const alias of entity.aliases) catalog.set(key(alias), entity)
     }
     const sheets = new Map<string, VaultFile>()
+    const aliases = new Map<VaultFile, string[]>()
     const previews = new Map<VaultFile, string>()
     for (const file of files) {
       if (!file.path.startsWith('StoryBible/')) continue
@@ -77,7 +78,8 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
     }
     // ProseMirror reuses immutable blocks across transactions.
     const cache = new WeakMap<Node, Link[]>()
-    let locations = new Map<string, Link>()
+    const mentions = new Map<string, { from: number, to: number }>()
+    const locations = new Map<string, Link>()
     function sheetFor(link: Link) {
       const name = key(link.target)
       const entity = catalog.get(name)
@@ -89,14 +91,16 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
     }
     const props: EditorProps = {
       decorations({ doc, selection }) {
-        locations = new Map()
+        locations.clear()
+        mentions.clear()
         const decorations: Decoration[] = []
         doc.descendants((block, pos) => {
           if (!block.isTextblock) return true
           if (block.type.spec.code) return false
           for (const hit of highlights?.get(block) ?? []) {
             const from = pos + 1 + hit.start, to = pos + 1 + hit.end
-            decorations.push(highlight(hit, from, to))
+            mentions.set(String(from), { from, to })
+            decorations.push(highlight(hit, from, to, focused))
           }
           const links = cache.get(block) ?? scan(block)
           cache.set(block, links)
@@ -109,14 +113,14 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
             const editing = selection.empty && selection.from > from && selection.from < to
             const syntax = { class: editing ? 'wiki-syntax editing' : 'wiki-syntax' }
             const start = from + link.offset, end = start + link.label.length
-            locations.set(String(from), { ...link, from, to })
+            locations.set(String(start), { ...link, from, to })
             const preview = sheet && previews.get(sheet)
             decorations.push(
               Decoration.inline(from, start, syntax),
               Decoration.inline(start, end, {
                 class: 'wiki-reference wiki-' + kind,
-                'data-reference': String(from),
-                title: [entity?.name ?? link.target, preview, sheet ? '⌘ / Ctrl + click to open' : 'Right-click to create a sheet'].filter(Boolean).join('\n'),
+                'data-reference': String(start),
+                title: focused ? '' : [entity?.name ?? link.target, preview, sheet ? '⌘ / Ctrl + click to open' : 'Click to create a sheet'].filter(Boolean).join('\n'),
               }),
               Decoration.inline(end, to, syntax),
             )
@@ -126,21 +130,69 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
         return DecorationSet.create(doc, decorations)
       },
     }
-    function click(event: MouseEvent) {
-      if (!event.metaKey && !event.ctrlKey) return
-      const link = locate(event)
-      const sheet = link && sheetFor(link)
-      if (sheet) {
+    // A caret inside a wikilink reveals its delimiters and moves the caption
+    // before click fires. Keep the caption under the pointer through mouseup.
+    function keepCaption(event: MouseEvent) {
+      if (!focused && view?.editable && event.button === 0 && !event.shiftKey && locate(event)) {
         event.preventDefault()
-        open(sheet)
       }
     }
-    function context(event: MouseEvent) {
+    function selectName(event: MouseEvent) {
+      if (!view?.editable || focused || event.shiftKey) return
       const link = locate(event)
-      if (!link || !view) return
+      const span = (event.target as HTMLElement).closest<HTMLElement>('[data-mention]')
+      const mention = span && mentions.get(span.dataset.mention!)
+      if (!link && !mention) return
+      if (event.type === 'click' && (event.ctrlKey || event.metaKey) && link) {
+        const sheet = sheetFor(link)
+        if (sheet) open(sheet)
+        return
+      }
+      if (!link && event.type === 'click' && !view.state.selection.empty) return
       event.preventDefault()
-      setMenu({ ...link, doc: view.state.doc, sheet: sheetFor(link), x: event.clientX, y: event.clientY })
+      const from = link ? link.from + link.offset : mention!.from
+      const to = link ? from + link.label.length : mention!.to
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, from, to)))
+      view.focus()
     }
+
+    storyActions.set(view, (): StoryActions => {
+      const { doc, selection: { from, to, $from, $to, empty } } = view.state
+      if (empty || !$from.sameParent($to)) return {}
+      const actions: StoryActions = {}
+      function offerSheet(sheet: VaultFile, text: string) {
+        actions.open = () => open(sheet)
+        if (!aliases.has(sheet)) aliases.set(sheet, sheetNames(sheet).slice(1))
+        const alias = aliases.get(sheet)?.find(value => key(value) === key(text))
+        if (alias && key(alias) !== key(sheetName(sheet))) actions.alias = () => removeAlias(sheet, alias)
+      }
+      const link = locations.get(String(from))
+      if (link && from + link.label.length === to) {
+        const sheet = sheetFor(link)
+        if (sheet) offerSheet(sheet, key(link.target) === key(sheetName(sheet)) ? link.label : link.target)
+        else actions.create = () => createSheet(link.target)
+        actions.edit = () => {
+          view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, link.from + 2)).scrollIntoView())
+          view.focus()
+        }
+        actions.unlink = () => {
+          view.dispatch(view.state.tr.insertText(link.label, link.from, link.to).scrollIntoView())
+          view.focus()
+        }
+        return actions
+      }
+      const hit = highlights?.get($from.parent)?.find(item =>
+        item.start === $from.parentOffset && item.end === $to.parentOffset)
+      if (!hit) return {}
+      const target = { view, doc, hit, from, to }
+      const sheet = hit.known && !hit.candidates?.length && sheets.get(key(hit.name))
+      if (sheet) offerSheet(sheet, hit.text)
+      actions.link = () => {
+        if (hit.known && !hit.candidates?.length) insertEntityLink(target, hit.name)
+        else choose(target)
+      }
+      return actions
+    })
     // Browsers can place new text before a display:none closing delimiter at
     // the end of a paragraph. Use the logical selection at that boundary.
     function insert(event: InputEvent) {
@@ -189,48 +241,19 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
     view.dom.addEventListener('keydown', linkEntity, true)
     view.dom.addEventListener('keydown', endLink)
     view.dom.addEventListener('beforeinput', insert, true)
-    view.dom.addEventListener('click', click)
-    view.dom.addEventListener('contextmenu', context)
+    view.dom.addEventListener('mousedown', keepCaption, true)
+    view.dom.addEventListener('click', selectName)
+    view.dom.addEventListener('contextmenu', selectName)
     return () => {
+      storyActions.delete(view)
       view.dom.removeEventListener('keydown', linkEntity, true)
       view.dom.removeEventListener('keydown', endLink)
       view.dom.removeEventListener('beforeinput', insert, true)
-      view.dom.removeEventListener('click', click)
-      view.dom.removeEventListener('contextmenu', context)
+      view.dom.removeEventListener('mousedown', keepCaption, true)
+      view.dom.removeEventListener('click', selectName)
+      view.dom.removeEventListener('contextmenu', selectName)
     }
-  }, [editor, entities, files, open, highlights, choose])
+  }, [editor, entities, files, open, highlights, choose, createSheet, removeAlias, focused])
 
-  useLayoutEffect(() => {
-    if (!menu) return
-    const dismiss = (event: MouseEvent) => {
-      if (!popup.current?.contains(event.target as HTMLElement)) setMenu(undefined)
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { setMenu(undefined); editor.current?.focus() }
-    }
-    document.addEventListener('mousedown', dismiss)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', dismiss)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [menu, editor])
-
-  if (!menu) return null
-  function change(link: Menu, remove: boolean) {
-    setMenu(undefined)
-    const view = editor.current?.view
-    if (!view || view.state.doc !== link.doc) return
-    const { tr, doc } = view.state
-    if (remove) tr.insertText(link.label, link.from, link.to)
-    else tr.setSelection(TextSelection.create(doc, link.from + 2))
-    view.dispatch(tr.scrollIntoView())
-    view.focus()
-  }
-  return <div ref={popup} className="wiki-menu" style={{ left: Math.min(menu.x, innerWidth - 196), top: Math.min(menu.y, innerHeight - 136) }}>
-    {menu.sheet ? <button onClick={() => { setMenu(undefined); open(menu.sheet!) }}>Open Story Bible</button>
-      : <button onClick={() => { setMenu(undefined); createSheet(menu.target) }}>Create sheet…</button>}
-    <button onClick={() => change(menu, false)}>Edit link</button>
-    <button onClick={() => change(menu, true)}>Remove link</button>
-  </div>
+  return null
 }

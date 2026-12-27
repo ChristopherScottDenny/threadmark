@@ -145,39 +145,25 @@ test('focus isolates prose and follows the caret without editing the draft', asy
   await expect(editor).toHaveText('Opening.First. Second.' + ' more'.repeat(100))
 })
 
-test('sentence focus keeps the opening letter at full contrast', async ({ page }) => {
+test('chapter openings use regular body type with and without a heading', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('threadmark.draft', 'Opening.\n\n# Chapter Two\n\n“Hello,” she said.'))
   await page.goto('/')
-  const editor = page.locator('#writing .ProseMirror')
-  await editor.click()
-  await page.keyboard.insertText('Hello there. Another sentence.')
+  const paragraphs = page.locator('#writing .ProseMirror > p')
+  await expect(paragraphs).toHaveCount(2)
+  async function checkOpenings() {
+    for (const paragraph of await paragraphs.all()) {
+      const first = await paragraph.evaluate(p => {
+        const style = getComputedStyle(p, '::first-letter')
+        return { size: style.fontSize, float: style.cssFloat }
+      })
+      await expect(paragraph).toHaveCSS('font-size', first.size)
+      expect(first.float).toBe('none')
+    }
+  }
+  await checkOpenings()
   await page.keyboard.press('Control+Shift+j')
-  const paragraph = editor.locator('p').first()
-
   await page.getByRole('combobox', { name: 'Highlight' }).selectOption('sentence')
-  await expect.poll(() => page.evaluate(() =>
-    Array.from(CSS.highlights.get('unfocused') ?? [], range => range.toString()).join('')
-  )).toBe('Hello there. ')
-  await expect(paragraph.locator('.drop-cap')).toHaveText('H')
-  expect(await paragraph.evaluate(p => getComputedStyle(p, '::first-letter').fontSize)).toBe('64px')
-  // WebKit can paint one extra grey character even with correct range offsets.
-  const clip = await paragraph.evaluate(p => {
-    const range = document.createRange()
-    const start = p.lastChild!.textContent!.indexOf('Another')
-    range.setStart(p.lastChild!, start)
-    range.setEnd(p.lastChild!, start + 1)
-    const { x, y, width, height } = range.getBoundingClientRect()
-    return { x: x + 1, y, width: width - 2, height }
-  })
-  const pixels = await page.screenshot({ clip, caret: 'hide' })
-  const darkest = await page.evaluate(async data => {
-    const image = new Image()
-    image.src = 'data:image/png;base64,' + data
-    await image.decode()
-    const ctx = document.createElement('canvas').getContext('2d')!
-    ctx.drawImage(image, 0, 0)
-    return Math.min(...ctx.getImageData(0, 0, image.width, image.height).data)
-  }, pixels.toString('base64'))
-  expect(darkest).toBeLessThan(100) // Body text is #222, dimmed text is #888.
+  await checkOpenings()
 })
 
 test('focus mode hides the floating paragraph handle until exit', async ({ page }) => {
@@ -234,4 +220,22 @@ test('story beats persist between paragraphs and can be edited', async ({ page }
   await page.getByLabel('Note', { exact: true }).fill('')
   await page.keyboard.press('Enter')
   await expect(beat).toHaveText('Midpoint')
+})
+
+test('focus temporarily hides story annotations and selection tools', async ({page}) => {
+  const text = 'First\n\n<!-- beat: Reveal -->\n\n<!-- note: Revise -->\n\n<!-- scene: Dawn -->\n\nLast'
+  await page.addInitScript(value => localStorage.setItem('threadmark.draft', value), text)
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  const markers = editor.locator('[data-beat], [data-note], [data-scene]')
+  await expect(markers).toHaveCount(3)
+  await editor.locator('p').first().dblclick()
+  await expect(page.getByRole('button', {name:'Bold'})).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+Shift+j')
+  await expect(page.locator('#focus-controls')).toBeVisible()
+  await expect(page.locator('.milkdown-toolbar')).toBeHidden()
+  for (const marker of await markers.all()) await expect(marker).toBeHidden()
+  await page.keyboard.press('Escape')
+  for (const marker of await markers.all()) await expect(marker).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('threadmark.draft'))).toBe(text)
 })
