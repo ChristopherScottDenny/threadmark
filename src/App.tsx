@@ -88,6 +88,7 @@ export function App() {
   const [discovery, setDiscovery] = useState('')
   const [entityTarget, setEntityTarget] = useState<EntityTarget>()
   const chooseEntity = useCallback((target: EntityTarget) => {
+    setError('')
     setDiscovery(target.hit.text)
     setEntityTarget(target)
     setModal('entity')
@@ -610,7 +611,8 @@ export function App() {
         }}
         highlights={target.analysis.highlights} choose={chooseEntity}
         entities={catalog.entities} files={vault.files} open={select} />)}
-    {current && <LinkCompletion key={`${index}:${editorVersion}`} editor={file} entities={catalog.entities} />}
+    {current && vault && <LinkCompletion key={`${index}:${editorVersion}`} editor={file}
+      entities={catalog.entities} files={vault.files} open={select} create={chooseEntity} />}
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     {!welcome && <>
     <div id="workspace">

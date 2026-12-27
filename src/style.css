@@ -478,16 +478,33 @@ footer button:is(#file-status, #count):hover, .footer-panel button:hover { backg
 ::highlight(unfocused) { color: #888 }
 
 .wikilinks {
-  position: fixed; z-index: 20; width: min(252px, 96vw); padding: 4px;
-  background: white; color: #252522; border: 1px solid #8885;
-  border-radius: 9px; box-shadow: 0 6px 24px #0002; font-size: 14px;
+  position: fixed; z-index: 20; width: min(336px, calc(100vw - 12px)); box-sizing: border-box;
+  display: flex; flex-direction: column; max-height: 48dvh; overflow: hidden;
+  background: white; color: #252522; border: 1px solid #8884;
+  border-radius: 13px; box-shadow: 0 10px 30px #0002, 0 2px 6px #0001;
+  font: 13px/1.3 "Inter Variable", system-ui, sans-serif;
 }
-.dark .wikilinks { background: #222; color: #eee }
-.wikilinks [role=option] {
-  line-height: 36px; padding: 0 10px; border-radius: 5px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
-}
-.wikilinks [aria-selected=true], .wikilinks [role=option]:hover { background: #8883 }
+.dark .wikilinks { background: #242624; color: #eee }
+.wiki-heading { padding: 11px 14px 5px; text-transform: uppercase; letter-spacing: .09em; font-size: 10px; font-weight: 650; opacity: .72 }
+.wikilinks [role=listbox] { overflow-y: auto; overscroll-behavior: contain; padding: 4px 6px }
+.wiki-choice, .wiki-choice [role=option] { display: flex; align-items: center; border-radius: 8px }
+.wiki-choice [role=option] { flex: 1; min-width: 0; gap: 10px; height: 48px; padding: 0 8px; cursor: pointer }
+.wiki-choice:has([aria-selected=true]) { background: #48977d21 }
+.wiki-choice:hover { background: #8882 }
+.wiki-choice button, .wiki-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; flex: none }
+.wiki-choice button { border: none; background: transparent; margin: 0 6px 0 0; padding: 0; color: inherit; cursor: pointer }
+.wiki-choice button:hover { background: #8883 }
+.wiki-icon { background: #8882 }
+.wiki-icon.person { background: #8e80c628; color: #6e539c }
+.wiki-icon:is(.place, .create) { background: #43947524; color: #226a54 }
+.dark .wiki-icon.person { color: #d3c1fa }
+.dark .wiki-icon:is(.place, .create) { color: #98dfc5 }
+.wiki-copy { min-width: 0 }
+.wiki-copy > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.wiki-copy strong { font-weight: 580 }
+.wiki-copy small { font-size: 11px; opacity: .74; margin-top: 2px }
+.wiki-hints { display: flex; gap: 15px; font-size: 11px; opacity: .75; padding: 8px 14px; border-top: 1px solid #8884 }
+@media (max-height: 340px) { .wiki-hints, .wiki-heading { display: none } }
 
 .ProseMirror .wiki-syntax { display: none }
 .ProseMirror:focus .wiki-syntax.editing { display: inline; opacity: .6 }

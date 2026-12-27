@@ -413,11 +413,17 @@ overwritten.
 
 ### Wikilinks and backlinks
 
-In a vault document, type `[[` or `@` and part of a name or alias. Use the arrow
-keys to select a suggestion, Enter or Tab to insert it, or Escape to dismiss.
-For a new name, type `@Mira` and choose **Create [[Mira]]**. This inserts a
-wikilink without creating a Story Bible file. Space or Escape leaves the
-mention alone. Use `[[` for names containing spaces.
+In a vault document, type `[[` or `@` and part of a name or alias. Select a
+match with the arrow keys and press Enter or Tab to insert the link. To read
+an entry without replacing what you typed, click the arrow beside the match
+or press Cmd+Enter (Ctrl+Enter on Windows and Linux). Use Back to return.
+
+If the name is new, choose **Create “Mira”** and select **Create character**
+or **Create place**. Threadmark saves pending edits, creates the Story Bible
+sheet and inserts the link. Undo removes the link and keeps the sheet.
+Choose **Link only** to skip sheet creation. With `@Mira`, the first
+suggestion for an unknown name inserts just the link. Use `[[` for names
+containing spaces. Escape dismisses suggestions without changing the text.
 
 Open **Entities** in a chapter to see characters, places and other entries.
 **This chapter** combines saved references with the latest chapter analysis.
