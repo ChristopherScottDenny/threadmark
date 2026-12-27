@@ -6,7 +6,7 @@ description: Reference for Threadmark vault layout, Markdown frontmatter, and lo
 ## 1. Vault Directory Layout (Git-Tracked)
 ```text
 my-novel/
-├── book.yaml                  # Optional chapter ordering & export metadata
+├── book.yaml                  # Optional manuscript metadata & goals
 ├── Chapters/
 │   └── chapter-001.md
 ├── StoryBible/
@@ -77,7 +77,22 @@ Collapsing a beat changes only its presentation.
 Older chapters may still have a YAML `beats` sequence with IDs, positions and
 statuses. Threadmark preserves these entries separately when editing prose.
 
-### Manuscript goals (`book.yaml`)
+### Manuscript properties (`book.yaml`)
+
+The optional top-level fields `title`, `subtitle`, `author`, `language`, `genre`,
+`series` and `synopsis` are strings. Use a language tag such as `en-US`.
+`series_number` is a positive integer. The book title is independent of the
+vault name. The desktop editor accepts whole numbers up to 9007199254740991.
+
+```yaml
+title: The Blackwood Letters
+author: Jane Doe
+language: en-US
+series: The Rostova Chronicles
+series_number: 1
+```
+
+#### Writing goals
 
 `book.yaml` is optional and may contain other metadata. The vault-wide goals
 and reading speed are stored in the following optional mapping:
@@ -100,7 +115,7 @@ rounded to the nearest second; progress, remaining, overage and percentages
 are derived from those counts and are never stored. Vault word counts sum all
 `Chapters/*.md` files, including chapters without goals.
 
-Goal updates re-emit the affected YAML mapping, so YAML comments and formatting
+CLI goal updates re-emit the affected YAML mapping, so YAML comments and formatting
 are not retained. Updates reject YAML with explicit tags rather than silently
 discarding them; reports can still read such files.
 

@@ -212,6 +212,23 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         .expect("boolean"));
     fs::write(dir.join("a.md"), "---\ntitle: Hidden\n---\nOld").expect("restore fixture");
     app.unlisten(listener);
+    let book = invoke("load_book", serde_json::json!({}))
+        .expect("load missing book")
+        .deserialize::<serde_json::Value>()
+        .expect("book fields");
+    assert_eq!(book["source"], serde_json::Value::Null);
+    assert!(!tmp.path().join("book.yaml").exists());
+    let request =
+        serde_json::json!({"expected":null,"source":"title: Dawn\nwriting_goals: {wpm: 200}\n"});
+    assert_eq!(
+        invoke("save_book", request.clone())
+            .expect("create book")
+            .deserialize::<f64>()
+            .expect("updated speed"),
+        200.0
+    );
+    assert!(invoke("save_book", request).is_err());
+    assert_eq!(read_vault(tmp.path()).expect("reopen").wpm, 200.0);
     let status = invoke("model_status", serde_json::json!({}))
         .expect("status")
         .deserialize::<serde_json::Value>()

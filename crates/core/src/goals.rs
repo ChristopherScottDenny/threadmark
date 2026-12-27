@@ -13,6 +13,8 @@ use yaml_rust2::{yaml::Hash, Yaml, YamlEmitter, YamlLoader};
 use crate::error::{Result, ThreadmarkError};
 use crate::parser::count_words;
 
+pub mod book;
+
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 /// Default reading speed in words per minute.
@@ -234,18 +236,25 @@ fn frontmatter(content: &str) -> Result<Option<(&str, &str, &str)>> {
 }
 
 fn read_book(root: &Path) -> Result<(Hash, bool)> {
+    match book_source(root)? {
+        Some(text) => Ok((mapping(&text, "book.yaml")?, true)),
+        None => Ok((Hash::new(), false)),
+    }
+}
+
+fn book_source(root: &Path) -> Result<Option<String>> {
     let path = root.join("book.yaml");
     match fs::symlink_metadata(&path) {
         Ok(metadata) if !metadata.file_type().is_file() => {
             return Err(invalid("book.yaml must be a regular file"));
         }
         Ok(_) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok((Hash::new(), false)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
     }
     match fs::read_to_string(path) {
-        Ok(text) => Ok((mapping(&text, "book.yaml")?, true)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok((Hash::new(), false)),
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.into()),
     }
 }

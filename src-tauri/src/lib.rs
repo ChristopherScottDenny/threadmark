@@ -407,6 +407,33 @@ fn revision_root(state: &VaultState) -> Result<PathBuf, String> {
 }
 
 #[tauri::command]
+async fn load_book(
+    state: tauri::State<'_, VaultState>,
+) -> Result<threadmark_core::goals::book::Book, String> {
+    vault_io(&state, |state| {
+        threadmark_core::goals::book::load(&revision_root(state)?).map_err(|e| e.to_string())
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_book(
+    state: tauri::State<'_, VaultState>,
+    expected: Option<String>,
+    source: String,
+) -> Result<f64, String> {
+    vault_io(&state, move |state| {
+        let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+        let vault = guard.as_mut().ok_or("Open a vault first.")?;
+        vaults::validate(&vault.root)?;
+        vault.wpm = threadmark_core::goals::book::save(&vault.root, expected.as_deref(), source)
+            .map_err(|e| e.to_string())?;
+        Ok(vault.wpm)
+    })
+    .await
+}
+
+#[tauri::command]
 async fn preview_revision(
     state: tauri::State<'_, VaultState>,
     initialize: bool,
@@ -759,6 +786,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         .manage(analysis::Engine::default())
         .manage(std::sync::Arc::new(proofing::Proofing::default()))
         .invoke_handler(tauri::generate_handler![
+            load_book,
+            save_book,
             proofing::lint_range,
             proofing::lint_document,
             proofing::ignore_lint,
