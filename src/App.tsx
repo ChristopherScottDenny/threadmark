@@ -604,7 +604,7 @@ export function App() {
         Search: vault ? () => run('search') : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer folder={folder} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
+      {desktop && <Explorer folder={folder} scene={pane.scene} quickOpen={() => run('files')} searching={!!search} browse={() => setSearch(null)} search={() => run('search')}
         panel={vault && <Search key={vaultSession} left={left} right={right} files={vault.files}
           refresh={catalog.snapshot} launch={search} go={select} />} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}

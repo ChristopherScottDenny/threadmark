@@ -1,3 +1,5 @@
+import { FileIcon, fileKind } from './FileIcon'
+import { mod } from './commands'
 import { nameKey, sheetNames } from './storySheets'
 import { refreshProofing } from './proofing'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -29,6 +31,8 @@ interface Props {
   searching: boolean
   browse: () => void
   search: () => void
+  quickOpen: () => void
+  scene: number
   vault: VaultSnapshot | null
   active?: VaultFile
   visible: boolean
@@ -38,51 +42,57 @@ interface Props {
   select: (file: VaultFile) => void
 }
 
-function Tree({ folder: section, vault, active, select, sceneCount, jumpToScene }: Pick<Props, 'folder' | 'vault' | 'active' | 'select' | 'sceneCount' | 'jumpToScene'>) {
+function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
   const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
   if (!vault.files.length) return <>No Markdown files found.</>
 
   function row(file: VaultFile) {
-    return <button key={file.path} title={file.path} aria-current={active === file ? 'page' : undefined}
+    return <button className="file-row" key={file.path} title={file.path} aria-current={active === file ? 'page' : undefined}
       onClick={() => select(file)}>
-      <span>{title(file)}</span><small>{file.words.toLocaleString()}</small>
+      <FileIcon kind={fileKind(file)} />
+      <span>{title(file)}</span>
+      <small title={words(file.words)}>{file.words.toLocaleString()}</small>
     </button>
   }
 
   const sorted = orderedFiles(vault.files)
   const folder = (prefix: string) => sorted.filter(file => file.path.startsWith(prefix + '/'))
   const chapters = folder('Chapters')
+  const bibleCount = folder('StoryBible').length
+  const groups = ['Characters', 'Places'].map(kind => ({
+    kind, items: folder('StoryBible/' + kind).filter(file => !search ||
+      sheetNames(file).some(name => nameKey(name).includes(nameKey(search)))),
+  }))
   return <>
     {!!chapters.length && <details open={section !== 'bible'}>
-      <summary>Chapters</summary>
+      <summary>Chapters<small>{chapters.length}</small></summary>
       {chapters.map(chapter => {
         const inline = chapter === active && sceneCount > 1 ? sceneCount : 0
-        return inline ? <details key={chapter.path} open>
+        return inline ? <details className="scene-tree" key={chapter.path} open>
           <summary aria-label={'Toggle ' + title(chapter)}>{row(chapter)}</summary>
           {Array.from({ length: inline }, (_, i) =>
-            <button key={i} onClick={() => jumpToScene(i)}>Scene {i + 1}</button>)}
+            <button className="scene-row" key={i} aria-current={scene === i + 1 ? 'location' : undefined}
+              onClick={() => jumpToScene(i)}>Scene {i + 1}</button>)}
         </details> : row(chapter)
       })}
     </details>}
-    {(section === 'bible' || !!folder('StoryBible').length) && <details open={section === 'bible'}>
-      <summary>Story Bible</summary>
+    {(section === 'bible' || bibleCount > 0) && <details open={section === 'bible'}>
+      <summary>Story Bible<small>{bibleCount}</small></summary>
       <input type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
         onChange={event => setSearch(event.target.value)} />
-      {['Characters', 'Places'].map(kind => {
-        const items = folder('StoryBible/' + kind).filter(file => !search ||
-          sheetNames(file).some(name => nameKey(name).includes(nameKey(search))))
-        return items.length ? <details key={kind} open>
-          <summary>{kind}</summary>
-          {items.map(row)}
-        </details> : null
-      })}
+      {groups.map(({ kind, items }) => items.length > 0 && <details key={kind} open>
+        <summary>{kind}<small>{items.length}</small></summary>
+        {items.map(row)}
+      </details>)}
+      {groups.every(group => !group.items.length) &&
+        <p className="tree-empty">{search ? 'No matching names or aliases.' : 'No characters or places yet.'}</p>}
     </details>}
   </>
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, vault, visible, active, select, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ folder, panel, searching, browse, search, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
@@ -95,7 +105,7 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
 
   useLayoutEffect(() => {
     if (searching || !visible || !active) return
-    const button = pane.current?.querySelector('[aria-current]')
+    const button = pane.current?.querySelector('[aria-current="page"]')
     if (!button) return
     for (let node = button.closest('details'); node; node = node.parentElement?.closest('details') ?? null) {
       node.open = true
@@ -106,7 +116,17 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
   return <aside ref={pane} id="explorer" aria-label="File explorer" hidden={!visible}
     style={{ '--width': width + 'px' } as CSSProperties}>
     <div>
-      <h2>{vault?.name ?? 'File explorer'}</h2>
+      <div className="vault-heading">
+        <div>
+          <h2 title={vault?.name}>{vault?.name ?? 'File explorer'}</h2>
+          {total !== null && <div id="manuscript-total">Manuscript · {words(total)}</div>}
+        </div>
+        {vault && <button aria-label="Quick Open" title={`Quick Open (${mod}P)`} onClick={quickOpen}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+          </svg>
+        </button>}
+      </div>
       {vault && <div className="sidebar-switch">
         <button aria-pressed={!searching} onClick={browse}>Explorer</button>
         <button aria-pressed={searching} onClick={search}>Search</button>
@@ -114,7 +134,7 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
     </div>
     {panel}
     <nav aria-label="Vault files" hidden={searching}>
-      <Tree key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+      <Tree key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing
       <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
         localStorage.setItem('proofing', event.target.value)
@@ -124,7 +144,6 @@ export const Explorer = memo(function Explorer({ folder, panel, searching, brows
         {['US', 'UK', 'CA', 'AU', 'IN'].map(code => <option key={code} value={code}>English ({code})</option>)}
       </select>
     </label>
-    <div id="manuscript-total">{total !== null && 'Manuscript · ' + words(total)}</div>
     <div id="resize" role="separator" aria-label="Explorer width" aria-orientation="vertical"
       aria-valuemin={180} aria-valuemax={420} aria-valuenow={width} tabIndex={0}
       onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
