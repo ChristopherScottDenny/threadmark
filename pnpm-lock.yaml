@@ -21,11 +21,11 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@milkdown/crepe':
-        specifier: ^7.15.0
-        version: 7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(supports-color@7.2.0)(typescript@7.1.2)
+        specifier: ^7.26.1
+        version: 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(supports-color@7.2.0)(typescript@7.1.2)
       '@milkdown/kit':
-        specifier: 7.25.0
-        version: 7.25.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)
+        specifier: 7.26.1
+        version: 7.26.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)
       '@tauri-apps/api':
         specifier: ^2.13.0
         version: 2.13.0
@@ -40,8 +40,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@playwright/test':
-        specifier: ^1.66.0
-        version: 1.66.0
+        specifier: ^1.66.1
+        version: 1.66.1
       '@tauri-apps/cli':
         specifier: ^2
         version: 2.13.1
@@ -71,16 +71,16 @@ importers:
         version: 7.1.2
       vite:
         specifier: ^8
-        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+        version: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
 
   website:
     devDependencies:
       '@astrojs/starlight':
-        specifier: ^0.43.3
-        version: 0.43.3(astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(supports-color@7.2.0)(typescript@7.1.2)
+        specifier: ^0.43.4
+        version: 0.43.4(astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(supports-color@7.2.0)(typescript@7.1.2)
       astro:
-        specifier: ^7.5.2
-        version: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+        specifier: ^7.5.3
+        version: 7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
 
 packages:
 
@@ -161,11 +161,14 @@ packages:
   '@astrojs/internal-helpers@0.14.0':
     resolution: {integrity: sha512-dI8WAjgANroxzmKlAXR33I5TC4vQHy9cwEVvLX92skUE5R8319v/5s2w09dzs/9gF/ygBIixQtycGuLZlqYy2A==}
 
+  '@astrojs/internal-helpers@0.14.1':
+    resolution: {integrity: sha512-Rwzc8NdRBQAaL+G2W9NyyT6BYrVuaBUPrjSF8hKCr3EG2W/74ALLy6hByL59t8XqJ4if9p1gYr8VITX6Cdtzxw==}
+
   '@astrojs/markdown-satteri@0.4.10':
     resolution: {integrity: sha512-3h/wheVjZIcP/m295nkiUjOvCsCs6QpvZ3l4BfDU4ghNQcrcFrNVu1+K+I+YT61hH9tuCDQiGdF8QDzfDoG42w==}
 
-  '@astrojs/markdown-satteri@0.5.0':
-    resolution: {integrity: sha512-8uLrQ2oQABeQRyX12y3nGNhcsKb8VTw6y82v3WA4M/AD6yRYrs1eDako7DpTKS0V1Vi4MfC4SwTxQEhBsOCmbQ==}
+  '@astrojs/markdown-satteri@0.5.1':
+    resolution: {integrity: sha512-/KvJQeFv9nqvdQnG1/8QsLcg2zWlodEFEF/s8b6eykvIIiTaFMA2GzMUOz+bWudAMxuon36/obs9LnhRIjUI+g==}
 
   '@astrojs/mdx@8.2.0':
     resolution: {integrity: sha512-XUxNqGHcAx3zmrKhPlpHvyI3xlZqSfGSNSebXCFbkkxdSddlTH9APkii6p2TkOd7f3lGO7UkIGZR7Yo3eGAaPg==}
@@ -182,14 +185,14 @@ packages:
     resolution: {integrity: sha512-jMrUEpFDarDO1KWPvVc9eSa8DSfwBlwEOHwX+8zvZQpiqXRGDxFnOXHsYqV6DP7w+0qIgTr98gS1GdQlm8ypWg==}
     engines: {node: '>=22.23.4'}
 
-  '@astrojs/runtime@0.1.4':
-    resolution: {integrity: sha512-4ZeG5sIkDbEOss5b++TBTv1nm8Fo6Pal1UWJkyuPQdWrzCdBy0N6A2Am8dGJDXNw0fuGlTWRbdY8N7D99r5Dvw==}
+  '@astrojs/runtime@0.1.5':
+    resolution: {integrity: sha512-2smueWkFk4XpGB7z9a5k5BIExf4U+1bB8fivFC2tHApTsgUeVMFNS4V90AdJJjhTdYMPPApyEnMMT786hejfrg==}
 
   '@astrojs/sitemap@3.7.8':
     resolution: {integrity: sha512-lr8eMIai3zuuLKhDMFsiCyw7TzE4yZnoVD75Y8rXRCADeRepu+vVYFHCjFWLy0W2CYHoGALjgHHANCme/9QU0A==}
 
-  '@astrojs/starlight@0.43.3':
-    resolution: {integrity: sha512-/VsF4gyWoJeoVvjWe40xHrL6b7SOWX72UPbvaVb8jeMso9GVWn9zY2OxjLWZLHr899D2fy+l9szFGsti3mfFvA==}
+  '@astrojs/starlight@0.43.4':
+    resolution: {integrity: sha512-rykVQSfSuXYknY2rMJlNvFBtNEFDU8WJV1eZJC67k7MF3WmyfPc5CIj7GjW6+1J5CKQ3w+vLyStVJgWfor/ECQ==}
     peerDependencies:
       '@astrojs/markdown-remark': ^7.3.0
       astro: ^7.2.10
@@ -201,8 +204,8 @@ packages:
     resolution: {integrity: sha512-2JOMRUxJrBSfiVDfeKLv1wBmvSIx1Y6u2YEO8awZ9qSq3u/rNAiUyFdOYi8dHv91kHrmYEQX7pRDw0J4xyj3UA==}
     engines: {node: '>=22.23.4'}
 
-  '@astrojs/vite-plugin-astro@0.1.6':
-    resolution: {integrity: sha512-9laWQl3bdFA9+toRDiETUiYIggNZvWy3GeP0Jf6tIpuueHo6DBvuZ1ss2Azsnhpgx7YYh4cdH/lwWXttbcdwXw==}
+  '@astrojs/vite-plugin-astro@0.1.8':
+    resolution: {integrity: sha512-0Vv7mdFsYnW8ubPxa+5Qbp/QBrG1q1T10ZoVyT/O2RM+3ZgQLvMKljWyx3EMrO6yQTY3smIMVjnkN0ff10PB0w==}
     peerDependencies:
       vite: ^8.3.3
 
@@ -956,78 +959,81 @@ packages:
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
-  '@milkdown/components@7.25.0':
-    resolution: {integrity: sha512-YKPXdIXb13sDhUFIahNFrnTUxmL43u4wfurlNCoPY0Z4AuH50O+/eYJ7DyAfugv/vra7Gs+KDW/JKrBh3fAw9w==}
+  '@milkdown/components@7.26.1':
+    resolution: {integrity: sha512-U/AIaMtP/muziLQyA3pKjq/cJ6Q9HYTgnV+ceMlY+8/HjuTM7nDLRLGDmMUPoeIkn+7cAscvZPQ9XdSoIzbpDA==}
     peerDependencies:
       '@codemirror/language': ^6
       '@codemirror/state': ^6
       '@codemirror/view': ^6
 
-  '@milkdown/core@7.25.0':
-    resolution: {integrity: sha512-9d16CArccj7hGia4SufFMDvfgNc6MMjxkALIDrz6SC2oTFLcx0Cn/JQHnDUuvo1R5NSlY2wOr5Fs7QF1Z9UGaQ==}
+  '@milkdown/core@7.26.1':
+    resolution: {integrity: sha512-kacxO6V42JfTwZvulA2JN5o/AbREV9taX3pHcg6q1aYIasQunmFK5lUTxuoVdpka4MTpg2tUHIcLU4wsVL283Q==}
 
-  '@milkdown/crepe@7.25.0':
-    resolution: {integrity: sha512-Bhf/OXeKkVeCv2LbvrRk0WENobjsSIAoM9X+5vbfIkO4h2FY8ZBkFYOrslWrVRbCITqiGAicoan9nnM8TroORQ==}
+  '@milkdown/crepe@7.26.1':
+    resolution: {integrity: sha512-VxT4xSQJ7sTM/LkHdHXXR3wPEScykpecwqXOIBBSIVTwhezD5A44gnzIXhnaSnGWWNp1EVuUFOCmURKQ8cchhA==}
 
-  '@milkdown/ctx@7.25.0':
-    resolution: {integrity: sha512-4959lYsznuA+BTXMX4i3Zc+/oE+kQoxbVxqwRmIMli+zLQEgpD1bITsRc8FGBpPQCq5RPyjrrO0IxDzNxz5iWg==}
+  '@milkdown/ctx@7.26.1':
+    resolution: {integrity: sha512-rdctHz6M+Udw5hRUco58g8N0tNujlbUf+4CgbXH/+CxwxR/bL5JX8znxecqmw+JbPUjd6wVPGLEZlPwvjfkVmw==}
 
-  '@milkdown/exception@7.25.0':
-    resolution: {integrity: sha512-mgixCuB7JJ/1pi8u7I3h2rmwNj883ON4txR9HgAF1LlEBu/PTKU2kzkOrJEFm90M0ZYJC84i00u2nAcQqTzOmg==}
+  '@milkdown/exception@7.26.1':
+    resolution: {integrity: sha512-PaRsloGZ0hG2HhkXCa37V3FKo7S8Bn8pHkIWyK6VD/wiE0VmU+CE9JlcKCf3dwUNi4qcrw2En6lSqDhiuCNW/w==}
 
-  '@milkdown/kit@7.25.0':
-    resolution: {integrity: sha512-bXyYL4Jmw0Zsspqb2BDI/8T5LcrZAwPZXzjKCE/AmglaBajjLzpfiL8J4WBbgTkX/Mma0mygoJXataBIHVye6A==}
+  '@milkdown/kit@7.26.1':
+    resolution: {integrity: sha512-UrMkEyhKyle6tt89qpzKXuYY3E8o4XabryInzy50lZ/cB7Y9ChvC0P4wH6Ni6c2aZmstZQeI6/16MYXlG/hhXA==}
 
-  '@milkdown/plugin-block@7.25.0':
-    resolution: {integrity: sha512-nglzAin899mJrO/UVAQMLNF+loLo/ApCzhZOn3H1wtncusj+A2qihGdBv9BVv2+wKwoUcrRelmMk4MMTZmtAtA==}
+  '@milkdown/plugin-block@7.26.1':
+    resolution: {integrity: sha512-UZnelsQ0V7JzzrEXCTuzKYfi522n4n89hgYC/k1rldHTuxbtkV6IxwAwDZ4UO7wbqa606RmbnbDuP3vJ2S93qw==}
 
-  '@milkdown/plugin-clipboard@7.25.0':
-    resolution: {integrity: sha512-CBANuPgu/61zEc8yxN0+6GRJiLQvU7yoedEkbWf+kzY3twHLUmtqWh6hSphMGYRFIKXq1yb9FpBV/6rYP/lk2w==}
+  '@milkdown/plugin-clipboard@7.26.1':
+    resolution: {integrity: sha512-eC/B1OtYz16F54ceEAaY0/HsGVG4QvM+/e28JS/ZMhRsqZmCI35XEy9Gs4O+X1hH9Z23GPzO2/dV39S1BM13xw==}
 
-  '@milkdown/plugin-cursor@7.25.0':
-    resolution: {integrity: sha512-ds6G4dfUmy5RcWE5Gw/aOHwXtwy66VRCVHPieQWZDcQmDFZ15PEA0hcBnkG5g1Mu4iATdGVj/zmq4z/B6Gp5Gw==}
+  '@milkdown/plugin-cursor@7.26.1':
+    resolution: {integrity: sha512-uHRe7W8FYAW8swrc32oZUTN3UiJRLwaQQcS8D/iol9OeaORGc9i1J/N22NN5V4QaIGHrVM5bWIfzfWGEvd1ioA==}
 
-  '@milkdown/plugin-diff@7.25.0':
-    resolution: {integrity: sha512-SwwEn55kJaiKHZ/BRgXFxwY+/z4gk39QdOQMx1p4lQUFCV7hUbBEfi/P/p6iMHPsQX0KRzWbYdRsTD/SmeE6bw==}
+  '@milkdown/plugin-diff@7.26.1':
+    resolution: {integrity: sha512-ImLP8Kh6HBjC2KaZxyPCRBObICIeJ2NtE8hRzUcL0k17SWfmrpaD5NtTXfj7d3gp226EzP4sLBMGiVeaTmXqLw==}
 
-  '@milkdown/plugin-history@7.25.0':
-    resolution: {integrity: sha512-FuDWX3todwG6JxUdaCq66J8g2SlkKTrZPg5PyJK+wkTeth8ElWOlYeEwA+kxyJRuUGpCI2UIdxtnyzW4X/5uvw==}
+  '@milkdown/plugin-history@7.26.1':
+    resolution: {integrity: sha512-NHpnvmPOzpQ5YTt5J98FHkW/7S9BywG2SaFJjPepPyk4XRvBGKN/ctdq6N4cNtaro6x8lKyakxZFrIS+sPYweA==}
 
-  '@milkdown/plugin-indent@7.25.0':
-    resolution: {integrity: sha512-9SKZq/9pgerdLLZo/nYa/pkQzNVz25dG6Jt5lHittNVEE/st9rIp9viN7WIPfirkFF/CgmWlDcHfT99/pROzAw==}
+  '@milkdown/plugin-indent@7.26.1':
+    resolution: {integrity: sha512-kFFEVBRkiIT/IuH7aUPyhtE9nU/5ceQqbzQS5LaHUF2x2/iLyUKEhh/mj3Pldng1869RW+2PKFJuYEUgtwYulA==}
 
-  '@milkdown/plugin-listener@7.25.0':
-    resolution: {integrity: sha512-Q0C1vu+ZF1qunUzPfLvdlEqzYy6qrFrBV3B1U7+2zi9TX6Y31UPtzKGddnlYSXvhd+JXBcjXCUemc14QBamo6Q==}
+  '@milkdown/plugin-listener@7.26.1':
+    resolution: {integrity: sha512-HffZvBcIjBTv8W8lawkQBuHXF9xVFndvrLhIBTdeTiC6isB94mlS1uXJGicWNxqNKpSehWRWcho//+rryUkUow==}
 
-  '@milkdown/plugin-slash@7.25.0':
-    resolution: {integrity: sha512-lIIfNv/XCDHsoMpE1Pk3R2zpW2/Bp3TPzBTTtq4310yhqA2+le8RWXdyk0NjvpuhnfLPjMMJ+yBBIm4FunF0oQ==}
+  '@milkdown/plugin-mdx@7.26.1':
+    resolution: {integrity: sha512-HcTTKYpv1oXJ3y3fDZMQFnPZdQ5GkUHLm/+/zuiWOZ/NO/e15/Pni4CXpc/9i+C0PrIPnDAXOtBX4pjwalAd5A==}
 
-  '@milkdown/plugin-streaming@7.25.0':
-    resolution: {integrity: sha512-3k6puEvKHvwS59r8rV/xQ3DVzYzffXDrZXRLrbNHZS9ZDTzuK31V5a7er8aLFYZWrUnp/DwhV5nRzHfIY+JTLw==}
+  '@milkdown/plugin-slash@7.26.1':
+    resolution: {integrity: sha512-esW8CD1Bx9P0AA97lPUpJdOJZY8gxCkEb3EousiOq7wiSrxf8bcRaIrHmRjd2QX05Mi2LklbqvPc+4NOwpepgw==}
 
-  '@milkdown/plugin-tooltip@7.25.0':
-    resolution: {integrity: sha512-0GkiKafXfaocmAS8Ulop6DrDyxuS3Sldz89teRtAivn/EEBucUgmZAUeEl5v9cDUNBlQDj8Is+gSwDHcgBvZUw==}
+  '@milkdown/plugin-streaming@7.26.1':
+    resolution: {integrity: sha512-syCJCq1VQIkRGwYgCevcwPqF3zFG+cN0w6uNampBIFqhvF5c/kFef9V62etBFc/kYLONN72LTlkhOv0QGPRsTw==}
 
-  '@milkdown/plugin-trailing@7.25.0':
-    resolution: {integrity: sha512-SGC7YS+LooviHQeuHpAlQ20l2anSH4LAMzZW3C7IxSq+t+6aZIUy8G9ezyac0PK+cpFjycfdpACS2Hrj/3oTdQ==}
+  '@milkdown/plugin-tooltip@7.26.1':
+    resolution: {integrity: sha512-+sw5kif+jmP0xPaRkyutnGC8O8Qf+FH93bZKJEzs9RsQV5kjO81GkLsSSrymJVIjPrqWFWOLBHQdmVFqYHPfeg==}
 
-  '@milkdown/plugin-upload@7.25.0':
-    resolution: {integrity: sha512-GDLZ3ciy9ldA6bndy7L6c55agMP3Mmp2kFTwJQOvHil5caIS5oI3wncfi2C0CE4CufBsrDM88kLh+4/VG8Tpww==}
+  '@milkdown/plugin-trailing@7.26.1':
+    resolution: {integrity: sha512-oc3iJ3iR6plW4WRMEv8YoH3UVf2R0LrJlJRNpsH2hNdY3iLwIHMMcUkr5DHN0ND0q1IyLhWLVPdMKjb5DaJlMg==}
 
-  '@milkdown/preset-commonmark@7.25.0':
-    resolution: {integrity: sha512-FaU52g5cL1QIJmTC8qvZcPp24s/5ss2iLs+jz/bEZep6AAvr5UflZdj9ssFmtehzV6fA4X5Pi/aHUPRu5tbh5A==}
+  '@milkdown/plugin-upload@7.26.1':
+    resolution: {integrity: sha512-lX+Gsn27MiUUS5MJaBXosVfcVbvEXi6F/pTSXjVXUPgAhW/sFhJzI9GS+ZBah3CNsuTa18l7m+kDbV4SJ224Dw==}
 
-  '@milkdown/preset-gfm@7.25.0':
-    resolution: {integrity: sha512-TLbKzYpjNuIY38JfY1hVICsLcCmzmjey13FePHWISUrk/YzEHJpW4F8KqWHS3JRcAwwu1cOAcJ52/tZ3cVPjew==}
+  '@milkdown/preset-commonmark@7.26.1':
+    resolution: {integrity: sha512-e9rxYoikC6bZ/7cwbrTxh5XNA4hxb5HOg7G+Lk7pM8gHg5/xaYGBDD6MZlh/GoR2aCgnsZJ2pQBfHlHiwf4m0Q==}
 
-  '@milkdown/prose@7.25.0':
-    resolution: {integrity: sha512-t/jk0oXoUd1rKJg78Ff4GrsdUIVa5eSqNE1oIcgu+g+K1fRSOFQesZoQdpQqR28rOrVfmtcwp9LRecnfDRl5AQ==}
+  '@milkdown/preset-gfm@7.26.1':
+    resolution: {integrity: sha512-yyC/xsABO06yHQNUq9GqXuaNZWh5HAXaqP8Y8qG6lTlhV42TwlY9C6mMOCM09lBIZZjic+7x/gp3jYKS/uxZ9Q==}
 
-  '@milkdown/transformer@7.25.0':
-    resolution: {integrity: sha512-a7E9xbyJxrIgy5cdhhBU70fmGoDgIYkq/Kn7nqoRoISUl0TPOaymDj7DzRgpJgUfQSHaHQDxcTufgPysFBCcYw==}
+  '@milkdown/prose@7.26.1':
+    resolution: {integrity: sha512-JGf8gZ6P10QaACzre/rCu91uWVmSCEsDjc2JNQYMLCP0kgZ2zVd3oEJr1/ztPBD+aqUwhfFMaZIAuNHsXT4+UA==}
 
-  '@milkdown/utils@7.25.0':
-    resolution: {integrity: sha512-UQah/FXjx0WYyFfY+Oehfy0P6CIQxahe/4eP7CG/Owm1F3Y139aYpj8Zrp58cvpGhjdSa4M2s4NUn+k7GQQAPw==}
+  '@milkdown/transformer@7.26.1':
+    resolution: {integrity: sha512-8JUS1+18TgwHjwW55i64dqY3Z7f66PJfNv1FGxRmR5R2aJ6NsRLELWW/fhetRsi6VD9hUjw3nWoGUwnSwsdZ0A==}
+
+  '@milkdown/utils@7.26.1':
+    resolution: {integrity: sha512-IkaPWENBKiUEZJ7Hm5Za6TlXu9uVpsnld4EmUMi+yqdh0Swpqj1zdSU2MVyo+9tyfsh3UES84YgyI/BWgfCBPg==}
 
   '@napi-rs/wasm-runtime@1.3.0':
     resolution: {integrity: sha512-S3gO1nTb64lybyfaHQ4MCRqCvNK34ikSCjkd56vZfSYbOpAHJ+C8Word1j98tZ2J0U8Ao8tG/d4uhSusnNbjNA==}
@@ -1042,11 +1048,11 @@ packages:
   '@oslojs/encoding@1.1.0':
     resolution: {integrity: sha512-70wQhgYmndg4GCPxPPxPGevRKqTIJ2Nh4OkiMWmDAVYsTQ+Ta7Sq+rPevXyXGdzr30/qZBnyOalCszoMxlyldQ==}
 
-  '@oxc-project/types@0.161.0':
-    resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
-
   '@oxc-project/types@0.163.0':
     resolution: {integrity: sha512-qhrnX/CaAe5hmDfzReWpZifJ7hJ7hfR4ChsDF355GjyoQAJjB2wXy5aFvJqpNCu1sEevUO45REl7JgtF1X+y8w==}
+
+  '@oxc-project/types@0.164.0':
+    resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
 
   '@pagefind/darwin-arm64@1.6.0':
     resolution: {integrity: sha512-611gl64aqN12UcMyKPtZ8+vRWBKlJFSh2JgO8uScxa1Eyjo1dXz9r4wZuRno0yCUE/KN0FauEoKZ3KEwUYHCCg==}
@@ -1086,16 +1092,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@playwright/test@1.66.0':
-    resolution: {integrity: sha512-P+EWb/ZNUIcVi5ohPAEZaNk1udV7Q+aW+AuQ4P2QKKOrU90AGjBL4TV0zZKNTON7KkEX6i7OQJisgwIqfozbAw==}
+  '@playwright/test@1.66.1':
+    resolution: {integrity: sha512-JDVkFvGJAOGyod8pCw6ts/Xz/IWaL0zo9VFLMRwZhrHocq2jEohmLJo1urZBTISHj2OGodaJX9y+O5Jpi85TgA==}
     engines: {node: '>=20'}
     hasBin: true
-
-  '@rolldown/binding-android-arm-eabi@1.4.0':
-    resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm]
-    os: [android]
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     resolution: {integrity: sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ==}
@@ -1103,10 +1103,10 @@ packages:
     cpu: [arm]
     os: [android]
 
-  '@rolldown/binding-android-arm64@1.4.0':
-    resolution: {integrity: sha512-Yp+iVZ3jPyljcLjH+0uJvcWZ4Gn92+hSoWyEJ76YL7LlPT1D5jxIdhi7tFdAJcszVVHn0bE3XnjWtoeMrQnGjA==}
+  '@rolldown/binding-android-arm-eabi@1.6.0':
+    resolution: {integrity: sha512-YMjMgmqf/nk+tzo2uKPmggduG4Ep9PU55Q9neFpo1b22ptLEl0+Ojww4pPh9uFaI7En7ylfX/RUh9WU6RBGq6w==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
+    cpu: [arm]
     os: [android]
 
   '@rolldown/binding-android-arm64@1.5.1':
@@ -1115,11 +1115,11 @@ packages:
     cpu: [arm64]
     os: [android]
 
-  '@rolldown/binding-darwin-arm64@1.4.0':
-    resolution: {integrity: sha512-vROGxLbehwpEJznzoVmAt6unArrRCBVTXAaBnldxHCASDhenMULoPjqZzkWwnQ3/20C/pERj/adTTr9PQynl6w==}
+  '@rolldown/binding-android-arm64@1.6.0':
+    resolution: {integrity: sha512-Arp/Q73KCgnKzor/mYxJe7+Ev3d6aO+hdkK18DdILNRANJ+13MuE5GW6b1msPa56Glselr+WIIMIgvWswbGuMg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
-    os: [darwin]
+    os: [android]
 
   '@rolldown/binding-darwin-arm64@1.5.1':
     resolution: {integrity: sha512-rLXMSLD/YiQp+rvjB8lQZXILCLvt1fXTUkHF72tkCo0YaKA4zHD/L3KltDIWybiiFCixlfFeZxcC/wNnTNRzuA==}
@@ -1127,10 +1127,10 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  '@rolldown/binding-darwin-x64@1.4.0':
-    resolution: {integrity: sha512-A12NhHpNYUBQn6zyQ3Di58VvGdcJID2Knd0+fjOiEA9AnOYl/A4D61skc/J/2DNU4XUB6v59ALhuJQwPUFxXXw==}
+  '@rolldown/binding-darwin-arm64@1.6.0':
+    resolution: {integrity: sha512-kUcrlr6013TFzjkM4tcZfPFRERTn2RsGgrOjdxCCPrp1Qnx1DXN3fwAQDAtfO7i2KzpzcnVc90YSeI3/8KHGhQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
+    cpu: [arm64]
     os: [darwin]
 
   '@rolldown/binding-darwin-x64@1.5.1':
@@ -1139,11 +1139,11 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@rolldown/binding-freebsd-x64@1.4.0':
-    resolution: {integrity: sha512-JQEGbCIyh3JiOZwWd4R4AJUSo0g6f4jdsJIkgFizVqw/57rc8j4a3VAw8gJUehSXTH0ZDPSUJWTvuexqZj63lQ==}
+  '@rolldown/binding-darwin-x64@1.6.0':
+    resolution: {integrity: sha512-3yNPT2FTwiEBdkevHdXKtP8a0Q6voIUrSQFPEoljKSPJYEUZybGKkWM1sOxbkpC7MxGKEfx7QjIZN0Fjd1KQWA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
-    os: [freebsd]
+    os: [darwin]
 
   '@rolldown/binding-freebsd-x64@1.5.1':
     resolution: {integrity: sha512-pkyga8EVQe6g6JlPm8Qsx1UQSPKKV56b3FsZi7Gwm6ojrZYgsuxiqLsFlFmTT3yy3IqIJKgG+NHfUwocCtODxg==}
@@ -1151,11 +1151,11 @@ packages:
     cpu: [x64]
     os: [freebsd]
 
-  '@rolldown/binding-linux-arm-gnueabihf@1.4.0':
-    resolution: {integrity: sha512-uIqIOaVL+fXepn9456vCfc6kd1Vej9juCiQHP55tifjtKOvl6k4zVTeEUNcJUHXCSSmDgcTuvMtQU8o9SaDQrQ==}
+  '@rolldown/binding-freebsd-x64@1.6.0':
+    resolution: {integrity: sha512-76kz89+iJAc5BsCB9/l1+uD0/OcTAEs2sfYD5chqZzYI8Ndpt8omRYrh5PkXfx7ZGtdLj/0QAPOSvMEKiTnVYA==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm]
-    os: [linux]
+    cpu: [x64]
+    os: [freebsd]
 
   '@rolldown/binding-linux-arm-gnueabihf@1.5.1':
     resolution: {integrity: sha512-rZmS50ekyXBRBIiVCIV1PJT/JBnaON/5wTHJprgz1vXGo8c+MsFviaR0BV9oveelE+uc1pg3cW/nPBrTAk7lgQ==}
@@ -1163,12 +1163,11 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@rolldown/binding-linux-arm64-gnu@1.4.0':
-    resolution: {integrity: sha512-OLLIjbthXdV25tvt0t/Jg1lOQb3BIIBRd3FwBpIR8w5pLJW5RkWwEEU6izcmh8kTBFOz79MKukqNrt5BNuYLCw==}
+  '@rolldown/binding-linux-arm-gnueabihf@1.6.0':
+    resolution: {integrity: sha512-8cKhSRoBx+lZlsSC2wLmxFYRZTdhFL9i2nbmX7X87yV3q0684LJuV/BGLXfegeLq5UDY4I4aaEiMkx3hRaZhlw==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
+    cpu: [arm]
     os: [linux]
-    libc: [glibc]
 
   '@rolldown/binding-linux-arm64-gnu@1.5.1':
     resolution: {integrity: sha512-vvm+sVfYdnlvOS4dnwQcbb073UofKXT/zKkexXfOpo1JvYfLjQZypfQoKNLCmuft1+T4uvcNvmJKVAPox2gXbQ==}
@@ -1177,12 +1176,12 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-arm64-musl@1.4.0':
-    resolution: {integrity: sha512-m82cq/8eVjEwNHiqY50PWlMUH7H41PJVuj4B5i6oHjRLvst5uelqfE4ssd+pOcRW0bFn4cyzZ50gXimZghlwSg==}
+  '@rolldown/binding-linux-arm64-gnu@1.6.0':
+    resolution: {integrity: sha512-UqQU5+Sb1Pz69Owl0aOWPFy0d1n3HAKM5aVATw2nH3IpoZkfMi96p5vJRtjJxEPfPRaA3v5Kdku1ExbeM7lG0A==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
-    libc: [musl]
+    libc: [glibc]
 
   '@rolldown/binding-linux-arm64-musl@1.5.1':
     resolution: {integrity: sha512-JSgb8j4QgWrgy7jAahyXi9rzDO7NBWVcUsuQXm+D7EDMii26mmUzPgHdEHkHuSioRPMr294zYw6lE7biBM70wQ==}
@@ -1191,12 +1190,12 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@rolldown/binding-linux-ppc64-gnu@1.4.0':
-    resolution: {integrity: sha512-PE0c4F0YSFEu8Ce0QnCoI63gtFQqT2WrJM2PGN3lcR0iXL6CNLMx9h2NrGf4nOWurIvjKBUx8SJ0ol11jNvj+Q==}
+  '@rolldown/binding-linux-arm64-musl@1.6.0':
+    resolution: {integrity: sha512-i1FzHA/zY03Ri01exOVOjfDEGn2agbJFWcVjUdr13dGHfoLk6L4O/sN/3eyBBhtFJkPamKYols5Z2fIFk7GonA==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [ppc64]
+    cpu: [arm64]
     os: [linux]
-    libc: [glibc]
+    libc: [musl]
 
   '@rolldown/binding-linux-ppc64-gnu@1.5.1':
     resolution: {integrity: sha512-czYIoOm19bvWk25s7SANOyC7qVQsOXY53jB9qS2T78cR01JtuK4L0XITSatoc+/35HnigrKFIA/aIhzhm/TvTA==}
@@ -1205,10 +1204,10 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-s390x-gnu@1.4.0':
-    resolution: {integrity: sha512-dZdyz6Jopus+HPoGUnFu+y2zJoBdueWw+WV1B3nOaKi//sUnxp6gjLNYlb/srfPnFR/aSX4n3JbdhclzZgDRDA==}
+  '@rolldown/binding-linux-ppc64-gnu@1.6.0':
+    resolution: {integrity: sha512-2Yj9aJhXZUXjg832eLgdqx1MFqsLWLC0285bJOPDk8xywNaDMqUo+hDhglwDA0/sj25U0RzB7wGZBxbHGWKxug==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [s390x]
+    cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
@@ -1219,10 +1218,10 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-x64-gnu@1.4.0':
-    resolution: {integrity: sha512-ORhO42q6+vHmpu9jns2WB3WoBYGLJLJYqtFJLRow0J+WqdGls0W6WTfYIPS6U0/j4JRzkcdH/KEAi1Pa83mcjQ==}
+  '@rolldown/binding-linux-s390x-gnu@1.6.0':
+    resolution: {integrity: sha512-t3ULUwmiMOnCY/g7FlqGJMbjiNZ0L0JcwD9LKQfo+UOVgC2EYStbptS7E0CkyquNAv1RuVISfLgjkLyNo9KIlw==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
+    cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
@@ -1233,12 +1232,12 @@ packages:
     os: [linux]
     libc: [glibc]
 
-  '@rolldown/binding-linux-x64-musl@1.4.0':
-    resolution: {integrity: sha512-7vfFdVAExGFf2Kh9RDJKtID/M/p/BDohXjWXHonANmFu+cPgYqpTFjsm7KgBkKnBo1LYcz4yTn1QISl+W9GGzw==}
+  '@rolldown/binding-linux-x64-gnu@1.6.0':
+    resolution: {integrity: sha512-Y9Re7e4aVfA/lfgVMbbMb9+D2d4kZzqnIz1EpfM38anIuz2fE1TkJt+143oXY7qvOk+lyVBxljBXWaWRdUZlCg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
-    libc: [musl]
+    libc: [glibc]
 
   '@rolldown/binding-linux-x64-musl@1.5.1':
     resolution: {integrity: sha512-kdjVQjMca17YQINBABfgA8VTjD+T99DEtIqvRfb7RSOuzNu1L0X7SqPJ05uAVkMX9U3TddfWB4dGiBhNwZo1jg==}
@@ -1247,11 +1246,12 @@ packages:
     os: [linux]
     libc: [musl]
 
-  '@rolldown/binding-openharmony-arm64@1.4.0':
-    resolution: {integrity: sha512-xR9cPk5OrPYlvVfbnI9VdomeeGweeuVAlcZ+KepplkhRkmG3+ySWW7tAvdPCfH0qXprZUSYUrK5zeGH8/YsyEw==}
+  '@rolldown/binding-linux-x64-musl@1.6.0':
+    resolution: {integrity: sha512-OxehJv+vK1JmD950aDJ60SdunzRWgXs3CEu0L7TSObEN9KLfK6ivszN2t7U+Yyd5oFK7ltkkfd3IAdio5triJw==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
-    os: [openharmony]
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
 
   '@rolldown/binding-openharmony-arm64@1.5.1':
     resolution: {integrity: sha512-MuRe65OibGqW1SaXKIZHnnVqMYlbXeSWZyHs5eKjCDVtY/iQGNsK8Tuz2DphcZI9XXBKccpEPQXw2tFwoPmgHQ==}
@@ -1259,21 +1259,21 @@ packages:
     cpu: [arm64]
     os: [openharmony]
 
-  '@rolldown/binding-wasm32-wasi@1.4.0':
-    resolution: {integrity: sha512-Bi7qc/VJz4duyeXTJ1nI0HO/D+maonNcInrCFx3llXWWVJvZWRWpWUPNnGcdmf9X+cZtX0vJaFWC7dVUKFGpvw==}
-    engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
-    cpu: [wasm32]
+  '@rolldown/binding-openharmony-arm64@1.6.0':
+    resolution: {integrity: sha512-RaxEZO6i52uiwpySyPtHtt+5piyxCGuK+3wKiR79rYpEa8S0/4ckQ4589m8yhRZuRWuZo8JsmfhT/LDF8GbLCA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [openharmony]
 
   '@rolldown/binding-wasm32-wasi@1.5.1':
     resolution: {integrity: sha512-Uo9BtMJVVStHrMSkvo2Q2vzPt5lfpUyQe1QYP9qBQhJP2uYmJNrCY+uZjoc79qSJS3b7zDZKgXAWjS0nbqrQqg==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
     cpu: [wasm32]
 
-  '@rolldown/binding-win32-arm64-msvc@1.4.0':
-    resolution: {integrity: sha512-/MMbq8Mi+juPmbS28EBuGF9ehP3iN2ExyxuZFae8msWHV0bOsxGD4/9GS/awOTy351CakTPUMBWRHFXdKYjFgw==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [arm64]
-    os: [win32]
+  '@rolldown/binding-wasm32-wasi@1.6.0':
+    resolution: {integrity: sha512-YNbCfRtylAMEQkflmrQoUXmkmJ1lURu/Fm7SWHw3Pb3ZRhnFiOc4Ma+57/qHGF2tiQfOW/3J7gUk6xHpzw1Maw==}
+    engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
+    cpu: [wasm32]
 
   '@rolldown/binding-win32-arm64-msvc@1.5.1':
     resolution: {integrity: sha512-69FF2FOqQQRH/HOyqBmhYrjc9bm4nJC78xT4dd+CBtulJR7Srzo1wDAzonfR3aPR9F1BMINQPI4ktAZ9genu7A==}
@@ -1281,14 +1281,20 @@ packages:
     cpu: [arm64]
     os: [win32]
 
-  '@rolldown/binding-win32-x64-msvc@1.4.0':
-    resolution: {integrity: sha512-5o9rlhYacTJjg6lmW/FxDNzVUhXja0OIsEZ0eexT5aauCaFlWu4bv5zCt2ZcXq3Wq2C6RWSEHjBemldmwIOj4A==}
+  '@rolldown/binding-win32-arm64-msvc@1.6.0':
+    resolution: {integrity: sha512-8sFFBSzh/1HOH31mK2lvjVKsWB/nWS8SpxV/WmaJEsvhr2xQ4umPknatY2vDVPlq/L8om65dGZyRDlnz5gwD1Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
-    cpu: [x64]
+    cpu: [arm64]
     os: [win32]
 
   '@rolldown/binding-win32-x64-msvc@1.5.1':
     resolution: {integrity: sha512-I2xXFSIQL7tWyHfSSlDvzPH/wi9dF4vUNtMjKwQHQxCenDcRKeOjPNquunqPk6hbHDMkMp5nsz3laQ6WXU0Kig==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [win32]
+
+  '@rolldown/binding-win32-x64-msvc@1.6.0':
+    resolution: {integrity: sha512-LQWydeQypYkdXkFeOVqhzvqajAsiVGaUdwOSa4lojwYv17SNCpelIPhLeTiZt3suqe8SEk1toilbAw77g3pRAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
@@ -1618,6 +1624,16 @@ packages:
   '@vue/shared@3.5.47':
     resolution: {integrity: sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q==}
 
+  acorn-jsx@5.3.2:
+    resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
+    peerDependencies:
+      acorn: ^6.0.0 || ^7.0.0 || ^8.0.0
+
+  acorn@8.19.2:
+    resolution: {integrity: sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA==}
+    engines: {node: '>=0.4.0'}
+    hasBin: true
+
   am-i-vibing@0.5.0:
     resolution: {integrity: sha512-KLcsDhqf1XRrJmJr+9I/C0EX2K+sGrAGZFgkmd84c8TJO9zJBu+/kFInjazu1KfJWFhWDKdRWkpBzEs7s35DVA==}
     hasBin: true
@@ -1635,8 +1651,8 @@ packages:
     peerDependencies:
       astro: ^4.0.0-beta || ^5.0.0-beta || ^3.3.0 || ^6.0.0-beta || ^7.0.0
 
-  astro@7.5.2:
-    resolution: {integrity: sha512-LqQvANKB4lwqc3mJc45R5flT/8P0djALYpJoZTnmb+8SNDgJHkvhB4NeMSjESDy3Pnk4T0LcshjbFYHcnst62g==}
+  astro@7.5.3:
+    resolution: {integrity: sha512-R1V4+xE3ktJz8q1Tq8237oboYMC28Fh38t0pUx/A7NycT7e+GiAqh77aKHD2NzmG89UqgXYXbAz/cN0JSsraaA==}
     engines: {node: '>=22.23.4', npm: '>=9.6.5', pnpm: '>=7.1.0'}
     hasBin: true
     peerDependencies:
@@ -1859,6 +1875,12 @@ packages:
     peerDependenciesMeta:
       '@typescript-eslint/types':
         optional: true
+
+  estree-util-is-identifier-name@3.0.0:
+    resolution: {integrity: sha512-hFtqIDZTIUZ9BXLb8y4pYGyk6+wekIivNVTcmvk8NoOh+VeRn5y6cEHzbURrWbfp1fIqdVipilzj+lfaadNZmg==}
+
+  estree-util-visit@2.0.0:
+    resolution: {integrity: sha512-m5KgiH85xAhhW8Wta0vShLcUvOsh3LLPI2YVwcbio1l7E09NTLL1EyMZFM1OyWowoH0skScNbhOPl4kcBgzTww==}
 
   estree-walker@2.0.2:
     resolution: {integrity: sha512-Rfkk/Mp/DL7JVje3u18FxFujQlTNR2q6QfMSMB7AvCBx91NGj/ba3kCfza0f6dVDbw7YlRf/nDrn7pQrCCyQ/w==}
@@ -2201,6 +2223,18 @@ packages:
   mdast-util-math@3.0.0:
     resolution: {integrity: sha512-Tl9GBNeG/AhJnQM221bJR2HPvLOSnLE/T9cJI9tlc6zwQk2nPk/4f0cHkOdEixQPC/j8UtKDdITswvLAy1OZ1w==}
 
+  mdast-util-mdx-expression@2.0.1:
+    resolution: {integrity: sha512-J6f+9hUp+ldTZqKRSg7Vw5V6MqjATc+3E4gf3CFNcuZNWD8XdyI6zQ8GqH7f8169MM6P7hMBRDVGnn7oHB9kXQ==}
+
+  mdast-util-mdx-jsx@3.2.2:
+    resolution: {integrity: sha512-/0FHaZMv2fSjIL3z/NYmXnQTSdzYyamPpI1BXpSCngTUqpSvMNIlERa26ABz+Z6UFQbrh3I5Yhzp448WZsPfMA==}
+
+  mdast-util-mdx@3.0.0:
+    resolution: {integrity: sha512-JfbYLAW7XnYTTbUsmpu0kdBUVe+yKVJZBItEjwyYJiDJuZ9w4eeaqks4HQO+R7objWgS2ymV60GYpI14Ug554w==}
+
+  mdast-util-mdxjs-esm@2.0.1:
+    resolution: {integrity: sha512-EcmOpxsZ96CvlP03NghtH1EsLtr0n9Tm4lPUJUBccV9RwUOneqSycg19n5HGzCf+10LozMRSObtVr3ee1WoHtg==}
+
   mdast-util-phrasing@4.1.0:
     resolution: {integrity: sha512-TqICwyvJJpBwvGAMZjj4J2n0X8QWp21b9l0o7eXyVJ25YNWYbJDVIyD1bZXE6WtV6RmKJVYmQAKWa0zWOABz2w==}
 
@@ -2277,11 +2311,29 @@ packages:
   micromark-extension-math@3.1.0:
     resolution: {integrity: sha512-lvEqd+fHjATVs+2v/8kg9i5Q0AP2k85H0WUOwpIVvUML8BapsMvh1XAogmQjOCsLpoKRCVQqEkQBB3NhVBcsOg==}
 
+  micromark-extension-mdx-expression@3.0.1:
+    resolution: {integrity: sha512-dD/ADLJ1AeMvSAKBwO22zG22N4ybhe7kFIZ3LsDI0GlsNr2A3KYxb0LdC1u5rj4Nw+CHKY0RVdnHX8vj8ejm4Q==}
+
+  micromark-extension-mdx-jsx@3.0.2:
+    resolution: {integrity: sha512-e5+q1DjMh62LZAJOnDraSSbDMvGJ8x3cbjygy2qFEi7HCeUT4BDKCvMozPozcD6WmOt6sVvYDNBKhFSz3kjOVQ==}
+
+  micromark-extension-mdx-md@2.0.0:
+    resolution: {integrity: sha512-EpAiszsB3blw4Rpba7xTOUptcFeBFi+6PY8VnJ2hhimH+vCQDirWgsMpz7w1XcZE7LVrSAUGb9VJpG9ghlYvYQ==}
+
+  micromark-extension-mdxjs-esm@3.0.0:
+    resolution: {integrity: sha512-DJFl4ZqkErRpq/dAPyeWp15tGrcrrJho1hKK5uBS70BCtfrIFg81sqcTVu3Ta+KD1Tk5vAtBNElWxtAa+m8K9A==}
+
+  micromark-extension-mdxjs@3.0.0:
+    resolution: {integrity: sha512-A873fJfhnJ2siZyUrJ31l34Uqwy4xIFmvPY1oj+Ean5PHcPBYzEsvqvWGaWcfEIr11O5Dlw3p2y0tZWpKHDejQ==}
+
   micromark-factory-destination@2.0.1:
     resolution: {integrity: sha512-Xe6rDdJlkmbFRExpTOmRj9N3MaWmbAgdpSrBQvCFqhezUn4AHqJHbaEnfbVYYiexVSs//tqOdY/DxhjdCiJnIA==}
 
   micromark-factory-label@2.0.1:
     resolution: {integrity: sha512-VFMekyQExqIW7xIChcXn4ok29YE3rnuyveW3wZQWWqF4Nv9Wk5rgJ99KzPvHjkmPXF93FXIbBp6YdW3t71/7Vg==}
+
+  micromark-factory-mdx-expression@2.0.3:
+    resolution: {integrity: sha512-kQnEtA3vzucU2BkrIa8/VaSAsP+EJ3CKOvhMuJgOEGg9KDC6OAY6nSnNDVRiVNRqj7Y4SlSzcStaH/5jge8JdQ==}
 
   micromark-factory-space@2.1.0:
     resolution: {integrity: sha512-fS8hnLIjnjvdQIj39Geug8wWsR0HrYZ43KShKxNfwT7t2LOHo/LbWZEzEaSOjwtjdCsjoE6syHhonEzW0zv0+Q==}
@@ -2315,6 +2367,9 @@ packages:
 
   micromark-util-encode@2.0.1:
     resolution: {integrity: sha512-c3cVx2y4KqUnwopcO9b/SCdo2O67LwJJ/UyqGfbigahfegL9myoEFoDYZgkT7f36T0bLrM9hZTAaAyH+PCAXjw==}
+
+  micromark-util-events-to-acorn@2.0.3:
+    resolution: {integrity: sha512-jmsiEIiZ1n7X1Rr5k8wVExBQCg5jy4UXVADItHmNk1zkwEVhBuIUKRu3fqv+hs4nxLISi2DQGlqIOGiFxgbfHg==}
 
   micromark-util-html-tag-name@2.0.1:
     resolution: {integrity: sha512-2cNEiYDhCWKI+Gs9T0Tiysk136SnR13hhO8yW6BGNyhOC4qYFnwF1nKfD3HFAIXA5c45RrIG1ub11GiXeYd1xA==}
@@ -2439,13 +2494,13 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  playwright-core@1.66.0:
-    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.66.0:
-    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -2573,6 +2628,9 @@ packages:
   remark-math@6.0.0:
     resolution: {integrity: sha512-MMqgnP74Igy+S3WwnhQ7kqGlEerTETXMvJhrUzDikVZ2/uogJCb+WHUg97hK9/jcfc0dkD73s3LN8zU49cTEtA==}
 
+  remark-mdx@3.1.1:
+    resolution: {integrity: sha512-Pjj2IYlUY3+D8x00UJsIOg5BEvfMyeI+2uLPn9VO9Wg4MEtN/VTIq2NEJQfde9PnX15KgtHyl9S0BcTnWrIuWg==}
+
   remark-parse@11.0.0:
     resolution: {integrity: sha512-FCxlKLNGknS5ba/1lmpYijMUzX2esxW5xQqjWxw2eHFfS2MSdaHVINFmhjo+qN1WhZhNimq0dZATN9pH0IDrpA==}
 
@@ -2588,13 +2646,13 @@ packages:
   retext-smartypants@6.2.0:
     resolution: {integrity: sha512-kk0jOU7+zGv//kfjXEBjdIryL1Acl4i9XNkHxtM7Tm5lFiCog576fjNC9hjoR7LTKQ0DsPWy09JummSsH1uqfQ==}
 
-  rolldown@1.4.0:
-    resolution: {integrity: sha512-Ta8smLdthVphb6Zmlyv4YisqDiIYDEbBq1YredOKKeZ2BiA20iQNdXH2Ox6k8y0g+sqH3JOu46rvnaU2MmO8nQ==}
+  rolldown@1.5.1:
+    resolution: {integrity: sha512-KWyt0TfYKmhdnGQk1+fXT2KWrH6bwdBL3hbUk4or2hA5NO3pVaKSY4905CwzntZi1pXIp9tcKNazviqlm0JAwQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
-  rolldown@1.5.1:
-    resolution: {integrity: sha512-KWyt0TfYKmhdnGQk1+fXT2KWrH6bwdBL3hbUk4or2hA5NO3pVaKSY4905CwzntZi1pXIp9tcKNazviqlm0JAwQ==}
+  rolldown@1.6.0:
+    resolution: {integrity: sha512-H0C5vEUKNnSf+RE2ZAx4VHMOX8taWVXwTaQTXVvluKxJyew/IBeyK+WzAIobk4CkV7RGkxb43SVnggpsk4O3MQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -2732,6 +2790,9 @@ packages:
   unist-util-is@6.0.1:
     resolution: {integrity: sha512-LsiILbtBETkDz8I9p1dQ0uyRUWuaQzd/cuEeS1hoRSyW5E5XGmTzlwY1OrNzzakGowI9Dr/I8HVaw4hTtnxy8g==}
 
+  unist-util-position-from-estree@2.0.0:
+    resolution: {integrity: sha512-KaFVRjoqLyF6YXCbVLNad/eS4+OfPQQn2yOd7zF/h5T/CSL2v8NpN6a5TPvtbXthAGw5nG+PuTtq+DdIZr+cRQ==}
+
   unist-util-position@5.0.0:
     resolution: {integrity: sha512-fucsC7HjXvkB5R3kTCO7kUjRdrS0BJt3M/FPxmHMBOm8JQi2BsHAHFsy27E0EolP8rp0NzXsJ+jNPyDWvOJZPA==}
 
@@ -2832,8 +2893,8 @@ packages:
   vfile@6.0.3:
     resolution: {integrity: sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q==}
 
-  vite@8.4.4:
-    resolution: {integrity: sha512-UTXAyqEBRcwJNo562rfFirbxBDHRJg7RbYGBdSDsBp+UyZQqc3aOX39Mi0ga4gPT8T0/9w8lMTaDC/RTaJO+RQ==}
+  vite@8.4.6:
+    resolution: {integrity: sha512-b1z0zEJbkB03Zew5iB1JBhEDjfukt/W8pSMyfe+nkXt6H5Etws8QMNrupnu2+sbvy8zwHmW7He47DrYXSgpdAw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -2993,6 +3054,17 @@ snapshots:
       unified: 11.0.5
       yaml: 2.9.1
 
+  '@astrojs/internal-helpers@0.14.1':
+    dependencies:
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      picomatch: 4.0.7
+      retext-smartypants: 6.2.0
+      shiki: 4.6.1
+      smol-toml: 1.9.1
+      unified: 11.0.5
+      yaml: 2.9.1
+
   '@astrojs/markdown-satteri@0.4.10':
     dependencies:
       '@astrojs/internal-helpers': 0.13.3
@@ -3000,25 +3072,25 @@ snapshots:
       github-slugger: 2.0.0
       satteri: 0.11.7
 
-  '@astrojs/markdown-satteri@0.5.0':
+  '@astrojs/markdown-satteri@0.5.1':
     dependencies:
-      '@astrojs/internal-helpers': 0.14.0
+      '@astrojs/internal-helpers': 0.14.1
       '@astrojs/prism': 4.1.2
       github-slugger: 2.0.0
       satteri: 0.11.7
 
-  '@astrojs/mdx@8.2.0(@astrojs/markdown-satteri@0.4.10)(astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))':
+  '@astrojs/mdx@8.2.0(@astrojs/markdown-satteri@0.4.10)(astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))':
     dependencies:
       '@astrojs/internal-helpers': 0.14.0
       '@astrojs/markdown-satteri': 0.4.10
-      astro: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+      astro: 7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
       es-module-lexer: 3.0.6
 
   '@astrojs/prism@4.1.2':
     dependencies:
       prismjs: 1.30.0
 
-  '@astrojs/runtime@0.1.4':
+  '@astrojs/runtime@0.1.5':
     dependencies:
       '@oslojs/encoding': 1.1.0
       clsx: 2.1.1
@@ -3028,16 +3100,16 @@ snapshots:
       sitemap: 10.0.0
       zod: 4.6.7
 
-  '@astrojs/starlight@0.43.3(astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(supports-color@7.2.0)(typescript@7.1.2)':
+  '@astrojs/starlight@0.43.4(astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))(supports-color@7.2.0)(typescript@7.1.2)':
     dependencies:
       '@astrojs/markdown-satteri': 0.4.10
-      '@astrojs/mdx': 8.2.0(@astrojs/markdown-satteri@0.4.10)(astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
+      '@astrojs/mdx': 8.2.0(@astrojs/markdown-satteri@0.4.10)(astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
       '@astrojs/sitemap': 3.7.8
       '@pagefind/default-ui': 1.6.0
       '@types/hast': 3.0.5
       '@types/mdast': 4.0.4
-      astro: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
-      astro-expressive-code: 0.44.4(astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
+      astro: 7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+      astro-expressive-code: 0.44.4(astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
       bcp-47: 2.1.2
       hast-util-format: 1.1.0
       hast-util-select: 6.0.5
@@ -3068,17 +3140,17 @@ snapshots:
       is-docker: 4.0.0
       package-manager-detector: 1.10.0
 
-  '@astrojs/vite-plugin-astro@0.1.6(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))':
+  '@astrojs/vite-plugin-astro@0.1.8(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))':
     dependencies:
       '@astrojs/compiler-rs': 0.6.0
-      '@astrojs/internal-helpers': 0.14.0
-      '@astrojs/runtime': 0.1.4
+      '@astrojs/internal-helpers': 0.14.1
+      '@astrojs/runtime': 0.1.5
       common-ancestor-path: 2.0.0
       devalue: 6.0.4
       magic-string: 1.5.1
-      rolldown: 1.4.0
+      rolldown: 1.5.1
       smol-toml: 1.9.1
-      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
       zod: 4.6.7
     transitivePeerDependencies:
       - '@typescript-eslint/types'
@@ -3926,22 +3998,22 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@milkdown/components@7.25.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)':
+  '@milkdown/components@7.26.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)':
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
       '@codemirror/view': 6.44.3
       '@floating-ui/dom': 1.8.0
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/plugin-diff': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-tooltip': 7.25.0(supports-color@7.2.0)
-      '@milkdown/preset-commonmark': 7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@milkdown/preset-gfm': 7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/plugin-diff': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-tooltip': 7.26.1(supports-color@7.2.0)
+      '@milkdown/preset-commonmark': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/preset-gfm': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
       '@types/lodash-es': 4.17.12
       clsx: 2.1.1
       dompurify: 3.5.1
@@ -3956,19 +4028,19 @@ snapshots:
       - supports-color
       - typescript
 
-  '@milkdown/core@7.25.0(supports-color@7.2.0)':
+  '@milkdown/core@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
       remark-parse: 11.0.0(supports-color@7.2.0)
       remark-stringify: 11.0.0
       unified: 11.0.5
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/crepe@7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(supports-color@7.2.0)(typescript@7.1.2)':
+  '@milkdown/crepe@7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.4)(supports-color@7.2.0)(typescript@7.1.2)':
     dependencies:
       '@codemirror/commands': 6.11.2
       '@codemirror/language': 6.13.1
@@ -3976,7 +4048,8 @@ snapshots:
       '@codemirror/state': 6.7.6
       '@codemirror/theme-one-dark': 6.1.3
       '@codemirror/view': 6.44.3
-      '@milkdown/kit': 7.25.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)
+      '@floating-ui/dom': 1.8.0
+      '@milkdown/kit': 7.26.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)
       clsx: 2.1.1
       codemirror: 6.0.2
       dompurify: 3.5.1
@@ -3995,35 +4068,36 @@ snapshots:
       - supports-color
       - typescript
 
-  '@milkdown/ctx@7.25.0':
+  '@milkdown/ctx@7.26.1':
     dependencies:
-      '@milkdown/exception': 7.25.0
+      '@milkdown/exception': 7.26.1
 
-  '@milkdown/exception@7.25.0': {}
+  '@milkdown/exception@7.26.1': {}
 
-  '@milkdown/kit@7.25.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)':
+  '@milkdown/kit@7.26.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)':
     dependencies:
-      '@milkdown/components': 7.25.0(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/plugin-block': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-clipboard': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-cursor': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-diff': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-history': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-indent': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-listener': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-slash': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-streaming': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-tooltip': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-trailing': 7.25.0(supports-color@7.2.0)
-      '@milkdown/plugin-upload': 7.25.0(supports-color@7.2.0)
-      '@milkdown/preset-commonmark': 7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@milkdown/preset-gfm': 7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/components': 7.26.1(@codemirror/language@6.13.1)(@codemirror/state@6.7.6)(@codemirror/view@6.44.3)(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)(typescript@7.1.2)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/plugin-block': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-clipboard': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-cursor': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-diff': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-history': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-indent': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-listener': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-mdx': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/plugin-slash': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-streaming': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-tooltip': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-trailing': 7.26.1(supports-color@7.2.0)
+      '@milkdown/plugin-upload': 7.26.1(supports-color@7.2.0)
+      '@milkdown/preset-commonmark': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/preset-gfm': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - '@codemirror/language'
       - '@codemirror/state'
@@ -4034,131 +4108,145 @@ snapshots:
       - supports-color
       - typescript
 
-  '@milkdown/plugin-block@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-block@7.26.1(supports-color@7.2.0)':
     dependencies:
       '@floating-ui/dom': 1.8.0
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
-      '@types/lodash-es': 4.17.12
-      lodash-es: 4.18.1
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-clipboard@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-clipboard@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-cursor@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-cursor@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
       prosemirror-drop-indicator: 0.1.4
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-diff@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-diff@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-history@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-history@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-indent@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-indent@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-listener@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-listener@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
       '@types/lodash-es': 4.17.12
       lodash-es: 4.18.1
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-slash@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-mdx@7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
+    dependencies:
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/preset-commonmark': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
+      remark-mdx: 3.1.1(supports-color@7.2.0)
+      unist-util-visit-parents: 6.1.0
+    transitivePeerDependencies:
+      - '@types/mdast'
+      - micromark
+      - micromark-util-types
+      - supports-color
+
+  '@milkdown/plugin-slash@7.26.1(supports-color@7.2.0)':
     dependencies:
       '@floating-ui/dom': 1.8.0
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
       '@types/lodash-es': 4.17.12
       lodash-es: 4.18.1
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-streaming@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-streaming@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/plugin-diff': 7.25.0(supports-color@7.2.0)
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/plugin-diff': 7.26.1(supports-color@7.2.0)
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-tooltip@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-tooltip@7.26.1(supports-color@7.2.0)':
     dependencies:
       '@floating-ui/dom': 1.8.0
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
       '@types/lodash-es': 4.17.12
       lodash-es: 4.18.1
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-trailing@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-trailing@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/plugin-upload@7.25.0(supports-color@7.2.0)':
+  '@milkdown/plugin-upload@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/preset-commonmark@7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@milkdown/preset-commonmark@7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
       mdast-util-to-markdown: 2.2.6
       mdast-util-to-markdown-cjk-friendly: 1.0.2(@types/mdast@4.0.4)(micromark-util-types@2.0.3)
@@ -4172,15 +4260,15 @@ snapshots:
       - micromark-util-types
       - supports-color
 
-  '@milkdown/preset-gfm@7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@milkdown/preset-gfm@7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/preset-commonmark': 7.25.0(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
-      '@milkdown/utils': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/preset-commonmark': 7.26.1(@types/mdast@4.0.4)(micromark-util-types@2.0.3)(micromark@4.0.3(supports-color@7.2.0))(supports-color@7.2.0)
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
+      '@milkdown/utils': 7.26.1(supports-color@7.2.0)
       prosemirror-safari-ime-span: 1.0.4
       remark-gfm: 4.0.1(supports-color@7.2.0)
     transitivePeerDependencies:
@@ -4189,9 +4277,9 @@ snapshots:
       - micromark-util-types
       - supports-color
 
-  '@milkdown/prose@7.25.0':
+  '@milkdown/prose@7.26.1':
     dependencies:
-      '@milkdown/exception': 7.25.0
+      '@milkdown/exception': 7.26.1
       prosemirror-changeset: 2.4.7
       prosemirror-commands: 1.7.2
       prosemirror-dropcursor: 1.8.4
@@ -4206,10 +4294,10 @@ snapshots:
       prosemirror-transform: 1.13.0
       prosemirror-view: 1.44.4
 
-  '@milkdown/transformer@7.25.0(supports-color@7.2.0)':
+  '@milkdown/transformer@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/exception': 7.25.0
-      '@milkdown/prose': 7.25.0
+      '@milkdown/exception': 7.26.1
+      '@milkdown/prose': 7.26.1
       mdast-util-phrasing: 4.1.0
       mdast-util-to-markdown: 2.2.6
       remark: 15.0.1(supports-color@7.2.0)
@@ -4217,13 +4305,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@milkdown/utils@7.25.0(supports-color@7.2.0)':
+  '@milkdown/utils@7.26.1(supports-color@7.2.0)':
     dependencies:
-      '@milkdown/core': 7.25.0(supports-color@7.2.0)
-      '@milkdown/ctx': 7.25.0
-      '@milkdown/exception': 7.25.0
-      '@milkdown/prose': 7.25.0
-      '@milkdown/transformer': 7.25.0(supports-color@7.2.0)
+      '@milkdown/core': 7.26.1(supports-color@7.2.0)
+      '@milkdown/ctx': 7.26.1
+      '@milkdown/exception': 7.26.1
+      '@milkdown/prose': 7.26.1
+      '@milkdown/transformer': 7.26.1(supports-color@7.2.0)
       nanoid: 6.0.2
     transitivePeerDependencies:
       - supports-color
@@ -4246,9 +4334,9 @@ snapshots:
 
   '@oslojs/encoding@1.1.0': {}
 
-  '@oxc-project/types@0.161.0': {}
-
   '@oxc-project/types@0.163.0': {}
+
+  '@oxc-project/types@0.164.0': {}
 
   '@pagefind/darwin-arm64@1.6.0':
     optional: true
@@ -4273,91 +4361,86 @@ snapshots:
   '@pagefind/windows-x64@1.6.0':
     optional: true
 
-  '@playwright/test@1.66.0':
+  '@playwright/test@1.66.1':
     dependencies:
-      playwright: 1.66.0
-
-  '@rolldown/binding-android-arm-eabi@1.4.0':
-    optional: true
+      playwright: 1.66.1
 
   '@rolldown/binding-android-arm-eabi@1.5.1':
     optional: true
 
-  '@rolldown/binding-android-arm64@1.4.0':
+  '@rolldown/binding-android-arm-eabi@1.6.0':
     optional: true
 
   '@rolldown/binding-android-arm64@1.5.1':
     optional: true
 
-  '@rolldown/binding-darwin-arm64@1.4.0':
+  '@rolldown/binding-android-arm64@1.6.0':
     optional: true
 
   '@rolldown/binding-darwin-arm64@1.5.1':
     optional: true
 
-  '@rolldown/binding-darwin-x64@1.4.0':
+  '@rolldown/binding-darwin-arm64@1.6.0':
     optional: true
 
   '@rolldown/binding-darwin-x64@1.5.1':
     optional: true
 
-  '@rolldown/binding-freebsd-x64@1.4.0':
+  '@rolldown/binding-darwin-x64@1.6.0':
     optional: true
 
   '@rolldown/binding-freebsd-x64@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-arm-gnueabihf@1.4.0':
+  '@rolldown/binding-freebsd-x64@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-arm-gnueabihf@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-arm64-gnu@1.4.0':
+  '@rolldown/binding-linux-arm-gnueabihf@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-arm64-gnu@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-arm64-musl@1.4.0':
+  '@rolldown/binding-linux-arm64-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-arm64-musl@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-ppc64-gnu@1.4.0':
+  '@rolldown/binding-linux-arm64-musl@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-ppc64-gnu@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-s390x-gnu@1.4.0':
+  '@rolldown/binding-linux-ppc64-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-s390x-gnu@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-x64-gnu@1.4.0':
+  '@rolldown/binding-linux-s390x-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-x64-gnu@1.5.1':
     optional: true
 
-  '@rolldown/binding-linux-x64-musl@1.4.0':
+  '@rolldown/binding-linux-x64-gnu@1.6.0':
     optional: true
 
   '@rolldown/binding-linux-x64-musl@1.5.1':
     optional: true
 
-  '@rolldown/binding-openharmony-arm64@1.4.0':
+  '@rolldown/binding-linux-x64-musl@1.6.0':
     optional: true
 
   '@rolldown/binding-openharmony-arm64@1.5.1':
     optional: true
 
-  '@rolldown/binding-wasm32-wasi@1.4.0':
-    dependencies:
-      '@oxc-project/types': 0.161.0
+  '@rolldown/binding-openharmony-arm64@1.6.0':
     optional: true
 
   '@rolldown/binding-wasm32-wasi@1.5.1':
@@ -4365,16 +4448,21 @@ snapshots:
       '@oxc-project/types': 0.163.0
     optional: true
 
-  '@rolldown/binding-win32-arm64-msvc@1.4.0':
+  '@rolldown/binding-wasm32-wasi@1.6.0':
+    dependencies:
+      '@oxc-project/types': 0.164.0
     optional: true
 
   '@rolldown/binding-win32-arm64-msvc@1.5.1':
     optional: true
 
-  '@rolldown/binding-win32-x64-msvc@1.4.0':
+  '@rolldown/binding-win32-arm64-msvc@1.6.0':
     optional: true
 
   '@rolldown/binding-win32-x64-msvc@1.5.1':
+    optional: true
+
+  '@rolldown/binding-win32-x64-msvc@1.6.0':
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
@@ -4595,7 +4683,7 @@ snapshots:
 
   '@vue/compiler-core@3.5.47':
     dependencies:
-      '@babel/parser': 7.29.19
+      '@babel/parser': 7.29.20
       '@vue/shared': 3.5.47
       entities: 7.0.1
       estree-walker: 2.0.2
@@ -4608,7 +4696,7 @@ snapshots:
 
   '@vue/compiler-sfc@3.5.47':
     dependencies:
-      '@babel/parser': 7.29.19
+      '@babel/parser': 7.29.20
       '@vue/compiler-core': 3.5.47
       '@vue/compiler-dom': 3.5.47
       '@vue/compiler-ssr': 3.5.47
@@ -4647,6 +4735,12 @@ snapshots:
 
   '@vue/shared@3.5.47': {}
 
+  acorn-jsx@5.3.2(acorn@8.19.2):
+    dependencies:
+      acorn: 8.19.2
+
+  acorn@8.19.2: {}
+
   am-i-vibing@0.5.0:
     dependencies:
       process-ancestry: 0.1.0
@@ -4658,20 +4752,20 @@ snapshots:
 
   aria-query@5.3.2: {}
 
-  astro-expressive-code@0.44.4(astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)):
+  astro-expressive-code@0.44.4(astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)):
     dependencies:
-      astro: 7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+      astro: 7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
       rehype-expressive-code: 0.44.4
       url-extras: 0.1.0
 
-  astro@7.5.2(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1):
+  astro@7.5.3(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1):
     dependencies:
       '@astrojs/compiler-rs': 0.6.0
-      '@astrojs/internal-helpers': 0.14.0
-      '@astrojs/markdown-satteri': 0.5.0
-      '@astrojs/runtime': 0.1.4
+      '@astrojs/internal-helpers': 0.14.1
+      '@astrojs/markdown-satteri': 0.5.1
+      '@astrojs/runtime': 0.1.5
       '@astrojs/telemetry': 3.4.2
-      '@astrojs/vite-plugin-astro': 0.1.6(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
+      '@astrojs/vite-plugin-astro': 0.1.8(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
       '@capsizecss/unpack': 4.0.1
       '@clack/prompts': 1.9.0
       '@oslojs/encoding': 1.1.0
@@ -4714,8 +4808,8 @@ snapshots:
       unifont: 1.1.0
       unstorage: 1.17.6
       verkit: 0.5.0
-      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
-      vitefu: 1.1.4(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+      vitefu: 1.1.4(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1))
       xxhash-wasm: 1.1.0
       zod: 4.6.7
     optionalDependencies:
@@ -4955,6 +5049,13 @@ snapshots:
   esrap@2.4.2:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  estree-util-is-identifier-name@3.0.0: {}
+
+  estree-util-visit@2.0.0:
+    dependencies:
+      '@types/estree-jsx': 1.0.5
+      '@types/unist': 3.0.3
 
   estree-walker@2.0.2: {}
 
@@ -5387,6 +5488,55 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  mdast-util-mdx-expression@2.0.1(supports-color@7.2.0):
+    dependencies:
+      '@types/estree-jsx': 1.0.5
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      devlop: 1.1.0
+      mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
+      mdast-util-to-markdown: 2.2.6
+    transitivePeerDependencies:
+      - supports-color
+
+  mdast-util-mdx-jsx@3.2.2(supports-color@7.2.0):
+    dependencies:
+      '@types/estree-jsx': 1.0.5
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      '@types/unist': 3.0.3
+      ccount: 2.0.1
+      devlop: 1.1.0
+      mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
+      mdast-util-to-markdown: 2.2.6
+      parse-entities: 4.0.2
+      stringify-entities: 4.0.5
+      unist-util-stringify-position: 4.0.0
+      vfile-message: 4.0.4
+    transitivePeerDependencies:
+      - supports-color
+
+  mdast-util-mdx@3.0.0(supports-color@7.2.0):
+    dependencies:
+      mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
+      mdast-util-mdx-expression: 2.0.1(supports-color@7.2.0)
+      mdast-util-mdx-jsx: 3.2.2(supports-color@7.2.0)
+      mdast-util-mdxjs-esm: 2.0.1(supports-color@7.2.0)
+      mdast-util-to-markdown: 2.2.6
+    transitivePeerDependencies:
+      - supports-color
+
+  mdast-util-mdxjs-esm@2.0.1(supports-color@7.2.0):
+    dependencies:
+      '@types/estree-jsx': 1.0.5
+      '@types/hast': 3.0.5
+      '@types/mdast': 4.0.4
+      devlop: 1.1.0
+      mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
+      mdast-util-to-markdown: 2.2.6
+    transitivePeerDependencies:
+      - supports-color
+
   mdast-util-phrasing@4.1.0:
     dependencies:
       '@types/mdast': 4.0.4
@@ -5555,6 +5705,57 @@ snapshots:
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.3
 
+  micromark-extension-mdx-expression@3.0.1:
+    dependencies:
+      '@types/estree': 1.0.11
+      devlop: 1.1.0
+      micromark-factory-mdx-expression: 2.0.3
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-events-to-acorn: 2.0.3
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+
+  micromark-extension-mdx-jsx@3.0.2:
+    dependencies:
+      '@types/estree': 1.0.11
+      devlop: 1.1.0
+      estree-util-is-identifier-name: 3.0.0
+      micromark-factory-mdx-expression: 2.0.3
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-events-to-acorn: 2.0.3
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+      vfile-message: 4.0.4
+
+  micromark-extension-mdx-md@2.0.0:
+    dependencies:
+      micromark-util-types: 2.0.3
+
+  micromark-extension-mdxjs-esm@3.0.0:
+    dependencies:
+      '@types/estree': 1.0.11
+      devlop: 1.1.0
+      micromark-core-commonmark: 2.0.4
+      micromark-util-character: 2.1.1
+      micromark-util-events-to-acorn: 2.0.3
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+      unist-util-position-from-estree: 2.0.0
+      vfile-message: 4.0.4
+
+  micromark-extension-mdxjs@3.0.0:
+    dependencies:
+      acorn: 8.19.2
+      acorn-jsx: 5.3.2(acorn@8.19.2)
+      micromark-extension-mdx-expression: 3.0.1
+      micromark-extension-mdx-jsx: 3.0.2
+      micromark-extension-mdx-md: 2.0.0
+      micromark-extension-mdxjs-esm: 3.0.0
+      micromark-util-combine-extensions: 2.0.1
+      micromark-util-types: 2.0.3
+
   micromark-factory-destination@2.0.1:
     dependencies:
       micromark-util-character: 2.1.1
@@ -5567,6 +5768,18 @@ snapshots:
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.3
+
+  micromark-factory-mdx-expression@2.0.3:
+    dependencies:
+      '@types/estree': 1.0.11
+      devlop: 1.1.0
+      micromark-factory-space: 2.1.0
+      micromark-util-character: 2.1.1
+      micromark-util-events-to-acorn: 2.0.3
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+      unist-util-position-from-estree: 2.0.0
+      vfile-message: 4.0.4
 
   micromark-factory-space@2.1.0:
     dependencies:
@@ -5623,6 +5836,16 @@ snapshots:
       micromark-util-types: 2.0.3
 
   micromark-util-encode@2.0.1: {}
+
+  micromark-util-events-to-acorn@2.0.3:
+    dependencies:
+      '@types/estree': 1.0.11
+      '@types/unist': 3.0.3
+      devlop: 1.1.0
+      estree-util-visit: 2.0.0
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.3
+      vfile-message: 4.0.4
 
   micromark-util-html-tag-name@2.0.1: {}
 
@@ -5759,11 +5982,11 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  playwright-core@1.66.0: {}
+  playwright-core@1.66.1: {}
 
-  playwright@1.66.0:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.66.0
+      playwright-core: 1.66.1
 
   postcss-nested@7.0.2(postcss@8.5.35):
     dependencies:
@@ -5938,6 +6161,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  remark-mdx@3.1.1(supports-color@7.2.0):
+    dependencies:
+      mdast-util-mdx: 3.0.0(supports-color@7.2.0)
+      micromark-extension-mdxjs: 3.0.0
+    transitivePeerDependencies:
+      - supports-color
+
   remark-parse@11.0.0(supports-color@7.2.0):
     dependencies:
       '@types/mdast': 4.0.4
@@ -5970,28 +6200,6 @@ snapshots:
       nlcst-to-string: 4.0.0
       unist-util-visit: 5.2.0
 
-  rolldown@1.4.0:
-    dependencies:
-      '@oxc-project/types': 0.161.0
-      '@rolldown/pluginutils': 1.1.2
-    optionalDependencies:
-      '@rolldown/binding-android-arm-eabi': 1.4.0
-      '@rolldown/binding-android-arm64': 1.4.0
-      '@rolldown/binding-darwin-arm64': 1.4.0
-      '@rolldown/binding-darwin-x64': 1.4.0
-      '@rolldown/binding-freebsd-x64': 1.4.0
-      '@rolldown/binding-linux-arm-gnueabihf': 1.4.0
-      '@rolldown/binding-linux-arm64-gnu': 1.4.0
-      '@rolldown/binding-linux-arm64-musl': 1.4.0
-      '@rolldown/binding-linux-ppc64-gnu': 1.4.0
-      '@rolldown/binding-linux-s390x-gnu': 1.4.0
-      '@rolldown/binding-linux-x64-gnu': 1.4.0
-      '@rolldown/binding-linux-x64-musl': 1.4.0
-      '@rolldown/binding-openharmony-arm64': 1.4.0
-      '@rolldown/binding-wasm32-wasi': 1.4.0
-      '@rolldown/binding-win32-arm64-msvc': 1.4.0
-      '@rolldown/binding-win32-x64-msvc': 1.4.0
-
   rolldown@1.5.1:
     dependencies:
       '@oxc-project/types': 0.163.0
@@ -6013,6 +6221,28 @@ snapshots:
       '@rolldown/binding-wasm32-wasi': 1.5.1
       '@rolldown/binding-win32-arm64-msvc': 1.5.1
       '@rolldown/binding-win32-x64-msvc': 1.5.1
+
+  rolldown@1.6.0:
+    dependencies:
+      '@oxc-project/types': 0.164.0
+      '@rolldown/pluginutils': 1.1.2
+    optionalDependencies:
+      '@rolldown/binding-android-arm-eabi': 1.6.0
+      '@rolldown/binding-android-arm64': 1.6.0
+      '@rolldown/binding-darwin-arm64': 1.6.0
+      '@rolldown/binding-darwin-x64': 1.6.0
+      '@rolldown/binding-freebsd-x64': 1.6.0
+      '@rolldown/binding-linux-arm-gnueabihf': 1.6.0
+      '@rolldown/binding-linux-arm64-gnu': 1.6.0
+      '@rolldown/binding-linux-arm64-musl': 1.6.0
+      '@rolldown/binding-linux-ppc64-gnu': 1.6.0
+      '@rolldown/binding-linux-s390x-gnu': 1.6.0
+      '@rolldown/binding-linux-x64-gnu': 1.6.0
+      '@rolldown/binding-linux-x64-musl': 1.6.0
+      '@rolldown/binding-openharmony-arm64': 1.6.0
+      '@rolldown/binding-wasm32-wasi': 1.6.0
+      '@rolldown/binding-win32-arm64-msvc': 1.6.0
+      '@rolldown/binding-win32-x64-msvc': 1.6.0
 
   rope-sequence@1.3.4: {}
 
@@ -6216,6 +6446,10 @@ snapshots:
     dependencies:
       '@types/unist': 3.0.3
 
+  unist-util-position-from-estree@2.0.0:
+    dependencies:
+      '@types/unist': 3.0.3
+
   unist-util-position@5.0.0:
     dependencies:
       '@types/unist': 3.0.3
@@ -6273,12 +6507,12 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.4
 
-  vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1):
+  vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
       postcss: 8.5.35
-      rolldown: 1.5.1
+      rolldown: 1.6.0
       tinyglobby: 0.2.17
     optionalDependencies:
       '@types/node': 26.6.12
@@ -6287,9 +6521,9 @@ snapshots:
       napi-windows-process-start-time: 0.1.0
       yaml: 2.9.1
 
-  vitefu@1.1.4(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)):
+  vitefu@1.1.4(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)):
     optionalDependencies:
-      vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
+      vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(yaml@2.9.1)
 
   vue@3.5.47(typescript@7.1.2):
     dependencies:
