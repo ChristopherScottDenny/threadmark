@@ -2,7 +2,9 @@ import { useState } from 'react'
 
 type Mode = 'expanded' | 'icons' | 'hidden'
 export function useSidebar(saved: string | null = null) {
-  const [mode, setMode] = useState<Mode>(saved === 'true' ? 'expanded' : saved === 'icons' ? 'icons' : 'hidden')
+  // Start compact, with the first header toggle opening the full panel.
+  const [state, setMode] = useState<Mode | 'initial'>(saved === 'true' ? 'expanded' : saved === 'false' ? 'hidden' : 'initial')
+  const mode = state === 'initial' ? 'icons' : state
   const show = (open: boolean) => setMode(open ? 'expanded' : 'hidden')
   const cycle = () => setMode(previous => previous === 'expanded' ? 'icons' : previous === 'icons' ? 'hidden' : 'expanded')
   return { mode, show, cycle }

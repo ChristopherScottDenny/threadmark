@@ -10,6 +10,7 @@ export const refreshProofing = () => window.dispatchEvent(new Event('proofing-ch
 export function proofing(names: () => string[], fail: (error: string) => void) {
   let popup: HTMLElement | undefined
   function show(view: EditorView, pos: number) {
+    if (document.getElementById('focus-controls')) return false
     const hit = key.getState(view.state)?.find(pos, pos)[0]
     if (!hit) return false
     const { from, to } = hit

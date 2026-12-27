@@ -79,7 +79,16 @@ export function FilePicker({ vault, current, recent, split, error, close, select
           aria-activedescendant={choice ? 'quick-file-' + index : undefined}
           onChange={e => { setQuery(e.target.value); setSelected(0) }}
           onKeyDown={e => {
-            if (e.nativeEvent.isComposing || !choice) return
+            if (e.nativeEvent.isComposing) return
+            if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+                !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+              e.preventDefault()
+              const step = e.key === 'ArrowRight' ? 1 : -1
+              setFilter(previous => filters[(filters.indexOf(previous) + step + filters.length) % filters.length])
+              setSelected(0)
+              return
+            }
+            if (!choice) return
             if (e.key === 'ArrowDown') setSelected((index + 1) % results.length)
             else if (e.key === 'ArrowUp') setSelected((index + results.length - 1) % results.length)
             else if (e.key === 'Enter') select(choice.file, split || (canSplit && e.shiftKey))

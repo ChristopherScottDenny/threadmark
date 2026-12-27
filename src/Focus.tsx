@@ -1,28 +1,8 @@
 import { useEffect, type RefObject } from 'react'
 import type { EditorHandle } from './EditorPane'
-import { Plugin } from '@milkdown/kit/prose/state'
-import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view'
+import type { EditorView } from '@milkdown/kit/prose/view'
 
 export type HighlightMode = 'none' | 'sentence' | 'paragraph' | 'line'
-
-// Keep the drop cap in its own text node. WebKit otherwise shifts highlight
-// offsets in the rest of the node by the length of the floated first letter.
-const dropCaps = new Plugin({
-  props: {
-    decorations({ doc }) {
-      const caps: Decoration[] = []
-      let opening = true
-      doc.forEach((node, offset) => {
-        if (opening && node.type.name === 'paragraph' && node.firstChild?.text) {
-          const prefix = node.firstChild.text.match(/^\s*\p{P}*\P{P}\p{M}*/u)?.[0]
-          if (prefix) caps.push(Decoration.inline(offset + 1, offset + 1 + prefix.length, { class: 'drop-cap' }))
-        }
-        opening = node.type.name === 'heading' && node.attrs.level === 1
-      })
-      return DecorationSet.create(doc, caps)
-    },
-  },
-})
 
 function bounds(view: EditorView, mode: HighlightMode) {
   const { $head } = view.state.selection
@@ -76,7 +56,6 @@ export function Focus({ editor, mode, change, exit }: {
     if (mode === 'none' || !CSS.highlights) return
     const target = editor.current?.view
     if (!target) return
-    target.setProps({ plugins: [...(target.props.plugins ?? []), dropCaps] })
     target.focus()
     let frame = 0
     function paint() {
@@ -104,11 +83,6 @@ export function Focus({ editor, mode, change, exit }: {
       document.removeEventListener('selectionchange', schedule)
       document.removeEventListener('input', schedule)
       window.removeEventListener('resize', schedule)
-      if (!target.isDestroyed) {
-        const focused = target.hasFocus()
-        target.setProps({ plugins: target.props.plugins?.filter(plugin => plugin !== dropCaps) })
-        if (focused) target.focus()
-      }
       CSS.highlights.delete('unfocused')
     }
   }, [editor, mode])

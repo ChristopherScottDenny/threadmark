@@ -71,11 +71,6 @@ main .milkdown .ProseMirror > h1 {
   font: 1.4em var(--editor-font-family);
   margin: 2em 0;
 }
-main .milkdown .ProseMirror > :is(p:first-child, .prosemirror-virtual-cursor:first-child + p, h1 + p):not(:has(> br:only-child))::first-letter {
-  float: left;
-  font: 3.2em/.95 var(--editor-font-family);
-  margin: 4px 6px 0 0;
-}
 main .milkdown .ProseMirror hr {
   border: none;
   background: none;
@@ -459,9 +454,10 @@ footer button:is(#file-status, #count):hover, .footer-panel button:hover { backg
 .sidebar-tabs button[aria-pressed=true] { opacity: 1; border-bottom: 2px solid #589488 }
 #entities, #model-settings { line-height: 1.55 }
 
-#root:has(#focus-controls) :is(#writer-header, #workspace > aside, .milkdown-block-handle, footer:not(:has(.error))) {
+#root:has(#focus-controls) :is(#writer-header, #workspace > aside, .milkdown-block-handle, .milkdown-toolbar, [data-beat], [data-note], [data-scene], footer:not(:has(.error))) {
   display: none;
 }
+#root:has(#focus-controls) :is(.proof-spelling, .proof-grammar) { text-decoration: none }
 #root:has(#focus-controls) #workspace { grid-row: 2 }
 #focus-controls {
   position: fixed;
@@ -517,13 +513,9 @@ footer button:is(#file-status, #count):hover, .footer-panel button:hover { backg
 .wiki-place { --reference-color: #639c80 }
 .wiki-organization { --reference-color: #6699ce }
 #root:not(:has(#focus-controls)) .wiki-reference:hover { background: #8882 }
-.wiki-menu {
-  position: fixed; z-index: 30; display: grid; width: 180px; padding: 5px;
-  background: white; border: 1px solid #8885; border-radius: 9px; box-shadow: 0 6px 24px #0002;
-}
-.dark .wiki-menu { background: #222 }
-.wiki-menu button { padding: 8px; text-align: left; border: 0 }
-.wiki-menu button:hover { background: #8882 }
+.milkdown .milkdown-toolbar button[data-toolbar-item^="story-"]:not(.active) { display: none }
+.milkdown .milkdown-toolbar button[data-toolbar-item^="story-"].active svg { fill: none }
+.milkdown .milkdown-toolbar:has([data-toolbar-item^="story-"].active) .toolbar-item { margin-inline: 2px }
 
 body.nord, body.nord #root {
   color-scheme: dark;
@@ -541,7 +533,7 @@ body.nord, body.nord #root {
   --crepe-color-selected: #4c566a;
   --crepe-color-primary: #88c0d0;
 }
-.nord :is(#appearance, #actions, .crumb-menu, dialog, .wikilinks, .wiki-menu) {
+.nord :is(#appearance, #actions, .crumb-menu, dialog, .wikilinks) {
   background: #3b4252;
   color: #eceff4;
 }
@@ -679,7 +671,7 @@ body.nord-light, body.nord-light #root {
   --crepe-color-hover: #d8dee9;
   --crepe-color-primary: #5e81ac;
 }
-.nord-light :is(#appearance, #actions, .crumb-menu, dialog, .wikilinks, .wiki-menu, #db-info, .footer-panel, #explorer, #properties) {
+.nord-light :is(#appearance, #actions, .crumb-menu, dialog, .wikilinks, #db-info, .footer-panel, #explorer, #properties) {
   background: #e5e9f0; color: #2e3440;
 }
 .nord-light ::selection { background: #b6d6e3; color: #2e3440 }

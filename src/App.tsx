@@ -1,3 +1,4 @@
+import { isSeq, parseDocument } from 'yaml'
 import { Sidebar, useSidebar } from './Sidebar'
 import { Search, jumpToSearch, type SearchHit } from './Search'
 import { Entities } from './Appearances'
@@ -33,7 +34,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -86,6 +87,18 @@ export function App() {
     right.open(null)
     setRightActive(false)
   }
+  const [removal, setRemoval] = useState<{ path: string, alias: string }>()
+  const removeAlias = useCallback((sheet: VaultFile, alias: string) => {
+    setRemoval({ path: sheet.path, alias })
+    setError('')
+    setModal('remove-alias')
+  }, [])
+  const createSheet = useCallback((name: string) => {
+    setDiscovery(name)
+    setEntityTarget(undefined)
+    setError('')
+    setModal('wiki-sheet')
+  }, [])
   const [discovery, setDiscovery] = useState('')
   const [entityTarget, setEntityTarget] = useState<EntityTarget>()
   const chooseEntity = useCallback((target: EntityTarget) => {
@@ -561,7 +574,37 @@ export function App() {
       else if (modal === 'entity' && !entityTarget) void analysis.analyze()
     })
   }
+  function confirmRemoval() {
+    if (!vault || !removal || busy) return
+    const index = vault.files.findIndex(file => file.path === removal.path)
+    const sheet = vault.files[index]
+    if (!sheet) return setError('This sheet is no longer available.')
+    // Include pending property edits from either split pane. The transition
+    // saves the latest prose before the metadata-only write.
+    const draft = [left, right].find(target => target.index === index)?.metadata
+    const doc = draft?.clone() ?? parseDocument(sheet.frontmatter ?? '', { intAsBigInt: true })
+    const aliases = doc.get('aliases')
+    if (doc.errors.length || doc.warnings.length || !isSeq(aliases)) return setError('Check the aliases in sheet properties.')
+    const position = aliases.items.findIndex((_, i) => aliases.get(i) === removal.alias)
+    if (position < 0) return setError('This alias has already changed.')
+    aliases.delete(position)
+    void transition(async () => {
+      const saved = await invoke<VaultFile>('save_properties', {
+        index, body: null, frontmatter: doc.toString({ lineWidth: 0 }),
+      })
+      replace(index, saved)
+      close()
+    })
+  }
   return <>
+    {modal === 'remove-alias' && removal && <Modal aria-label="Remove alias"
+      onCancel={event => { event.preventDefault(); if (!locked) close() }}>
+      <h2>Remove “{removal.alias}”?</h2>
+      <p>This removes the alias from {removal.path} across the vault. Your prose stays unchanged.</p>
+      {error && <p role="alert">{error}</p>}
+      <button disabled={locked} onClick={close}>Cancel</button>
+      <button disabled={busy} onClick={confirmRemoval}>Remove alias</button>
+    </Modal>}
     {(modal === 'entity' || modal === 'wiki-sheet') && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
       <h2>{entityTarget ? 'Link' : 'Create sheet for'} “{discovery}”</h2>
@@ -616,15 +659,10 @@ export function App() {
       run={action => { flushSync(close); run(action) }} />}
     {vault && [left, right].map(target => target.current &&
       <InlineLinks key={`links-${target.index}:${editorVersion}`} editor={target.file}
-        createSheet={name => {
-          setDiscovery(name)
-          setEntityTarget(undefined)
-          setError('')
-          setModal('wiki-sheet')
-        }}
+        createSheet={createSheet} removeAlias={removeAlias} focused={focused}
         highlights={target.analysis.highlights} choose={chooseEntity}
         entities={catalog.entities} files={vault.files} open={select} />)}
-    {current && vault && <LinkCompletion key={`${index}:${editorVersion}`} editor={file}
+    {!focused && current && vault && <LinkCompletion key={`${index}:${editorVersion}`} editor={file}
       entities={catalog.entities} files={vault.files} open={select} create={chooseEntity} />}
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     {!welcome && <>
@@ -655,7 +693,7 @@ export function App() {
         const readOnly = locked || refreshing.some(i => i === target.index)
         const isChapter = entry?.path.startsWith('Chapters/')
         if (side && !entry) return null
-        return <main key={side} ref={target.scroll} data-typewriter={typewriter || undefined}
+        return <main key={side} ref={target.scroll} data-typewriter={(focused && selected && typewriter) || undefined}
           hidden={!selected && (!entry || focused || modal === 'diff')}
           role={selected ? undefined : 'region'} aria-label={entry?.path} data-active={selected}
           onFocusCapture={event => {

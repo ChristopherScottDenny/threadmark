@@ -49,7 +49,7 @@ export function Settings({ workspace, typewriter, theme, chooseTheme, highlight,
     <h2 id="settings-title">Settings</h2>
     {desktop && <QuickStartFolder />}
     <h3>Writing</h3>
-    <label>Typewriter scrolling
+    <label>Typewriter scrolling in Focus mode
       <input type="checkbox" checked={typewriter} onChange={() => run('typewriter')} />
     </label>
     <p>Keep the cursor centered as you type. {/Mac/.test(navigator.platform) ? '⌘⇧T' : 'Ctrl+Shift+T'}</p>
