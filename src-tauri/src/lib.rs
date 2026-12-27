@@ -532,6 +532,68 @@ fn create_named_vault(parent: &Path, name: &str) -> Result<VaultSnapshot, String
     create_vault(&root)
 }
 
+fn quick_parent<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    selected: Option<PathBuf>,
+) -> Result<PathBuf, String> {
+    if let Some(folder) = app.state::<LastVault>().quick_folder(selected)? {
+        if !folder.is_dir() {
+            return Err(
+                "Quick Start folder unavailable. Choose another folder in Settings.".into(),
+            );
+        }
+        return Ok(folder);
+    }
+    app.path()
+        .document_dir()
+        .map(|dir| dir.join("Threadmark"))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn quick_start_folder<R: tauri::Runtime>(
+    choose: bool,
+    picker: tauri::State<'_, FolderPicker>,
+    app: tauri::AppHandle<R>,
+) -> Result<PathBuf, String> {
+    let selected = if choose {
+        (picker.0)(rfd::AsyncFileDialog::new().set_title("Choose the Quick Start folder"))
+            .await
+            .map(|dir| dir.path().to_owned())
+    } else {
+        None
+    };
+    quick_parent(&app, selected)
+}
+
+fn create_untitled(parent: &Path) -> Result<VaultSnapshot, String> {
+    fs::create_dir_all(parent).map_err(|e| format!("Cannot create Quick Start folder: {e}"))?;
+    for number in 1..=10000 {
+        let name = if number == 1 {
+            "Untitled Project".to_owned()
+        } else {
+            format!("Untitled Project {number}")
+        };
+        let root = parent.join(name);
+        match fs::create_dir(&root) {
+            Ok(()) => return create_vault(&root),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("Cannot create project: {e}")),
+        }
+    }
+    Err("Choose another Quick Start folder in Settings.".into())
+}
+
+#[tauri::command]
+async fn quick_start<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<VaultSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let vault = create_untitled(&quick_parent(&app, None)?)?;
+        watch_vault(&app, vault, None)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn close_vault(
     state: tauri::State<'_, VaultState>,
@@ -714,6 +776,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             vaults::vault_registry,
             open_vault,
             close_vault,
+            quick_start,
+            quick_start_folder,
             startup_theme,
             restore_vault,
             create_chapter,

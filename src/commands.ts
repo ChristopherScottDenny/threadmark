@@ -17,12 +17,14 @@ interface Context {
 
 export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSplit }: Context) {
   const file: Entry[] = []
-  if (desktop) file.push(['create', 'New vault…'], ['open', 'Open vault…', mod+'O'], ['vaults', 'Switch vault…', mod+shift+'O'])
+  if (desktop) file.push(['create', 'New vault…'], ['open', 'Open vault…', mod+'O'])
+  if (hasVault) file.push(['vaults', 'Switch vault…', mod+shift+'O'])
   if (hasVault) file.push(['close-vault', 'Close vault'])
   if (hasVault) file.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''], ['files', 'Quick Open…', mod+'P'])
-  if (hasVault) file.push(['search', 'Search entire vault', mod+shift+'F'], ['search-selection', 'Search for selected text'])
-  if (inFile) file.push(['draft', 'Return to draft'])
-  file.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
+  if (hasVault) file.push(['search', 'Search entire vault', mod+shift+'F'])
+  if (inFile) file.push(['search-selection', 'Search for selected text'])
+  if (desktop) file.push(['quick-start', 'Quick Start'])
+  if (inFile || !desktop) file.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
   if (hasVault) file.push(['revision', 'Save revision…'])
   if (inFile) file.push(['diff', 'Review changes…'])
 
@@ -31,11 +33,12 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   else writing.push(['chapter', 'Insert chapter heading', 'Enter ×3'])
 
   const view: Entry[] = []
-  if (desktop) view.push(['explorer', 'Toggle file explorer', mod+'\\'])
+  if (hasVault) view.push(['explorer', 'Toggle file explorer', mod+'\\'])
   if (inFile) view.push(['properties', 'Toggle document properties'])
   if (inFile && canSplit) view.push(['split', split ? 'Close other pane' : 'Split view'])
-  view.push(['focus', 'Toggle focus mode', mod+shift+'J'],
-    ['typewriter', 'Toggle typewriter scrolling', mod+shift+'T'],
+  const editing = inFile || !desktop
+  if (editing) view.push(['focus', 'Toggle focus mode', mod+shift+'J'])
+  view.push(['typewriter', 'Toggle typewriter scrolling', mod+shift+'T'],
     ['theme', 'Toggle dark mode', mod+shift+'D'])
 
   const format: Entry[] = [
@@ -52,5 +55,5 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (desktop) settings.push(['model', 'Entity model settings…'])
   const edit: Entry[] = [['undo', 'Undo', mod+'Z'], ['redo', 'Redo', mod+shift+'Z']]
   const help: Entry[] = [['help', 'Show keyboard shortcuts']]
-  return { File: file, Edit: edit, Writing: writing, Format: format, View: view, Settings: settings, Help: help }
+  return { File: file, Edit: editing ? edit : [], Writing: editing ? writing : [], Format: editing ? format : [], View: view, Settings: settings, Help: help }
 }

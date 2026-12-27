@@ -1,11 +1,13 @@
 import { flushSync } from 'react-dom'
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HighlightMode } from './Focus'
+import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './useCommands'
 
 export type ThemeChoice = 'default' | 'light' | 'dark' | 'nord-light' | 'nord-dark'
 
 interface Props {
+  workspace: boolean
   typewriter: boolean
   theme: ThemeChoice
   chooseTheme: (theme: ThemeChoice) => void
@@ -15,12 +17,37 @@ interface Props {
   close: () => void
 }
 
-export function Settings({ typewriter, theme, chooseTheme, highlight, changeHighlight, run, close }: Props) {
+function QuickStartFolder() {
+  const [folder, setFolder] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  async function load(choose: boolean) {
+    setLoading(true)
+    try {
+      setFolder(await invoke<string>('quick_start_folder', { choose }))
+      setError('')
+    } catch (reason) {
+      setError(String(reason))
+    } finally {
+      setLoading(false)
+    }
+  }
+  useEffect(() => { void load(false) }, [])
+  return <>
+    <h3>Quick Start</h3>
+    <p>New untitled projects are saved in {folder || 'your project folder'}.</p>
+    {error && <p role="alert">{error}</p>}
+    <button disabled={loading} onClick={() => void load(true)}>Choose Quick Start folder…</button>
+  </>
+}
+
+export function Settings({ workspace, typewriter, theme, chooseTheme, highlight, changeHighlight, run, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
   return <dialog ref={dialog} id="preferences" aria-labelledby="settings-title" onClose={close}>
     <form method="dialog"><button>Done</button></form>
     <h2 id="settings-title">Settings</h2>
+    {desktop && <QuickStartFolder />}
     <h3>Writing</h3>
     <label>Typewriter scrolling
       <input type="checkbox" checked={typewriter} onChange={() => run('typewriter')} />
@@ -44,10 +71,10 @@ export function Settings({ typewriter, theme, chooseTheme, highlight, changeHigh
         <option value="nord-dark">Nord Dark</option>
       </select>
     </label>
-    <button onClick={() => {
+    {workspace && <button onClick={() => {
       flushSync(close)
       document.getElementById('appearance')?.showPopover()
-    }}>Writing typography…</button>
+    }}>Writing typography…</button>}
     {desktop && <>
       <h3>Language tools</h3>
       <button onClick={() => run('model')}>Entity recognition (NER)…</button>

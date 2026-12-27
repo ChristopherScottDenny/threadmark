@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { expect, test } from './fixture'
 
 test.beforeEach(async ({ page }) => {
@@ -23,6 +24,8 @@ test.beforeEach(async ({ page }) => {
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
         if (command === 'file_changed') return false
         if (command === 'refresh_file') return null
+        if (command === 'quick_start_folder') return Reflect.get(args, 'choose') ? '/Stories' : '/Documents/Threadmark'
+        if (command === 'quick_start') return { name: 'Untitled Project', files: [files[0]], resume_index: 0, wpm: 180 }
         if (command === 'close_vault') return null
         if (command === 'vault_registry') {
           const { action, path, enabled, name } = args.request
@@ -33,6 +36,7 @@ test.beforeEach(async ({ page }) => {
           return registry
         }
         if (command === 'open_vault') {
+          if (sessionStorage.getItem('empty')) return { name: 'Empty', files: [], resume_index: null, wpm: 180 }
           if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', files, resume_index: 4, wpm: 180 }
           if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
           sessionStorage.setItem('chosen', 'Novel')
@@ -74,10 +78,20 @@ test.beforeEach(async ({ page }) => {
     } })
   })
   await page.goto('/')
-  await expect(page.locator('#toggle-explorer')).toBeVisible()
+  await expect(page.locator('#welcome')).toBeVisible()
 })
 
+async function openWithExplorer(page: Page) {
+  await page.keyboard.press('ControlOrMeta+o')
+  await expect(page.locator('#total')).toContainText('Novel')
+  await page.keyboard.press('Escape')
+  await page.locator('#toggle-explorer').click()
+}
+
 test('explorer toggles, resizes with mouse and keyboard, and remembers preferences', async ({page}) => {
+  await page.keyboard.press('ControlOrMeta+o')
+  await expect(page.locator('#total')).toContainText('Novel')
+  await page.keyboard.press('Escape')
   const pane = page.locator('#explorer')
   await expect(pane).toBeHidden()
   await page.keyboard.press('ControlOrMeta+Backslash')
@@ -103,8 +117,7 @@ test('explorer toggles, resizes with mouse and keyboard, and remembers preferenc
 
 test('ordered hierarchy opens and saves the original file, keeping reference counts separate', async ({page}) => {
   const pane = page.locator('#explorer')
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await expect(pane.locator('nav button span')).toHaveText(['Arrival','Morning','Night','Finale','loose','Ada','harbor'])
   await expect(pane.locator('#manuscript-total')).toHaveText('Manuscript · 4 words')
   const branch = pane.locator('summary').filter({ hasText: 'Chapters' })
@@ -135,40 +148,39 @@ test('ordered hierarchy opens and saves the original file, keeping reference cou
 
 test('narrow explorer gets out of the way after opening a chapter', async ({page}) => {
   await page.setViewportSize({ width: 440, height: 600 })
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByRole('button', { name: /Arrival/ }).click()
   await expect(page.locator('#explorer')).toBeHidden()
   await expect(page.locator('#document-title')).toHaveText('Chapter 1 · Arrival')
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
-test('draft selection and undo history survive shell changes and vault navigation', async ({page}) => {
-  const draft = page.locator('#writing .ProseMirror')
-  await expect(draft).toBeFocused()
-  await page.keyboard.type('One two')
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.press('ControlOrMeta+b')
-  await expect(draft.locator('strong')).toHaveText('One two')
-  await page.keyboard.press('ControlOrMeta+Shift+d')
-  await page.keyboard.press('ControlOrMeta+Backslash')
-  await page.keyboard.press('ControlOrMeta+o')
-  await page.locator('nav').getByText('Morning').click()
-  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
-  await page.locator('#more').click()
-  await page.locator('#draft').click()
-  await expect(draft).toBeFocused()
-  await page.keyboard.press('ControlOrMeta+z')
-  await expect(draft.locator('strong')).toHaveCount(0)
-  await expect(draft).toHaveText('One two')
+test('Quick Start opens a real chapter and leaves old draft storage alone', async ({page}) => {
+  await page.evaluate(() => localStorage.setItem('threadmark.draft', 'Old text'))
   await page.reload()
-  await expect(draft).toHaveText('One two')
-  await expect(draft.locator('strong')).toHaveCount(0)
+  await expect(page.locator('#workspace, #writer-header, footer, .ProseMirror')).toHaveCount(0)
+  await page.getByText('Quick Start', { exact: true }).click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  await expect(editor).toHaveText('')
+  await page.keyboard.type('Opening')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.locator('#file-status')).toHaveText('Saved')
+  await expect(page.locator('#writing')).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.getItem('threadmark.draft'))).toBe('Old text')
+})
+
+test('empty vault offers a first chapter without an untracked editor', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('empty', 'true'))
+  await page.keyboard.press('ControlOrMeta+o')
+  await expect(page.locator('#vault-empty')).toContainText('Empty')
+  await expect(page.locator('.ProseMirror')).toHaveCount(0)
+  await page.locator('#vault-empty').getByText('New chapter').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
 test('saved prose survives reopening and sidebar toggles do not reset the caret', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   const nav = page.locator('nav')
   await nav.getByText('Morning').click()
   const editor = page.locator('#preview .ProseMirror')
@@ -189,8 +201,7 @@ test('saved prose survives reopening and sidebar toggles do not reset the caret'
 })
 
 test('Git review compares unsaved prose, cancels safely and applies only chosen chunks', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Morning').click()
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toBeFocused()
@@ -227,8 +238,7 @@ test('Git review compares unsaved prose, cancels safely and applies only chosen 
 })
 
 test('Git review handles an untracked file', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Night').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
   await page.locator('#more').click()
@@ -239,8 +249,7 @@ test('Git review handles an untracked file', async ({page}) => {
 })
 
 test('review restores a deleted paragraph with its formatting', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Morning').click()
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toBeFocused()
@@ -258,8 +267,7 @@ test('review restores a deleted paragraph with its formatting', async ({page}) =
 })
 
 test('chapter scenes navigate and save together as Markdown rules', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Finale').click()
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toBeFocused()
@@ -302,8 +310,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
 })
 
 test('document properties save goals in YAML and manage beats in prose', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Morning').click()
   await page.locator('#toggle-properties').click()
   const panel = page.locator('#properties')
@@ -370,8 +377,7 @@ test('document properties save goals in YAML and manage beats in prose', async (
 })
 
 test('properties stay recoverable after a failed save and reset independently of prose', async ({page}) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Night').click()
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toBeFocused()
@@ -396,8 +402,7 @@ test('properties stay recoverable after a failed save and reset independently of
 
 for (const source of ['palette', 'triple Enter']) {
   test('creates and opens a chapter via ' + source, async ({ page }) => {
-    await page.locator('#toggle-explorer').click()
-    await page.keyboard.press('ControlOrMeta+o')
+    await openWithExplorer(page)
     await page.getByText('Finale').click()
     const editor = page.locator('#preview .ProseMirror')
     await expect(editor).toBeFocused()
@@ -417,19 +422,12 @@ for (const source of ['palette', 'triple Enter']) {
   })
 }
 
-test('startup restores the last vault and keeps the local draft', async ({ page }) => {
-  const draft = page.locator('#writing .ProseMirror')
-  await draft.click()
-  await page.keyboard.insertText('Keep this draft')
-  await page.keyboard.press('ControlOrMeta+s')
+test('startup restores the last vault and chapter', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#total')).toContainText('Novel')
   await page.reload()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Day breaks')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.locator('#more').click()
-  await page.locator('#draft').click()
-  await expect(draft).toHaveText('Keep this draft')
   await page.locator('#toggle-explorer').click()
   await page.reload()
   await expect(page.locator('#explorer')).toContainText('Novel')
@@ -437,11 +435,11 @@ test('startup restores the last vault and keeps the local draft', async ({ page 
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Day breaks')
 })
 
-test('an unavailable last vault leaves the draft usable and allows another choice', async ({ page }) => {
+test('an unavailable last vault shows the manager and allows another choice', async ({ page }) => {
   await page.evaluate(() => sessionStorage.setItem('chosen', 'missing'))
   await page.reload()
-  await expect(page.locator('#status')).toContainText('Could not reopen')
-  await expect(page.locator('#writing .ProseMirror')).toBeEditable()
+  await expect(page.locator('#welcome')).toContainText('Could not reopen')
+  await expect(page.locator('.ProseMirror')).toHaveCount(0)
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#total')).toContainText('Novel')
 })
@@ -467,7 +465,7 @@ test('New vault in the command palette opens a blank chapter', async ({ page }) 
 })
 
 test('proofing language is saved from the explorer', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
+  await openWithExplorer(page)
   const proofing = page.locator('#explorer').getByLabel('Proofing')
   await proofing.selectOption('UK')
   await page.reload()
@@ -477,8 +475,7 @@ test('proofing language is saved from the explorer', async ({ page }) => {
 })
 
 test('Saved lists file revisions and opens the selected comparison', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Morning').click()
   await page.locator('#file-status').click()
   const history = page.getByRole('region', { name: 'Revision history' })
@@ -489,8 +486,7 @@ test('Saved lists file revisions and opens the selected comparison', async ({ pa
 })
 
 test('switching goal types converts the target and shows one progress bar', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Morning').click()
   await page.locator('#toggle-properties').click()
   await page.getByLabel('Word target').fill('4')
@@ -505,8 +501,7 @@ test('switching goal types converts the target and shows one progress bar', asyn
 })
 
 test('split view saves both editors and routes navigation to the focused pane', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   const explorer = page.locator('#explorer')
   await explorer.getByText('Morning').click()
   await page.getByRole('button', { name: 'Split view' }).click()
@@ -593,8 +588,7 @@ test('Switch vault preserves the current editor when a save fails', async ({ pag
 })
 
 test('searches aliases and warns about conflicting sheet names before saving', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   const tree = page.locator('#explorer')
   await tree.getByText('Story Bible').click()
   const search = tree.getByLabel('Search Story Bible')
@@ -618,8 +612,7 @@ test('searches aliases and warns about conflicting sheet names before saving', a
 })
 
 test('file history goes back and forward and drops a superseded destination', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   const tree = page.locator('#explorer')
   const back = page.getByRole('button', { name: 'Back', exact: true })
   const forward = page.getByRole('button', { name: 'Forward', exact: true })
@@ -653,8 +646,7 @@ test('file history goes back and forward and drops a superseded destination', as
 test('sidebar icons open the selected tool and cycle independently', async ({ page }) => {
   const left = page.locator('#toggle-explorer')
   const right = page.locator('#toggle-properties')
-  await left.click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   await page.getByText('Finale').click()
   await left.click()
   await page.locator('.icon-rail [aria-label="Story Bible"]').click()
@@ -713,8 +705,7 @@ test('Quick Open searches titles, aliases and paths, filters files and opens a s
 })
 
 test('explorer shares file icons with Quick Open and fits the minimum width', async ({ page }) => {
-  await page.locator('#toggle-explorer').click()
-  await page.keyboard.press('ControlOrMeta+o')
+  await openWithExplorer(page)
   const pane = page.locator('#explorer')
   await pane.getByText('Morning').click()
   await pane.getByText('Story Bible').click()
@@ -753,6 +744,15 @@ test('pin, filter, switch by keyboard and close to the manager', async ({ page }
   await page.keyboard.type('close vault')
   await page.keyboard.press('Enter')
   await expect(list).toBeVisible()
-  await list.getByText('Local draft').click()
-  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
+  await expect(page.locator('#workspace, .ProseMirror')).toHaveCount(0)
+})
+
+test('launcher settings can change the Quick Start destination', async ({ page }) => {
+  await page.locator('#welcome').getByText('Settings').click()
+  const settings = page.locator('#preferences')
+  await expect(settings).toContainText('/Documents/Threadmark')
+  await settings.getByText('Choose Quick Start folder…').click()
+  await expect(settings).toContainText('/Stories')
+  await settings.getByText('Done').click()
+  await expect(page.locator('#welcome')).toBeVisible()
 })

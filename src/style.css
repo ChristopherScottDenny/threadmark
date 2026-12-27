@@ -705,7 +705,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
   main:not([hidden]) + main:not([hidden]) { border-inline-start: none; border-top: 1px solid #8885 }
 }
 
-#welcome { max-width: 830px; margin: 5vh auto 0; padding: 0 16px }
+#welcome { grid-row: 1 / -1; width: min(830px, 94vw); margin: auto; max-height: 96dvh }
+#vault-empty { text-align: center; padding: 12vh 24px }
 #vault-manager { width: min(830px, 92vw); padding: 0 }
 .recent-vaults {
   display: grid; grid-template-columns: 190px minmax(0,1fr); min-width: 0; margin: 0;

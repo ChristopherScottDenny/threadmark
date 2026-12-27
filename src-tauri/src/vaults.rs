@@ -85,6 +85,7 @@ pub(super) struct Registry {
     recent: Vec<Recent>,
     reopen: bool,
     last: Option<PathBuf>,
+    quick_folder: Option<PathBuf>,
 }
 
 impl Registry {
@@ -160,6 +161,7 @@ impl LastVault {
             recent: vec![],
             reopen: true,
             last: None,
+            quick_folder: None,
         };
         match fs::read_to_string(dir.join("last-vault")) {
             Ok(value) => {
@@ -203,6 +205,21 @@ impl LastVault {
             vault.name.clone_from(alias);
         }
         self.save(&registry)
+    }
+
+    pub(super) fn quick_folder(
+        &self,
+        selected: Option<PathBuf>,
+    ) -> Result<Option<PathBuf>, String> {
+        let _lock = REGISTRY_LOCK
+            .lock()
+            .map_err(|_| "Vault registry unavailable")?;
+        let mut registry = self.load().map_err(|e| e.to_string())?;
+        if let Some(folder) = selected {
+            registry.quick_folder = Some(folder.canonicalize().map_err(|e| e.to_string())?);
+            self.save(&registry).map_err(|e| e.to_string())?;
+        }
+        Ok(registry.quick_folder)
     }
 
     pub(super) fn clear_last(&self) -> io::Result<()> {

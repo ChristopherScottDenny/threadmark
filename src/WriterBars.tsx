@@ -83,8 +83,8 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
   const actions = {
     'Commands and search': [palette, ...groups.File.filter(([id]) => id.startsWith('search'))],
-    Vault: groups.File.filter(([id]) => ['create', 'open', 'vaults', 'close-vault'].includes(id)),
-    Document: groups.File.filter(([id]) => !id.startsWith('search') && !['create', 'open', 'vaults', 'close-vault'].includes(id)),
+    Vault: groups.File.filter(([id]) => ['create', 'open', 'vaults', 'close-vault', 'quick-start'].includes(id)),
+    Document: groups.File.filter(([id]) => !id.startsWith('search') && !['create', 'open', 'vaults', 'close-vault', 'quick-start'].includes(id)),
     'View and settings': [
       ...groups.Settings.filter(([id]) => id !== 'model'),
       ...groups.View.filter(([id]) => id === 'focus' || id === 'theme'),
@@ -122,7 +122,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
             key: item.path, label: chapterName(item), current: item.path === file.path,
             choose: () => item.path === file.path ? jumpToScene(0) : select(item),
           }))} /> :
-        <strong id="document-title" title={file?.path}>{file ? title(file) : 'Local draft'}</strong>}
+        <strong id="document-title" title={file?.path}>{file ? title(file) : desktop ? 'Select a file' : 'Local draft'}</strong>}
       {sceneCount > 1 && <>
         <span aria-hidden="true">›</span>
         <Breadcrumb id="scene-title" label="Scenes" current={`Scene ${scene}`} busy={busy}

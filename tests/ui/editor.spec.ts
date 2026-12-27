@@ -29,7 +29,7 @@ test('Enter changes only the draft, from paragraph to break to chapter', async (
   await expect(editor.locator('h1')).toHaveText('Chapter 2')
 })
 
-test('vault totals, cancellation and errors leave draft intact', async ({ page }) => {
+test('vault totals, cancellation and errors preserve the active workspace', async ({ page }) => {
   await page.addInitScript(() => {
     let calls = 0
     Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
@@ -55,11 +55,8 @@ test('vault totals, cancellation and errors leave draft intact', async ({ page }
     } })
   })
   await page.goto('/')
-  const editor = page.locator('#writing .ProseMirror')
-  await editor.click()
-  await page.keyboard.type('Keep this')
-  await page.locator('#more').click()
-  await page.locator('#open').click()
+  await page.locator('#welcome').getByText('Open vault…').click()
+  await expect(page.locator('#welcome')).toBeVisible()
   await expect(page.locator('dialog[aria-labelledby=vault-title]')).toBeHidden()
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#total')).toHaveText('Novel · 5 words')
@@ -82,19 +79,18 @@ test('vault totals, cancellation and errors leave draft intact', async ({ page }
   await expect(page.locator('#count')).toHaveText('0 words')
   await expect(preview).toBeFocused()
   await page.keyboard.type('Keep my edits')
-  await page.locator('#more').click()
-  await page.locator('#draft').click()
+  await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#file-status')).toContainText('File changed')
   await expect(preview).toHaveText('Keep my edits')
   page.once('dialog', dialog => dialog.accept())
   await page.getByText('Discard edits').click()
-  await expect(page.locator('#count')).toHaveText('2 words')
+  await expect(page.locator('#vault-empty')).toBeVisible()
   await page.locator('#more').click()
   await page.locator('#open').click()
   await expect(page.locator('#total')).toHaveText('Invalid YAML')
   await expect(page.locator('#quick-results .quick-detail')).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await expect(editor).toHaveText('Keep this')
+  await expect(page.locator('#vault-empty')).toContainText('Novel')
 })
 
 test('writing fades the bars and pointer movement reveals the menu', async ({page}) => {

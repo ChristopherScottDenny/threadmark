@@ -12,13 +12,15 @@ folders are never overwritten. Choose **Open vault** for a folder that already c
 `Chapters/` or `StoryBible/`. While writing, use **File** or
 **More actions** (…) to choose **New vault** or **Open vault**.
 
-To try the editor without a project, choose **Local draft**.
-Threadmark saves this draft on this device as you type. You can get back to
-it from a vault file with **File → Return to Draft**. To include the text in
-your vault and its revision history, copy the draft text, open or create a
-vault, paste into a blank chapter and save. Use **New chapter** if needed.
-The original draft remains on this device, shared across vaults. Entity
-recognition runs only in chapters.
+For a blank chapter in one click, choose **Quick Start**. Threadmark creates
+a vault named **Untitled Project** in the Threadmark folder inside Documents.
+If that name is taken, the next project becomes **Untitled Project 2**, and
+so on. Change the parent folder under **Settings → Quick Start**. This
+setting only affects future projects.
+
+Every desktop writing session uses a vault. If you open an empty vault,
+choose **New chapter** to start. If you close the file picker without
+selecting a file, choose **Quick Open** or pick a file in the explorer.
 
 Choose **Switch vault** from **File**, **More actions**, or the command
 palette, or press Cmd+Shift+O (Ctrl+Shift+O on Windows and Linux).
@@ -157,8 +159,7 @@ Explorer and return to Search to resume the same query in this vault.
 With a vault open, choose **File → New Chapter** or **New chapter** in the
 command palette. At the end of a paragraph in a chapter, press Enter twice
 for a scene break. Press Enter a third time immediately to replace that
-break with a new chapter file. In a local draft, the third Enter inserts
-a chapter heading in the same draft.
+break with a new chapter file.
 
 ## Edit two files at once
 
@@ -200,8 +201,8 @@ Threadmark keeps your edits open and reports the conflict in the footer.
 2. For a temporary problem such as a disconnected drive, restore access
    and try Cmd/Ctrl+S again.
 3. To use the version on disk, choose **Discard edits** in the footer and
-   confirm. This drops unsaved changes in **both panes** and returns you to
-   the local draft. Reopen the file and merge in any edits you kept.
+   confirm. This drops unsaved changes in **both panes** and closes
+   the files. Reopen the file and merge in any edits you kept.
 
 Reopen the vault to discover files added or renamed outside Threadmark.
 
@@ -235,7 +236,7 @@ breaks. Existing deeper headings remain readable. Alt is Option on macOS.
 
 Choose **Aa** in the header to adjust the font family, size (14–24 px),
 line height (1.5–2), and maximum width (60–80 ch). These preferences
-apply to drafts and vault files on this device. They never enter your
+apply to vault files on this device. They never enter your
 Markdown or Git history. **Reset typography** restores the defaults.
 
 The bundled fonts are **Literata** (default), **Lora**, **Inter**, and
@@ -256,7 +257,7 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/epigraph` | Insert a Markdown quote with optional attribution. |
 | `/character`, `/location`, `/link` | Find indexed people, places or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
 | `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
-| `/snapshot` | Save pending vault edits and open the named Git revision dialog. Local drafts are outside vault history. |
+| `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
 | `/export` | Preview the planned export controls. This placeholder writes no files. |
 
 Click the arrow on a beat or editorial note to move it to the right margin.
@@ -325,7 +326,7 @@ falling back to `Threadmark Writer <writer@threadmark.local>` if unavailable.
 The desktop revision includes Markdown files directly under `Chapters/`,
 `StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml` and
 `.threadmark/config.json`.
-It excludes the local draft, cache, and unrelated files. No push occurs.
+It excludes the cache and unrelated files. No push occurs.
 Finish staged or conflicting changes in Git before saving a revision.
 Use **Refresh** if files changed while you were writing the description.
 

@@ -14,8 +14,8 @@ in any editor.
 The desktop editor is in development. Check [GitHub Releases](https://github.com/ChristopherScottDenny/threadmark/releases)
 for available builds or [run Threadmark from source](docs/DEVELOPMENT.md#run-locally).
 
-1. Choose **Continue with local draft** to start writing right away, or
-   **Create vault** to start a novel in an empty folder.
+1. Choose **Quick Start** for an untitled project, or **Create vault**
+   to choose a name and parent folder.
 2. A new vault opens with a blank chapter. Write a paragraph, then press
    Enter twice to start a new scene. Choose **New chapter** in the file
    explorer when you’re ready for the next chapter.
