@@ -127,6 +127,7 @@ export interface RecentVault {
   name: string
   alias: string | null
   opened: number
+  pinned: boolean
   unavailable: boolean
 }
 
@@ -138,6 +139,7 @@ export interface VaultRegistry {
 
 export type RegistryAction =
   | { action: 'list' }
+  | { action: 'pin', path: string, enabled: boolean }
   | { action: 'reopen', enabled: boolean }
   | { action: 'rename', path: string, name: string }
   | { action: 'remove' | 'reveal', path: string }

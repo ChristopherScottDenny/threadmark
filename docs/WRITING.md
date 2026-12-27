@@ -6,19 +6,27 @@ description: Open a vault, write scenes, edit chapter properties, save revisions
 ## Open a project
 
 A **vault** is a folder containing your chapters and Story Bible. In the
-desktop app, choose **Create vault** and select an empty folder to start
-with a blank chapter. Choose **Open vault** for a folder that already contains
+desktop app, choose **Create vault**, enter a name, then choose a parent folder.
+Threadmark creates a new subfolder and opens a blank chapter. Existing
+folders are never overwritten. Choose **Open vault** for a folder that already contains
 `Chapters/` or `StoryBible/`. While writing, use **File** or
 **More actions** (…) to choose **New vault** or **Open vault**.
 
-To try the editor without a project, choose **Continue with local draft**.
+To try the editor without a project, choose **Local draft**.
 Threadmark saves this draft on this device as you type. You can get back to
 it from a vault file with **File → Return to Draft**. To include the text in
-your vault and its revision history, copy it into a chapter and save.
+your vault and its revision history, copy the draft text, open or create a
+vault, paste into a blank chapter and save. Use **New chapter** if needed.
+The original draft remains on this device, shared across vaults. Entity
+recognition runs only in chapters.
 
 Choose **Switch vault** from **File**, **More actions**, or the command
-palette to see your 20
-most recent vaults. Threadmark saves both panes before switching. If saving
+palette, or press Cmd+Shift+O (Ctrl+Shift+O on Windows and Linux).
+The Vault Manager shows pinned vaults and up to 20 recent vaults. Search by
+name or path, use the arrow keys and press Enter to open a result.
+Use **…** beside a vault to pin, unpin, rename or remove it.
+**File → Close Vault** returns to the manager and clears the last startup
+target while keeping the vault in the list. Threadmark saves both panes before switching. If saving
 fails, the current vault stays open. **Rename** changes the display name on
 this device. **Show in folder** opens the folder in your file manager.
 If a folder has moved, choose **Locate…** to select its new location.

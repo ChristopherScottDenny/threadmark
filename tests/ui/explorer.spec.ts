@@ -23,8 +23,10 @@ test.beforeEach(async ({ page }) => {
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
         if (command === 'file_changed') return false
         if (command === 'refresh_file') return null
+        if (command === 'close_vault') return null
         if (command === 'vault_registry') {
           const { action, path, enabled, name } = args.request
+          if (action === 'pin') Object.assign(registry.recent.find(item => item.path === path)!, { pinned: enabled })
           if (action === 'remove') registry.recent = registry.recent.filter(item => item.path !== path)
           if (action === 'reopen') registry.reopen = enabled
           if (action === 'rename') registry.recent.find(item => item.path === path)!.name = name
@@ -447,6 +449,8 @@ test('an unavailable last vault leaves the draft usable and allows another choic
 test('first run offers both vault actions and creates directly into the editor', async ({ page }) => {
   await expect(page.locator('#welcome')).toContainText('Open vault')
   await page.locator('#welcome').getByText('Create vault').click()
+  await page.getByLabel('Vault name').fill('New')
+  await page.getByText('Choose parent folder…').click()
   await expect(page.locator('#preview .ProseMirror')).toBeEditable()
   await expect(page.locator('#welcome')).toBeHidden()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -456,6 +460,8 @@ test('New vault in the command palette opens a blank chapter', async ({ page }) 
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.keyboard.type('new vault')
   await page.keyboard.press('Enter')
+  await page.getByLabel('Vault name').fill('New')
+  await page.getByText('Choose parent folder…').click()
   await expect(page.locator('#preview .ProseMirror')).toBeEditable()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
@@ -551,10 +557,12 @@ test('welcome manages recents and locates a moved vault', async ({ page }) => {
   await expect(list).toContainText('Folder unavailable')
   await list.getByLabel('Reopen last vault at startup').uncheck()
   await expect(list.getByLabel('Reopen last vault at startup')).not.toBeChecked()
+  await list.getByLabel('Actions for Second').click()
   await list.getByText('Rename').last().click()
   await list.getByLabel('Display name').fill('Notebook')
   await list.getByText('Save').click()
   await expect(list.getByText('Notebook')).toBeVisible()
+  await list.getByLabel('Actions for Notebook').click()
   await list.getByText('Remove from list').last().click()
   await expect(list.getByText('Notebook')).toHaveCount(0)
   await list.getByText('Locate…').click()
@@ -563,13 +571,15 @@ test('welcome manages recents and locates a moved vault', async ({ page }) => {
 
 test('Switch vault preserves the current editor when a save fails', async ({ page }) => {
   await page.locator('#welcome').getByText('Create vault').click()
+  await page.getByLabel('Vault name').fill('New')
+  await page.getByText('Choose parent folder…').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
   await page.keyboard.type('Unsaved')
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.keyboard.type('switch vault')
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: 'Second' }).click()
+  await dialog.getByRole('button', { name: 'Second', exact: true }).click()
   await expect(dialog).toContainText('Save blocked')
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Unsaved')
   await dialog.getByText('Close').click()
@@ -578,7 +588,7 @@ test('Switch vault preserves the current editor when a save fails', async ({ pag
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.keyboard.type('switch vault')
   await page.keyboard.press('Enter')
-  await dialog.getByRole('button', { name: 'Second' }).click()
+  await dialog.getByRole('button', { name: 'Second', exact: true }).click()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
 })
 
@@ -721,4 +731,28 @@ test('explorer shares file icons with Quick Open and fits the minimum width', as
   await expect(pane.locator('[aria-current=page]')).toContainText('Morning')
   await pane.getByLabel('Search Story Bible').fill('nothing-here')
   await expect(pane.getByText('No matching names or aliases.')).toBeVisible()
+})
+
+test('pin, filter, switch by keyboard and close to the manager', async ({ page }) => {
+  const list = page.locator('#welcome .recent-vaults')
+  await list.getByLabel('Actions for Second').click()
+  await list.getByText('Pin', { exact: true }).click()
+  await expect(list.getByText('Pinned')).toBeVisible()
+  await list.getByLabel('Actions for Second').click()
+  await list.getByText('Unpin').click()
+  await list.getByLabel('Search vaults').fill('/sec')
+  await expect(list.getByText('Locate…')).toHaveCount(0)
+  await page.keyboard.press('ArrowDown')
+  await expect(list.getByRole('button', { name: 'Second', exact: true })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
+  await page.keyboard.press('ControlOrMeta+Shift+o')
+  await expect(page.getByRole('dialog')).toContainText('Your vaults')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.keyboard.type('close vault')
+  await page.keyboard.press('Enter')
+  await expect(list).toBeVisible()
+  await list.getByText('Local draft').click()
+  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
 })

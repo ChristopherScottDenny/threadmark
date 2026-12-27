@@ -452,6 +452,8 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     .expect("recent vaults");
     let recent = registry["recent"].as_array().expect("entries");
     assert_eq!(recent.len(), 2);
+    invoke("close_vault", serde_json::json!({})).expect("close");
+    assert!(invoke("create_chapter", serde_json::json!({})).is_err());
     let previous = invoke(
         "open_vault",
         serde_json::json!({"recent":recent[1]["path"]}),
@@ -955,5 +957,18 @@ fn search_ipc_filters_saved_and_live_chapters() -> Result<(), Box<dyn std::error
         json!([])
     );
     assert_eq!(search(json!([]))?, rows);
+    Ok(())
+}
+
+#[test]
+fn named_creation_requires_a_new_child_folder() -> std::io::Result<()> {
+    let tmp = tempfile::tempdir()?;
+    for bad in ["", ".", "..", "a/b", "a\\b", "C:bad"] {
+        assert!(create_named_vault(tmp.path(), bad).is_err());
+    }
+    let result = create_named_vault(tmp.path(), " My Story ").expect("new vault");
+    assert_eq!(result.name, "My Story");
+    assert_eq!(result.resume_index, Some(0));
+    assert!(create_named_vault(tmp.path(), "My Story").is_err());
     Ok(())
 }

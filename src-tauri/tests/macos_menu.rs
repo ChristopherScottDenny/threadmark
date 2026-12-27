@@ -28,6 +28,7 @@ fn main() -> tauri::Result<()> {
                 "create",
                 "open",
                 "vaults",
+                "close-vault",
                 "new-chapter",
                 "files",
                 "search",

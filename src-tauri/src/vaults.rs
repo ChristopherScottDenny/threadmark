@@ -75,6 +75,8 @@ pub(super) struct Recent {
     alias: Option<String>,
     opened: u64,
     #[serde(default)]
+    pinned: bool,
+    #[serde(default)]
     unavailable: bool,
 }
 
@@ -94,10 +96,13 @@ impl Registry {
     }
 
     fn record(&mut self, path: PathBuf, name: String, moved: Option<&Path>) -> io::Result<()> {
-        let alias = match moved {
-            Some(old) => self.entry(old)?.alias.clone(),
-            None => self.entry(&path).ok().and_then(|v| v.alias.clone()),
+        let previous = match moved {
+            Some(old) => Some(self.entry(old)?),
+            None => self.entry(&path).ok(),
         };
+        let (alias, pinned) = previous
+            .map(|v| (v.alias.clone(), v.pinned))
+            .unwrap_or_default();
         self.recent
             .retain(|v| v.path != path && Some(v.path.as_path()) != moved);
         self.last = Some(path.clone());
@@ -111,12 +116,24 @@ impl Registry {
                 path,
                 name,
                 alias,
+                pinned,
                 opened,
                 unavailable: false,
             },
         );
-        self.recent.truncate(20);
+        self.trim_recent();
         Ok(())
+    }
+
+    fn trim_recent(&mut self) {
+        let mut count = 0;
+        self.recent.retain(|v| {
+            if v.pinned {
+                return true;
+            }
+            count += 1;
+            count <= 20
+        });
     }
 }
 
@@ -188,6 +205,15 @@ impl LastVault {
         self.save(&registry)
     }
 
+    pub(super) fn clear_last(&self) -> io::Result<()> {
+        let _lock = REGISTRY_LOCK
+            .lock()
+            .map_err(|_| io::Error::other("Vault registry unavailable"))?;
+        let mut registry = self.load()?;
+        registry.last = None;
+        self.save(&registry)
+    }
+
     pub(super) fn restore(&self) -> Result<Option<VaultSnapshot>, String> {
         let registry = self.load().map_err(|e| e.to_string())?;
         registry
@@ -215,6 +241,7 @@ impl LastVault {
 pub(super) enum Action {
     List,
     Reopen { enabled: bool },
+    Pin { path: PathBuf, enabled: bool },
     Rename { path: PathBuf, name: String },
     Remove { path: PathBuf },
     Reveal { path: PathBuf },
@@ -229,6 +256,10 @@ fn manage(last: &LastVault, action: Action) -> io::Result<Registry> {
     match action {
         Action::List => (),
         Action::Reopen { enabled } => registry.reopen = enabled,
+        Action::Pin { path, enabled } => {
+            registry.entry(&path)?.pinned = enabled;
+            registry.trim_recent();
+        }
         Action::Rename { path, name } => {
             registry.entry(&path)?.alias =
                 (!name.trim().is_empty()).then(|| name.trim().to_owned());
@@ -306,6 +337,13 @@ mod tests {
                 name: "Winter".into(),
             },
         )?;
+        manage(
+            &last,
+            Action::Pin {
+                path: original.clone(),
+                enabled: true,
+            },
+        )?;
         manage(&last, Action::Reopen { enabled: false })?;
         assert!(last.restore()?.is_none());
         fs::rename(&original, &moved)?;
@@ -318,6 +356,7 @@ mod tests {
         assert_eq!(vault.name, "Winter");
         let list = manage(&last, Action::Reopen { enabled: true })?;
         assert_eq!(list.recent.len(), 1);
+        assert!(list.recent[0].pinned);
         assert_eq!(last.restore()?.expect("restored").root, moved);
         manage(
             &last,
@@ -328,6 +367,22 @@ mod tests {
         assert!(last.restore()?.is_none());
         assert!(last.open(&moved).is_err());
         assert_eq!(fs::read(moved.join(".threadmark/config.json"))?, config);
+        Ok(())
+    }
+
+    #[test]
+    fn pins_survive_rotation_and_relocation() -> io::Result<()> {
+        let mut registry: Registry = serde_json::from_str(
+            r#"{"recent":[{"path":"old","name":"Novel","opened":0}],"reopen":true,"last":"old"}"#,
+        )?;
+        assert!(!registry.recent[0].pinned);
+        registry.recent[0].pinned = true;
+        for i in 0..25 {
+            registry.record(i.to_string().into(), i.to_string(), None)?;
+        }
+        assert_eq!(registry.recent.len(), 21);
+        registry.record("new".into(), "Novel".into(), Some(Path::new("old")))?;
+        assert!(registry.recent[0].pinned);
         Ok(())
     }
 
