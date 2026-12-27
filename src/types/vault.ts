@@ -133,6 +133,7 @@ export interface RecentVault {
 
 export interface VaultRegistry {
   recent: RecentVault[]
+  quick_folder: string | null
   reopen: boolean
   last: string | null
 }

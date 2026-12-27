@@ -35,8 +35,9 @@ const visibilityKey = 'threadmark.explorer.visible'
 type Dialog = 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
-  const [welcome, setWelcome] = useState(false)
+  const [restoring, setRestoring] = useState(desktop)
   const [vault, setVault] = useState<VaultSnapshot | null>(null)
+  const welcome = desktop && !vault
   const [vaultSession, setVaultSession] = useState(0)
   const replace = useCallback((index: number, file: VaultFile) => {
     if (file.path.startsWith('StoryBible/')) setLive({ delay: readDelay() })
@@ -70,16 +71,16 @@ export function App() {
     if (path) setRecentFiles(previous => [path, ...previous.filter(item => item !== path)].slice(0, 6))
   }, [current?.path, vaultSession])
 
-  const [navigation, setNavigation] = useState<{ entries: (number | null)[], cursor: number }>({ entries: [], cursor: -1 })
+  const [navigation, setNavigation] = useState<{ entries: number[], cursor: number }>({ entries: [], cursor: -1 })
   useLayoutEffect(() => {
     setNavigation(previous => {
       const { entries, cursor } = previous
-      if (entries[cursor] === index || (!entries.length && index == null)) return previous
+      if (entries[cursor] === index || index == null) return previous
       return { entries: [...entries.slice(0, cursor + 1), index], cursor: cursor + 1 }
     })
   }, [index, vaultSession])
 
-  function returnToDraft() {
+  function clearPanes() {
     left.open(null)
     right.open(null)
     setRightActive(false)
@@ -108,7 +109,7 @@ export function App() {
     return value === 'light' || value === 'dark' || value === 'nord-light' || value === 'nord-dark' ? value : 'default'
   })
   const [sessionDark, setSessionDark] = useState<boolean | null>(null)
-  const [initialDraft] = useState(() => localStorage.getItem(draftKey) ?? '')
+  const [initialDraft] = useState(() => desktop ? '' : localStorage.getItem(draftKey) ?? '')
   const [draftStatus, setDraftStatus] = useState(initialDraft ? 'Saved locally' : 'Local draft')
   const [draftWords, setDraftWords] = useState(0)
   const inspector = useSidebar()
@@ -146,7 +147,6 @@ export function App() {
   const restoreFocus = useRef<HTMLElement | null>(null)
   const draft = useRef<EditorHandle>(null)
   const [entities, setEntities] = useState(false)
-  const draftScroll = useRef(0)
   const active = current ? file : draft
 
   const [configuredTheme, setConfiguredTheme] = useState<string | null>(null)
@@ -191,10 +191,6 @@ export function App() {
       else active.current?.focus()
     }
   }, [locked, modal, active, dark, focused, welcome])
-  useLayoutEffect(() => {
-    if (!current) left.scroll.current!.scrollTop = welcome ? 0 : draftScroll.current
-  }, [index, welcome])
-
   const saveDraft = useCallback(() => {
     if (!draft.current) return
     try {
@@ -208,12 +204,13 @@ export function App() {
     }
   }, [])
   useEffect(() => {
+    if (desktop) return
     window.addEventListener('pagehide', saveDraft)
     return () => window.removeEventListener('pagehide', saveDraft)
   }, [saveDraft])
   const updateDraft = useCallback((count: number, changed: boolean) => {
     setDraftWords(count)
-    if (changed) { setWelcome(false); saveDraft() }
+    if (changed) saveDraft()
   }, [saveDraft])
   // Navigation locks the editor. Background writes leave the live selection alone.
   const transition = useCallback(async (next: () => void | Promise<void>, background = false) => {
@@ -318,7 +315,6 @@ export function App() {
   const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, beside = false) => {
     if (!vault) return
     void transition(async () => {
-      if (index === null) draftScroll.current = left.scroll.current!.scrollTop
       const next = vault.files.indexOf(entry)
       const switchPane = (beside && !!current && next !== index) || next === other.index
       const target = switchPane ? other : pane
@@ -354,7 +350,6 @@ export function App() {
     setNavigation({ entries: [], cursor: -1 })
     setVaultSession(id => id + 1)
     setVault(result)
-    setWelcome(false)
     setPickerError('')
     setModal(!resume && result.files.length && !visible ? 'files' : null)
     if (!result.files.length) setVisible(true)
@@ -364,15 +359,12 @@ export function App() {
     if (!desktop) return
     void invoke<VaultSnapshot | null>('restore_vault').then(result => {
       if (result) enterVault(result)
-      else setWelcome(true)
     }).catch(reason => {
-      setWelcome(true)
       setError(`Could not reopen the last vault. ${reason}`)
-    }).finally(() => setBusy(false))
+    }).finally(() => { setRestoring(false); setBusy(false) })
   }, [])
 
   function selectRecent(path: string, locate: boolean) {
-    if (!current && !saveDraft()) return
     void transition(async () => {
       const result = await invoke<VaultSnapshot | null>('open_vault', locate ? { locate: path } : { recent: path })
       if (result) enterVault(result)
@@ -393,42 +385,27 @@ export function App() {
     }
   }
 
-  function managerAction(action: string) {
-    if (action !== 'draft') return run(action)
-    if (!current) {
-      close()
-      setWelcome(false)
-      active.current?.focus()
-    } else {
-      void transition(() => { returnToDraft(); close() })
-    }
-  }
-
   function run(action: string) {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
-    if (!current && ['diff', 'draft', 'properties'].includes(action)) return
+    if (welcome && !['create', 'open', 'quick-start', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
+    if (!current && ['diff', 'properties'].includes(action)) return
     if (action === 'typewriter') return setTypewriter(value => !value)
+    if (desktop && !current && action === 'focus') return
     if (action === 'focus') return setFocused(value => !value)
-    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'draft', 'new-chapter'].includes(action)) setFocused(false)
+    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'quick-start', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
       case 'back':
       case 'forward': {
         const cursor = navigation.cursor + (action === 'back' ? -1 : 1)
         const destination = navigation.entries[cursor]
         if (!vault || destination === undefined || modal) return
-        if (destination === null) return transition(() => {
-          setNavigation(previous => ({ ...previous, cursor }))
-          returnToDraft()
-        })
         return select(vault.files[destination], undefined, cursor)
       }
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
-        if (!current && !saveDraft()) return
         return transition(async () => {
           const created = await invoke<VaultFile>('create_chapter')
-          if (!current) draftScroll.current = left.scroll.current!.scrollTop
           setVault(previous => previous && { ...previous, files: [...previous.files, created] })
           pane.open(vault.files.length, created)
           if (matchMedia('(max-width: 680px)').matches) setVisible(false)
@@ -449,7 +426,7 @@ export function App() {
         document.querySelector<HTMLInputElement>('#goal-target')?.select()
         return
       case 'snapshot':
-        if (!current) return setError('Open a vault file to save a Git snapshot. Local drafts are outside Git.')
+        if (!current) return setError('Open a vault file to save a Git snapshot.')
         return run('revision')
       case 'revision':
         if (!vault) return setError('Open a vault to save a revision.')
@@ -477,10 +454,10 @@ export function App() {
       case 'theme': return toggleTheme()
       case 'explorer': return explorerBar.cycle()
       case 'close-vault':
-        if (!vault || (!current && !saveDraft())) return
+        if (!vault) return
         return transition(async () => {
           await invoke('close_vault')
-          returnToDraft()
+          clearPanes()
           pendingLink.current = null
           setVault(null)
           setVaultSession(id => id + 1)
@@ -488,11 +465,9 @@ export function App() {
           setRecentFiles([])
           setNavigation({ entries: [], cursor: -1 })
           setFocused(false)
-          setWelcome(true)
         })
       case 'create': return setModal('create')
       case 'open':
-        if (!current && !saveDraft()) return
         return transition(() => openVault())
       case 'split':
         if (!current || !canSplit) return
@@ -501,11 +476,12 @@ export function App() {
           if (split) other.open(null)
           else setModal('split')
         })
-      case 'draft': return transition(returnToDraft)
+      case 'quick-start':
+        return transition(async () => enterVault(await invoke<VaultSnapshot>('quick_start')))
       case 'files': return transition(vault ? () => { setPickerError(''); setModal('files') } : openVault)
       case 'save':
         if (current) return transition(() => {})
-        saveDraft()
+        if (!desktop) saveDraft()
         return
       default: active.current?.format(action)
     }
@@ -516,7 +492,6 @@ export function App() {
       setPendingClose(true)
       return
     }
-    if (!current && !saveDraft()) return
     void transition(() => getCurrentWindow().destroy())
   }, setError)
 
@@ -528,16 +503,16 @@ export function App() {
     }
     const timer = window.setTimeout(() => {
       setPendingClose(false)
-      if (!current && !saveDraft()) return
       void transition(() => getCurrentWindow().destroy())
     }, 0)
     return () => window.clearTimeout(timer)
-  }, [pendingClose, busy, error, current, saveDraft, transition])
+  }, [pendingClose, busy, error, current, transition])
 
   useEffect(() => {
     const writing = () => document.body.classList.add('writing')
     const reveal = () => document.body.classList.remove('writing')
-    const area = document.getElementById('workspace')!
+    const area = document.getElementById('workspace')
+    if (!area) return
     area.addEventListener('input', writing)
     document.addEventListener('pointermove', reveal)
     document.addEventListener('pointerdown', reveal)
@@ -547,7 +522,7 @@ export function App() {
       document.removeEventListener('pointerdown', reveal)
       reveal()
     }
-  }, [])
+  }, [welcome])
 
   const [reviewRevision, setReviewRevision] = useState('')
   const close = () => {
@@ -589,13 +564,16 @@ export function App() {
       </>}
       <button disabled={locked} onClick={close}>Cancel</button>
     </Modal>}
-    {modal === 'diff' && file.current && index !== null ?
+    {welcome ? <main id="welcome">
+      {restoring ? <p role="status">Opening Threadmark…</p> :
+        <VaultManager busy={busy} select={selectRecent} run={run} message={error} />}
+    </main> : modal === 'diff' && file.current && index !== null ?
       <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
       <WriterHeader canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
         split={split} canSplit={canSplit} hasVault={!!vault} file={current} files={vault?.files ?? []} select={select} jumpToScene={jumpToScene}
         scene={pane.scene} sceneCount={chapter ? sceneCount : 0} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
     {modal === 'vaults' && <Modal id="vault-manager" aria-label="Switch vault" onCancel={close}>
-      <VaultManager busy={busy} select={selectRecent} message={error} run={managerAction} close={close}
+      <VaultManager busy={busy} select={selectRecent} message={error} run={run} close={close}
         rename={name => setVault(v => v && { ...v, name })} />
     </Modal>}
     {modal === 'create' && <Modal id="create-vault" aria-label="Create vault" onCancel={close}>
@@ -603,7 +581,7 @@ export function App() {
       <form onSubmit={event => {
         event.preventDefault()
         const name = String(new FormData(event.currentTarget).get('name')).trim()
-        if (!name || (!current && !saveDraft())) return
+        if (!name) return
         void transition(() => openVault(name))
       }}>
         <label>Vault name<input name="name" required autoFocus pattern=".*\S.*" disabled={busy} /></label>
@@ -613,10 +591,10 @@ export function App() {
         <button disabled={busy}>Choose parent folder…</button>
       </form>
     </Modal>}
-    {modal === 'settings' && <Settings typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
+    {modal === 'settings' && <Settings workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
-    {modal === 'revision' && vault && <SaveRevision vault={vault.name} inDraft={!current} close={close} />}
+    {modal === 'revision' && vault && <SaveRevision vault={vault.name} close={close} />}
     {(modal === 'split' || modal === 'files') && <FilePicker vault={vault} current={current} recent={recentFiles}
       split={modal === 'split'} error={modal === 'files' ? pickerError : ''} close={close}
       select={(entry, beside) => select(entry, undefined, undefined, beside)} />}
@@ -634,6 +612,7 @@ export function App() {
         entities={catalog.entities} files={vault.files} open={select} />)}
     {current && <LinkCompletion key={`${index}:${editorVersion}`} editor={file} entities={catalog.entities} />}
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
+    {!welcome && <>
     <div id="workspace">
       {desktop && explorerBar.mode === 'icons' && modal !== 'diff' && <Sidebar actions={{
         Chapters: vault ? () => browseFolder('chapters') : undefined,
@@ -681,10 +660,13 @@ export function App() {
                 </button>
               </div>
             </div>}
-          {welcome && <section id="welcome">
-            <VaultManager busy={busy} select={selectRecent} run={managerAction} message={error} />
+          {desktop && !entry && <section id="vault-empty">
+            <h2>{vault?.name}</h2>
+            <p>{vault?.files.length ? 'Select a file to continue writing.' : 'Create your first chapter to start writing.'}</p>
+            {!!vault?.files.length && <button onClick={() => run('files')}>Quick Open…</button>}
+            <button onClick={() => run('new-chapter')}>New chapter</button>
           </section>}
-          {side === 0 && <section id="writing" aria-label="Draft" hidden={!!current}>
+          {!desktop && side === 0 && <section id="writing" aria-label="Draft">
             <EditorPane onCommand={run} entities={catalog.entities} ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
           </section>}
           {entry && <section id={selected ? 'preview' : undefined} aria-label="Vault file" inert={readOnly || modal === 'diff'}>
@@ -719,14 +701,17 @@ export function App() {
       review={id => { setReviewRevision(id); run('diff') }}
       wpm={current ? vault?.wpm : undefined}
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
-      status={error || (!current ? draftStatus : busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved')}
+      status={error || (!current ? (desktop ? 'No file selected' : draftStatus) : busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved')}
       discard={() => {
-        const message = split ? 'Discard unsaved changes in both panes and return to your draft?'
-          : 'Discard unsaved changes and return to your draft?'
+        const message = split ? 'Discard unsaved changes in both panes and close the files?'
+          : 'Discard unsaved changes and close the files?'
         if (window.confirm(message)) {
-          returnToDraft()
+          clearPanes()
+          setFocused(false)
+          setNavigation({ entries: [], cursor: -1 })
           setError('')
         }
       }} />
+    </>}
   </>
 }

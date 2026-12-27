@@ -462,6 +462,22 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     .deserialize::<serde_json::Value>()
     .expect("previous vault");
     assert_eq!(previous["files"][1]["body"], "External revision");
+    let parent = tempfile::tempdir().expect("quick start location");
+    *picker.lock().expect("picker") = Some(rfd::FileHandle::from(parent.path().to_owned()));
+    invoke("quick_start_folder", serde_json::json!({"choose":true})).expect("choose");
+    for name in ["Untitled Project", "Untitled Project 2"] {
+        let project = invoke("quick_start", serde_json::json!({}))
+            .expect("quick start")
+            .deserialize::<serde_json::Value>()
+            .expect("snapshot");
+        assert_eq!(project["resume_index"], 0);
+        assert_eq!(project["name"], name);
+        assert!(parent
+            .path()
+            .join(name)
+            .join("Chapters/chapter-001.md")
+            .is_file());
+    }
 }
 
 #[test]

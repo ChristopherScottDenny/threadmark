@@ -33,7 +33,6 @@ fn main() -> tauri::Result<()> {
                 "files",
                 "search",
                 "search-selection",
-                "draft",
                 "save",
                 "revision",
                 "diff",

@@ -5,11 +5,10 @@ import type { RevisionPreview } from './types/vault'
 
 interface Props {
   vault: string
-  inDraft: boolean
   close: () => void
 }
 
-export function SaveRevision({ vault, inDraft, close }: Props) {
+export function SaveRevision({ vault, close }: Props) {
   const [preview, setPreview] = useState<RevisionPreview | null>()
   const [name, setName] = useState('')
   const [note, setNote] = useState('')
@@ -62,7 +61,7 @@ export function SaveRevision({ vault, inDraft, close }: Props) {
         <p>Start a local Git history for this vault to save named revisions. Your work stays on this computer.</p>}
       {preview && !count && !loading && !error && <p>You’re up to date. There are no manuscript changes to save.</p>}
       {!!count && <>
-        <p>Save these changes together in one local Git commit.{inDraft && ' Your local draft stays separate.'}</p>
+        <p>Save these changes together in one local Git commit.</p>
         <ul aria-label="Changes in this revision">
           {preview?.files.map(file => <li key={file.path}>
             <span>{file.path}</span><small>{file.change}</small>

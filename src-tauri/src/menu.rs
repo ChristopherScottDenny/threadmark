@@ -39,7 +39,6 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &item("files", "Quick Open…", "Cmd+P")?,
                     &item("search", "Search Entire Vault…", "Cmd+Shift+F")?,
                     &action("search-selection", "Search for Selected Text")?,
-                    &action("draft", "Return to Draft")?,
                     &separator()?,
                     &item("save", "Save", "Cmd+S")?,
                     &action("revision", "Save Revision…")?,

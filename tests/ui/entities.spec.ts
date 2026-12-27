@@ -45,9 +45,9 @@ test.beforeEach(async ({ page }) => {
       },
     } })
   })
+  await page.addInitScript(() => localStorage.setItem('threadmark.explorer.visible', 'true'))
   await page.goto('/')
-  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
-  await page.keyboard.press('ControlOrMeta+Backslash')
+  await expect(page.locator('#welcome')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+o')
   await page.locator('#explorer').getByText('Arrival').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
