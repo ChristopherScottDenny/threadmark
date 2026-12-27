@@ -2,10 +2,14 @@ import { closeHistory } from '@milkdown/kit/prose/history'
 import { Mark, type Node } from '@milkdown/kit/prose/model'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, type EditorView } from '@milkdown/kit/prose/view'
-import type { ParagraphMention } from './types/vault'
+import type { ParagraphMention, VaultFile } from './types/vault'
 
 export type Highlights = WeakMap<Node, ParagraphMention[]>
-export type EntityTarget = { hit: ParagraphMention, from: number, to: number, doc: Node, view: EditorView }
+export type EntityTarget = { hit: Pick<ParagraphMention, 'text' | 'candidates'>, from: number, to: number, doc: Node, view: EditorView }
+
+export function sheetName(file: VaultFile) {
+  return file.navigation.title || file.path.split('/').pop()!.replace(/\.md$/i, '').replace(/[-_]/g, ' ')
+}
 
 const unsafe = /[\[\]|#\r\n]/
 

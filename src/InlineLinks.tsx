@@ -1,4 +1,4 @@
-import { highlight, insertEntityLink, type EntityTarget, type Highlights } from './entityLinks'
+import { sheetName, highlight, insertEntityLink, type EntityTarget, type Highlights } from './entityLinks'
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet, type EditorProps } from '@milkdown/kit/prose/view'
@@ -71,7 +71,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
     const previews = new Map<VaultFile, string>()
     for (const file of files) {
       if (!file.path.startsWith('StoryBible/')) continue
-      const name = file.navigation.title || file.path.split('/').pop()!.replace(/\.md$/i, '').replace(/[-_]/g, ' ')
+      const name = sheetName(file)
       sheets.set(key(name), file)
       previews.set(file, file.body.slice(0, 300).replace(/\s+/g, ' ').trim().slice(0, 160))
     }
