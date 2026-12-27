@@ -621,6 +621,8 @@ fn line_content(line: &str) -> &str {
 pub struct ChapterFrontmatter {
     /// Chapter title.
     pub title: Option<String>,
+    /// Author-defined drafting or revision stage.
+    pub status: Option<String>,
     /// Point-of-view character.
     pub pov: Option<String>,
     /// Chapter location.
@@ -694,6 +696,8 @@ pub struct EntityFrontmatter {
     /// The kind of entity, stored as `type` in YAML.
     #[serde(rename = "type")]
     pub entity_type: Option<EntityKind>,
+    /// Short description of the Story Bible entry.
+    pub summary: Option<String>,
     /// Alternative names.
     pub aliases: Option<Vec<String>>,
     /// Reference to the first appearance.
@@ -713,6 +717,7 @@ pub fn parse_chapter_frontmatter(markdown: &str) -> Result<Option<ChapterFrontma
         .map(|yaml| {
             Ok(ChapterFrontmatter {
                 title: optional_string(&yaml, "title")?,
+                status: optional_string(&yaml, "status")?,
                 pov: optional_string(&yaml, "pov")?,
                 location: optional_string(&yaml, "location")?,
                 characters: optional_strings(&yaml, "characters")?,
@@ -744,6 +749,7 @@ pub fn parse_entity_frontmatter(markdown: &str) -> Result<Option<EntityFrontmatt
             };
             Ok(EntityFrontmatter {
                 entity_type,
+                summary: optional_string(&yaml, "summary")?,
                 aliases: optional_strings(&yaml, "aliases")?,
                 first_appearance: optional_string(&yaml, "first_appearance")?,
                 tags: optional_strings(&yaml, "tags")?,

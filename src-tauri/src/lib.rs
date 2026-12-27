@@ -207,7 +207,8 @@ fn append_chapter(vault: &mut VaultSnapshot) -> Result<VaultFile, String> {
             continue;
         }
         let disk_path = vault.root.join(&path);
-        let frontmatter = format!("id: {id}\ntitle: Chapter {number}\nposition: {number}\n");
+        let frontmatter =
+            format!("id: {id}\ntitle: Chapter {number}\nposition: {number}\nstatus: draft\n");
         let original = format!("---\n{frontmatter}---\n");
         let (navigation, _, words) = navigation_document(&original).map_err(|e| e.to_string())?;
         let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;

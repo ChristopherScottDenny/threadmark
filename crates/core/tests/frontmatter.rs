@@ -11,7 +11,7 @@ use threadmark_core::parser::{
 #[test]
 fn parses_documented_chapter() {
     let markdown = concat!(
-        "---\ntitle: The Arrival\npov: \"[[Elena Rostova]]\"\n",
+        "---\ntitle: The Arrival\nstatus: fact-checking\npov: \"[[Elena Rostova]]\"\n",
         "location: \"[[Blackwood Harbor]]\"\ncharacters:\n  - \"[[Elena Rostova]]\"\n",
         "places:\n  - \"[[Blackwood Harbor]]\"\ntags:\n  - act-1\n",
         "summary: Elena arrives in Blackwood Harbor searching for Captain Vance.\n---\nBody"
@@ -20,6 +20,7 @@ fn parses_documented_chapter() {
         parse_chapter_frontmatter(markdown).unwrap(),
         Some(ChapterFrontmatter {
             title: Some("The Arrival".into()),
+            status: Some("fact-checking".into()),
             pov: Some("[[Elena Rostova]]".into()),
             location: Some("[[Blackwood Harbor]]".into()),
             characters: Some(vec!["[[Elena Rostova]]".into()]),
@@ -35,13 +36,14 @@ fn parses_documented_chapter() {
 #[test]
 fn parses_documented_entity_and_all_types() {
     let markdown = concat!(
-        "---\ntype: person\naliases:\n  - Elena\n  - Rostova\n",
+        "---\ntype: person\nsummary: A sailor\naliases:\n  - Elena\n  - Rostova\n",
         "first_appearance: \"[[01-the-arrival]]\"\ntags:\n  - protagonist\n---\nBody"
     );
     assert_eq!(
         parse_entity_frontmatter(markdown).unwrap(),
         Some(EntityFrontmatter {
             entity_type: Some(EntityType::Person),
+            summary: Some("A sailor".into()),
             aliases: Some(vec!["Elena".into(), "Rostova".into()]),
             first_appearance: Some("[[01-the-arrival]]".into()),
             tags: Some(vec!["protagonist".into()]),
@@ -173,6 +175,7 @@ fn rejects_invalid_explicit_tags_in_unknown_fields() {
 fn each_field_distinguishes_null_omitted_and_empty_lists() {
     let chapter_fields = [
         ("title", false),
+        ("status", false),
         ("pov", false),
         ("location", false),
         ("characters", true),
@@ -182,6 +185,7 @@ fn each_field_distinguishes_null_omitted_and_empty_lists() {
     ];
     let entity_fields = [
         ("type", false),
+        ("summary", false),
         ("aliases", true),
         ("first_appearance", false),
         ("tags", true),
@@ -223,7 +227,7 @@ fn each_field_distinguishes_null_omitted_and_empty_lists() {
 
 #[test]
 fn each_field_rejects_wrong_types_and_invalid_list_elements() {
-    for field in ["title", "pov", "location", "summary"] {
+    for field in ["title", "status", "pov", "location", "summary"] {
         for value in ["42", "true", "[text]", "{nested: text}"] {
             let markdown = format!("---\n{field}: {value}\n---");
             assert!(
@@ -254,7 +258,7 @@ fn each_field_rejects_wrong_types_and_invalid_list_elements() {
             );
         }
     }
-    for field in ["type", "first_appearance"] {
+    for field in ["type", "summary", "first_appearance"] {
         for value in ["42", "true", "[text]", "{nested: text}"] {
             let markdown = format!("---\n{field}: {value}\n---");
             assert!(
@@ -410,6 +414,7 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
         chapter,
         ChapterFrontmatter {
             title: Some("42".into()),
+            status: None,
             pov: Some("true".into()),
             location: Some("[[港]]".into()),
             characters: Some(vec!["[[Élena]]".into(), "[[Élena]]".into(), "42".into()]),
@@ -424,6 +429,7 @@ fn ignores_valid_unknown_fields_and_preserves_typed_values() {
         entity,
         EntityFrontmatter {
             entity_type: Some(EntityType::Person),
+            summary: Some("First line\n第二行\n".into()),
             aliases: Some(vec!["42".into(), "42".into(), "真".into()]),
             first_appearance: Some("[[01]]".into()),
             tags: Some(vec!["true".into(), "false".into()]),

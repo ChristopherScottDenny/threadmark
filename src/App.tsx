@@ -687,7 +687,7 @@ export function App() {
         Entities: chapter ? () => { setEntities(true); setProperties(true) } : undefined,
       }} />}
       {current && properties && modal !== 'diff' &&
-        <Properties wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
+        <Properties entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
           results={<Entities catalog={catalog} current={current} editor={file} files={vault?.files ?? []} go={select}
             analysis={analysis} create={name => {
               setDiscovery(name)

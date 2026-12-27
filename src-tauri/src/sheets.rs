@@ -77,13 +77,14 @@ fn append(
     let dir = vault.root.join("StoryBible").join(folder);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let title = serde_json::to_string(name).map_err(|e| e.to_string())?;
-    let aliases = serde_json::to_string(&aliases).map_err(|e| e.to_string())?;
+    let aliases = if aliases.is_empty() {
+        String::new()
+    } else {
+        let list = serde_json::to_string(&aliases).map_err(|e| e.to_string())?;
+        format!("\naliases: {list}")
+    };
     let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
-    writeln!(
-        tmp,
-        "---\ntitle: {title}\ntype: {kind}\naliases: {aliases}\n---"
-    )
-    .map_err(|e| e.to_string())?;
+    writeln!(tmp, "---\ntitle: {title}\ntype: {kind}{aliases}\n---").map_err(|e| e.to_string())?;
     let destination = vault.root.join(&path);
     tmp.persist_noclobber(&destination)
         .map_err(|e| e.to_string())?;
@@ -136,6 +137,7 @@ mod tests {
         let mut vault = read_vault(tmp.path())?;
         let place = append(&mut vault, "São Paulo", "place", &[])?;
         assert_eq!(place.navigation.title.as_deref(), Some("São Paulo"));
+        assert!(!place.frontmatter.contains("aliases:"));
         assert_eq!(place.path, "StoryBible/Places/São Paulo.md");
         assert!(append(&mut vault, "são paulo", "person", &[]).is_err());
         assert!(append(&mut vault, "con.txt", "place", &[]).is_err());
