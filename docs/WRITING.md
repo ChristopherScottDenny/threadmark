@@ -70,7 +70,8 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 
 ## Quick Open
 
-Choose **File → Quick Open** or press **Cmd/Ctrl+P**. Type part of a title,
+Click the magnifying glass beside the vault name in Explorer, choose
+**File → Quick Open**, or press **Cmd/Ctrl+P**. Type part of a title,
 chapter number, filename, path or Story Bible alias. You can skip letters,
 so `mrng` finds `Morning`. Filter by **Chapters**, **Characters** or **Places**
 to narrow the list. Hover over a result to see its file path.

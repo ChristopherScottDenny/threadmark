@@ -169,6 +169,7 @@ main { flex: 1; min-width: 0 }
 #toggle-explorer { border: 0; padding: 5px; line-height: 0 }
 #toggle-explorer[aria-expanded=true] { background: #8882 }
 #explorer {
+  container-type: inline-size;
   width: min(var(--width), 46vw);
   flex: none;
   position: relative;
@@ -176,16 +177,49 @@ main { flex: 1; min-width: 0 }
   border-right: 1px solid #8883;
   box-sizing: border-box;
 }
-#explorer:not([hidden]) { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto }
+#explorer:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.vault-heading { display: flex; align-items: center; gap: 6px; padding: 18px 12px 15px 16px }
+.vault-heading > div { min-width: 0 }
 #explorer h2 {
   margin: 0;
-  padding: 18px 16px;
   font: 600 18px "Inter Variable", sans-serif;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-#explorer nav { overflow: auto; padding: 0 10px 16px }
-#explorer summary { cursor: pointer; padding: 8px 4px; font-weight: 600 }
-#explorer details details { margin-left: 8px }
+#manuscript-total { margin-top: 4px; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums }
+#explorer .vault-heading button { width: 32px; flex: none; padding: 7px; border: 1px solid #8884; border-radius: 9px }
+@container (max-width: 220px) {
+  .vault-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 10px 10px 12px }
+  .vault-heading > div { display: contents }
+  #explorer .vault-heading button { grid-area: 1 / 2 }
+  #manuscript-total { grid-column: 1 / -1; margin-top: 0; font-size: 11px }
+  .sidebar-proofing select { max-width: 100px }
+}
+#explorer nav { overflow: auto; overscroll-behavior: contain; padding: 0 10px 16px }
+#explorer nav > details + details { border-top: 1px solid #8883; padding-top: 5px; margin-top: 8px }
+#explorer summary { cursor: pointer; padding: 9px 8px; display: flex; align-items: center; gap: 9px; border-radius: 7px }
+#explorer summary::-webkit-details-marker { display: none }
+#explorer summary:not(:has(button)) { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .8 }
+#explorer summary::before {
+  content: '';
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+}
+#explorer details[open] > summary::before { transform: rotate(135deg) translate(-1px, 1px) }
+#explorer summary > small { font-size: 11px; letter-spacing: 0; background: #8882; padding: 2px 6px; border-radius: 6px }
+#explorer nav details details:not(.scene-tree) > summary { text-transform: none; letter-spacing: normal; font-size: 12px; padding-block: 6px }
+#explorer nav input[type=search] { margin: 4px 0 7px; padding: 8px 10px; border-color: #8885; border-radius: 8px }
+#explorer nav input[type=search]:focus { outline: 2px solid #58948880 }
+.tree-empty { font-size: 12px; padding-inline: 8px; opacity: .8 }
 #explorer button {
   display: flex;
   width: 100%;
@@ -199,12 +233,24 @@ main { flex: 1; min-width: 0 }
 }
 #explorer button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 #explorer small { margin-left: auto; opacity: .72; font-variant-numeric: tabular-nums }
-#explorer summary:has(button) { padding: 0 0 0 4px }
-#explorer summary button { display: inline-flex; width: calc(100% - 18px); vertical-align: middle }
-#explorer details details > button { width: calc(100% - 20px) }
-#explorer button:hover { background: #8882 }
-#explorer button[aria-current] { background: #729c9140; font-weight: 600 }
-#manuscript-total { padding: 14px; border-top: 1px solid #8883; font-size: 12px }
+#explorer button:hover, #explorer summary:hover { background: #8882 }
+#explorer nav .file-row { margin: 1px 0; align-items: center; border-radius: 8px; font-weight: 500; padding: 6px 8px }
+#explorer nav .file-row small { font-size: 11px; font-weight: 400 }
+#explorer nav .file-row[aria-current] { background: #5894882b; box-shadow: inset 0 0 0 1px #5894886b; font-weight: 600 }
+#explorer .file-icon { width: 16px; height: 16px; padding: 4px }
+#explorer .scene-tree summary { position: relative; padding: 0 }
+#explorer .scene-tree summary::before { position: absolute; right: 10px }
+#explorer .scene-tree .file-row { width: calc(100% - 25px) }
+#explorer .scene-tree .scene-row {
+  position: relative;
+  align-items: center;
+  padding: 6px 8px 6px 23px;
+  width: calc(100% - 19px);
+  font-size: 12px;
+}
+#explorer .scene-row::before { content: ''; position: absolute; inset: 0 auto 0 1px; width: 1px; background: #8885 }
+#explorer .scene-row[aria-current] { font-weight: 600; background: #58948817 }
+#explorer .scene-row[aria-current]::before { background: #589488; width: 3px; border-radius: 3px }
 #resize {
   position: absolute;
   inset: 0 -4px 0 auto;
@@ -227,8 +273,6 @@ main { flex: 1; min-width: 0 }
   .dark #explorer { background: #202020 }
   header { gap: 6px; padding: 8px }
 }
-#explorer nav > details > button { width: calc(100% - 24px) }
-#explorer summary button { font-weight: 500 }
 
 #review { opacity: 1; gap: 8px; justify-content: center }
 #review button { margin: 0 }
@@ -602,7 +646,7 @@ dialog .beat-form input[type=checkbox] { display: inline; width: auto }
 
 main[data-typewriter] .milkdown .ProseMirror { padding-block: 50vh }
 .sidebar-proofing, #preferences label { display: flex; align-items: center; justify-content: space-between; gap: 8px }
-.sidebar-proofing { padding: 12px 14px; border-top: 1px solid #8883; font-size: 13px; flex-wrap: wrap }
+.sidebar-proofing { padding: 12px 10px; gap: 4px; border-top: 1px solid #8883; font-size: 12px; flex-wrap: wrap }
 .sidebar-proofing select, #preferences select { font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 6px; padding: 5px }
 #preferences h3 { margin: 22px 0 8px; font-size: 13px; opacity: .75; border-bottom: 1px solid #8884; padding-bottom: 6px }
 #preferences label { padding: 6px 0 }
@@ -703,7 +747,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
   flex-wrap: wrap;
   gap: 3px;
 }
-#explorer .sidebar-switch { margin: 0 10px 12px; border-bottom: 1px solid #8884; padding-bottom: 6px }
+#explorer .sidebar-switch { margin: 0 10px 8px; padding: 3px; border-radius: 9px; background: #8882 }
 #explorer .search-options select { flex: 1 1 100px; min-width: 96px }
 #explorer .search-options button {
   margin: 0;
@@ -718,8 +762,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #explorer .sidebar-switch button {
   width: auto;
   justify-content: center;
-  flex: auto;
-  padding: 5px;
+  flex: 1;
+  padding: 7px 3px;
   font-size: 12px;
 }
 #explorer button[aria-pressed=true] { background: #729c9140; font-weight: 600 }
@@ -966,13 +1010,13 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .quick-group { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; opacity: .75; padding: 12px 10px 5px }
 #quick-results [role=option] { padding: 8px 10px; border-radius: 8px; cursor: pointer; scroll-margin-block: 6px }
 #quick-results [role=option][aria-selected=true] { background: #5894882b; box-shadow: inset 0 0 0 1px #5894886b }
-#quick-results svg { padding: 5px; border-radius: 7px; flex: none; background: color-mix(in srgb, currentColor 12%, transparent) }
-#quick-results [data-kind=Chapters] { color: #336fbb }
-#quick-results [data-kind=Characters] { color: #8651b9 }
-#quick-results [data-kind=Places] { color: #247856 }
-.dark #quick-results [data-kind=Chapters] { color: #91bbf6 }
-.dark #quick-results [data-kind=Characters] { color: #c9a3f7 }
-.dark #quick-results [data-kind=Places] { color: #80d4ab }
+.file-icon { padding: 5px; border-radius: 7px; flex: none; background: color-mix(in srgb, currentColor 12%, transparent) }
+.file-icon[data-kind=Chapters] { color: #336fbb }
+.file-icon[data-kind=Characters] { color: #8651b9 }
+.file-icon[data-kind=Places] { color: #247856 }
+.dark .file-icon[data-kind=Chapters] { color: #91bbf6 }
+.dark .file-icon[data-kind=Characters] { color: #c9a3f7 }
+.dark .file-icon[data-kind=Places] { color: #80d4ab }
 .quick-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500 }
 .quick-current { background: #8882; padding: 3px 6px; border-radius: 5px; font-size: 11px }
 .quick-detail { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px }

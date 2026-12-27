@@ -1,3 +1,4 @@
+import { FileIcon, fileKind } from './FileIcon'
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { chapterName, manuscriptWords, orderedFiles, title, words } from './Explorer'
 import { fuzzyScore } from './fuzzyScore'
@@ -15,18 +16,10 @@ interface Props {
   select: (file: VaultFile, beside: boolean) => void
 }
 
-const kinds = {
-  Chapters: 'M4 3h16v18H4z M9 3v18 M12 8h5 M12 12h4',
-  Characters: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21a8 7 0 0 1 16 0',
-  Places: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
-  Files: 'M5 3h10l4 4v14H5z M9 10h6 M9 15h6',
-}
 const filters = ['All', 'Chapters', 'Characters', 'Places'] as const
 
 function describe(file: VaultFile) {
-  const kind: keyof typeof kinds = file.path.startsWith('Chapters/') ? 'Chapters'
-    : file.path.startsWith('StoryBible/Characters/') ? 'Characters'
-    : file.path.startsWith('StoryBible/Places/') ? 'Places' : 'Files'
+  const kind = fileKind(file)
   const chapter = kind === 'Chapters'
   const label = chapter ? chapterName(file) : title(file)
   const detail = kind === 'Characters' ? 'Character' : kind === 'Places' ? 'Place' : words(file.words)
@@ -107,8 +100,7 @@ export function FilePicker({ vault, current, recent, split, error, close, select
           <div role="option" id={'quick-file-' + i} title={file.path} aria-selected={i === index}
             aria-current={file === current ? 'page' : undefined} ref={i === index ? active : null}
             onMouseDown={e => e.preventDefault()} onClick={e => select(file, split || (e.shiftKey && !!current && file !== current))}>
-            <svg data-kind={kind} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={kinds[kind]}/></svg>
+            <FileIcon kind={kind} />
             <span className="quick-name">{label}</span>
             {file === current && <span className="quick-current">Current</span>}
             <span className="quick-detail">{detail}</span>
