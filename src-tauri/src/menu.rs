@@ -38,6 +38,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &separator()?,
                     &action("new-chapter", "New Chapter")?,
                     &item("files", "Quick Open…", "Cmd+P")?,
+                    &item("find", "Find in Document…", "Cmd+F")?,
                     &item("search", "Search Entire Vault…", "Cmd+Shift+F")?,
                     &action("search-selection", "Search for Selected Text")?,
                     &separator()?,

@@ -33,6 +33,7 @@ fn main() -> tauri::Result<()> {
                 "close-vault",
                 "new-chapter",
                 "files",
+                "find",
                 "search",
                 "search-selection",
                 "save",

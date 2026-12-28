@@ -524,6 +524,35 @@ fn live_search_overrides_saved_rows_without_persisting() {
 }
 
 #[test]
+fn search_replaces_live_results_after_save_and_external_reload() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    let path = "Chapters/a.md";
+    write(root, path, "Quiet night");
+    index::refresh_editor(root).unwrap();
+    let mut q = request("tag:Car AND sunrise");
+    q.drafts.push(Draft {
+        path: path.into(),
+        frontmatter: "tags: [Car]".into(),
+        body: "Saved **sunrise**".into(),
+    });
+    let live = search(root, &q).unwrap();
+    assert_eq!(live.len(), 1);
+    assert_eq!(live[0].passages[0].ranges, [(6, 13)]);
+    q.drafts.clear();
+    assert!(search(root, &q).unwrap().is_empty());
+    write(root, path, "---\ntags: [Car]\n---\nSaved **sunrise**");
+    index::refresh_editor(root).unwrap();
+    assert_eq!(search(root, &q).unwrap(), live);
+    write(root, path, "---\ntags: [Train]\n---\nLater sunrise");
+    index::refresh_editor(root).unwrap();
+    assert!(search(root, &q).unwrap().is_empty());
+    let changed = search(root, &request("tag:Train AND sunrise")).unwrap();
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].passages[0].text, "Later sunrise");
+}
+
+#[test]
 fn search_handles_missing_cache_and_recovers_after_rebuild() {
     let dir = TestDir::new();
     let root = &dir.0;
@@ -687,4 +716,105 @@ nested: {name: test}"#;
     index::refresh_editor(root).unwrap();
     assert!(search(root, &request("tag:Car")).unwrap().is_empty());
     assert_eq!(search(root, &request("tag:Boat")).unwrap().len(), 1);
+}
+
+#[test]
+fn indexed_fuzzy_candidates_agree_with_unfiltered_live_scan() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    let path = "Chapters/edits.md";
+    let mut paragraphs = vec![
+        "door slammed".to_owned(),
+        "door slamed".into(),
+        "door almost slammed".into(),
+        "slammed door".into(),
+        "CAFÉ café".into(),
+        "the".into(),
+        "abcdef".into(),
+    ];
+    for term in ["silver", "waterfront", "door slammed"] {
+        for i in 0..term.len() {
+            for replacement in ["", "x", "é", "xy"] {
+                paragraphs.push(format!("{}{}{}", &term[..i], replacement, &term[i + 1..]));
+            }
+        }
+    }
+    let body = paragraphs.join("\n\n");
+    write(root, path, &body);
+    index::refresh_editor(root).unwrap();
+    for query in [
+        "silver~",
+        "waterfront~",
+        "“door slammed”~",
+        "café~",
+        "the~",
+        "abcde~",
+        "silver~ OR waterfront~",
+    ] {
+        let mut q = request(query);
+        let indexed = search(root, &q).unwrap();
+        q.drafts.push(Draft {
+            path: path.into(),
+            frontmatter: String::new(),
+            body: body.clone(),
+        });
+        assert_eq!(indexed, search(root, &q).unwrap(), "{query}");
+    }
+}
+
+#[test]
+#[ignore = "manual fuzzy vocabulary and candidate timings"]
+fn benchmark_fuzzy_vocabulary() {
+    use std::{collections::BTreeSet, time::Instant};
+    let dir = TestDir::new();
+    let root = &dir.0;
+    for chapter in 0..100 {
+        let body: String = (0..100)
+            .map(|p| {
+                let n = chapter * 100 + p;
+                let word = match n % 100 {
+                    0 => "slammed",
+                    1 => "slimed",
+                    2 => "slamed",
+                    3 => "shamed",
+                    _ => "closed",
+                };
+                format!(
+                    "Behind the door {word} a traveler numbered traveler{n:05} with a lantern.\n\n"
+                )
+            })
+            .collect();
+        write(root, &format!("Chapters/{chapter}.md"), &body);
+    }
+    index::refresh_editor(root).unwrap();
+    let db = rusqlite::Connection::open(root.join(index::CACHE_PATH)).unwrap();
+    let mut vocabulary = BTreeSet::new();
+    let mut stmt = db.prepare("SELECT body FROM paragraphs").unwrap();
+    for text in stmt.query_map([], |row| row.get::<_, String>(0)).unwrap() {
+        vocabulary.extend(
+            text.unwrap()
+                .split_whitespace()
+                .map(|w| w.trim_end_matches('.').to_lowercase()),
+        );
+    }
+    for term in ["door", "slamed", "traveler00001"] {
+        let q = request(&format!("{term}~"));
+        let start = Instant::now();
+        let mut hits = vec![];
+        for _ in 0..10 {
+            hits = search(root, &q).unwrap();
+        }
+        let elapsed = start.elapsed() / 10;
+        let mut expanded = BTreeSet::new();
+        for p in hits.iter().flat_map(|row| &row.passages) {
+            for &(a, b) in &p.ranges {
+                expanded.insert(&p.text[a..b]);
+            }
+        }
+        eprintln!(
+            "{term}: {} distinct matches from {} indexed words in {elapsed:?}",
+            expanded.len(),
+            vocabulary.len()
+        );
+    }
 }

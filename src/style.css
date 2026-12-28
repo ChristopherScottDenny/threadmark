@@ -1155,3 +1155,19 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .annotation-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px }
 #properties .annotation-meta select { width: auto; margin: 0; padding: 4px; font-size: 12px }
 .annotation-meta button { background: #58948822; padding: 2px 6px; font-size: 12px }
+
+.find-bar {
+  position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap;
+  gap: 4px; padding: 6px 8px; border-bottom: 1px solid #8885; backdrop-filter: blur(18px);
+  background: color-mix(in srgb, Canvas 90%, transparent); color: CanvasText; font-size: 13px;
+}
+.dark .find-bar { color-scheme: dark }
+.pane-title + .find-bar { top: 38px }
+.find-bar input { flex: 1 1 120px; min-width: 64px; border: 1px solid #8888; background: transparent; color: inherit; padding: 5px 7px; border-radius: 6px; font: inherit }
+.find-bar [role=status] { font-variant-numeric: tabular-nums; margin-inline: 3px }
+.find-bar button { margin: 0; padding: 5px 6px; border: 1px solid transparent; border-radius: 6px; font: inherit }
+.find-bar button:hover { background: #8882 }
+.find-bar button[aria-pressed=true] { background: #58948836; border-color: #589488 }
+.find-bar button:disabled { opacity: .45 }
+#root .ProseMirror .find-hit { background: #f4cc5059; border-radius: 2px }
+#root .ProseMirror .find-current { background: #ef983d99; outline: 1px solid #c77823 }

@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import { parseDocument } from 'yaml'
-import { scan } from './InlineLinks'
+import { visibleBlock } from './localFind'
 import { title } from './Explorer'
 import type { EditorHandle } from './EditorPane'
 import type { useFilePane } from './useFilePane'
@@ -25,22 +25,8 @@ export function jumpToSearch(editor: EditorHandle, hit: SearchHit) {
   doc.descendants((node, pos) => {
     if (found) return false
     if (!node.isTextblock) return true
-    const raw = node.textBetween(0, node.content.size, '', '\n')
-    if (!raw) return false
-    if (ordinal++ !== hit.passage.ordinal) return false
-    const offsets: number[] = []
-    let visible = ''
-    function append(from: number, to: number) {
-      visible += raw.slice(from, to).replace(/\n/g, ' ')
-      for (let i = from; i < to; i++) offsets.push(pos + 1 + i)
-    }
-    let cursor = 0
-    for (const link of scan(node)) {
-      append(cursor, link.from)
-      append(link.from + link.offset, link.from + link.offset + link.label.length)
-      cursor = link.to
-    }
-    append(cursor, raw.length)
+    const { text: visible, offsets } = visibleBlock(node, pos)
+    if (!visible || ordinal++ !== hit.passage.ordinal) return false
     const [a, b] = hit.range
     if (visible !== hit.passage.text) return false
     view.dispatch(tr.setSelection(TextSelection.create(doc, offsets[a], offsets[b - 1] + 1)).scrollIntoView())

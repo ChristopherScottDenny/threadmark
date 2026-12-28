@@ -80,6 +80,7 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 | Quick Open | Cmd/Ctrl+P |
 | Toggle the file explorer | Cmd/Ctrl+&#92; |
 | Save | Cmd/Ctrl+S |
+| Find in document | Cmd/Ctrl+F |
 | Search entire vault | Cmd/Ctrl+Shift+F |
 | Toggle the Properties tab | Cmd/Ctrl+Shift+&#92; |
 | Toggle the Entities tab | Cmd/Ctrl+Shift+E |
@@ -117,6 +118,23 @@ the active one. If the window is already split, this uses the other pane.
 
 Clear the search and choose **All** to see up to five recent files from
 this vault session. The active file is marked **Current** in the main list.
+
+## Find in the active document
+
+Press **Cmd/Ctrl+F** or choose **Find in document** from the File menu or
+command palette. Select prose first to fill the box with that text. Find
+uses the active pane’s current text, including unsaved edits. It searches
+across inline formatting and reads the displayed label of a wikilink.
+Expressions such as `tag:Car AND` and `word~` are ordinary text here.
+
+The counter shows the current match and total. **Enter** moves forward,
+**Shift+Enter** moves backward, and both wrap around. **Escape** clears
+the highlights and returns focus to the editor. Switching panes closes Find.
+
+Choose **Aa** for case-sensitive matching, **Whole** for whole words, or
+**Fuzzy** to include nearby spellings. You can combine these options.
+Fuzzy allows one edit for 4–9 characters and two for 10–80, keeping
+phrase words adjacent and in order. Other lengths use literal matching.
 
 ## Search a vault
 

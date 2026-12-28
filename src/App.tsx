@@ -1,4 +1,5 @@
 import { isSeq, parseDocument } from 'yaml'
+import { FindBar } from './FindBar'
 import { Sidebar, useSidebar } from './Sidebar'
 import { Search, jumpToSearch, type SearchHit } from './Search'
 import { Entities } from './Appearances'
@@ -169,6 +170,8 @@ export function App() {
   const draft = useRef<EditorHandle>(null)
   const [tab, setTab] = useState<InspectorTab>('properties')
   const active = current ? file : draft
+  const [find, setFind] = useState(0)
+  useLayoutEffect(() => { setFind(0) }, [active, index, pane.reloadVersion, vaultSession])
 
   const [configuredTheme, setConfiguredTheme] = useState<string | null>(null)
   const [localDark, setLocalDark] = useState(() => localStorage.getItem('threadmark.theme') === 'dark')
@@ -470,6 +473,9 @@ export function App() {
       case 'about':
       case 'help':
       case 'palette': return setModal(action)
+      case 'find':
+        if (active.current) setFind(n => n + 1)
+        return
       case 'search':
       case 'search-selection': {
         if (!vault) return setError('Open a vault to search.')
@@ -737,6 +743,8 @@ export function App() {
                 </button>
               </div>
             </div>}
+          {!!find && selected && active.current && !active.current.view.isDestroyed && modal !== 'diff' &&
+            <FindBar view={active.current.view} launch={find} close={() => setFind(0)} />}
           {desktop && !entry && <section id="vault-empty">
             <h2>{vault?.name}</h2>
             <p>{vault?.files.length ? 'Select a file to continue writing.' : 'Create your first chapter to start writing.'}</p>
