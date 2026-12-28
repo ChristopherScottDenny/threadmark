@@ -28,6 +28,8 @@ test('typewriter centers the final line, allows review and persists', async ({ p
   await expect.poll(distance).toBeLessThan(10)
   await page.setViewportSize({ width: 800, height: 560 })
   await expect.poll(distance).toBeLessThan(10)
+  // Let the resize observer's scheduled centering finish before scrolling for review.
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   await page.locator('main').evaluate(main => { main.scrollTop = 0 })
   await expect.poll(distance).toBeGreaterThan(500)
   await page.keyboard.press('ArrowLeft')
