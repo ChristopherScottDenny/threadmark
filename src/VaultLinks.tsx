@@ -82,6 +82,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
 }) {
   const choose = useRef<(index: number, inspect?: boolean) => void>(null)
   const expand = useRef<((index: number) => void) | null>(null)
+  const dismissed = useRef<{ doc: EntityTarget['doc'], pos: number } | null>(null)
   const expanded = useRef<{ doc: EntityTarget['doc'], pos: number, target: string, alias?: string } | null>(null)
   const showSheet = useEffectEvent(open)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -107,6 +108,8 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
     function update() {
       if (!view?.hasFocus() || view.composing) return close()
       const { empty, $from } = view.state.selection
+      if (empty && dismissed.current?.doc === view.state.doc && dismissed.current.pos === $from.pos) return close()
+      dismissed.current = null
       if (!empty || $from.parent.type.spec.code || $from.marks().some(mark => mark.type.spec.code)) return close()
       const prefix = $from.parent.textBetween(0, $from.parentOffset, '', '\n')
       const bracket = /\[\[([^\[\]\n|#]*)$/.exec(prefix)
@@ -191,8 +194,10 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
           render()
         } else if ((event.key === 'Tab' || event.key === 'ArrowRight') && items[selected].aliases?.length) {
           expand.current?.(selected)
-        } else if (event.key === 'Escape') close()
-        else if (event.key === 'Enter' || event.key === 'Tab') choose.current?.(selected, event.key === 'Enter' && (event.metaKey || event.ctrlKey))
+        } else if (event.key === 'Escape') {
+          dismissed.current = { doc: view.state.doc, pos: $from.pos }
+          close()
+        } else if (event.key === 'Enter' || event.key === 'Tab') choose.current?.(selected, event.key === 'Enter' && (event.metaKey || event.ctrlKey))
         else { selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; render() }
       }
     }
