@@ -111,10 +111,19 @@ test.describe('vault tools', () => {
         },
         async invoke(command: string, args: { handler: number, event: string, frontmatter: string }) {
           if (command === 'plugin:event|listen') { subscriptions.set(args.event, args.handler); return args.handler }
-          if (command === 'restore_vault') return { name: 'Novel', files: [file], resume_index: 0 }
+          if (command === 'restore_vault') return { name: 'Novel', files: [
+            file, { ...file, path: 'Chapters/b.md', navigation: { title: 'Departure' }, body: 'Farewell', words: 1 },
+          ], resume_index: 0 }
           if (command === 'get_db_status') return status
           if (command === 'editor_index') return data
-          if (command === 'rebuild_db_index') { signal('ready'); return data }
+          if (command === 'rebuild_db_index') {
+            signal('indexing')
+            if (sessionStorage.getItem('holdRebuild')) {
+              await new Promise<void>(resolve => window.addEventListener('finish-rebuild', () => resolve(), { once: true }))
+            }
+            signal('ready')
+            return data
+          }
           if (command === 'save_file') return 1
           if (command === 'save_properties') return { ...file, frontmatter: args.frontmatter }
           if (command === 'preview_revision') return { token: '1', files: [{ path: file.path, change: 'modified' }] }
@@ -124,6 +133,25 @@ test.describe('vault tools', () => {
     })
     await page.goto('/')
     await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  })
+
+  test('Quick Open switches files during a pending index rebuild', async ({ page }) => {
+    await page.evaluate(() => sessionStorage.setItem('holdRebuild', '1'))
+    const db = page.locator('#db-status')
+    await expect(db).toHaveText('DB Ready')
+    await db.click()
+    await page.getByRole('button', { name: 'Rebuild Index' }).click()
+    await expect(db).toContainText('Indexing')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('ControlOrMeta+p')
+    await page.getByRole('combobox', { name: 'Search files' }).fill('Departuer')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#document-title')).toContainText('Departure')
+    await expect(page.locator('#preview .ProseMirror')).toHaveText('Farewell')
+    await expect(db).toContainText('Indexing')
+    await page.evaluate(() => window.dispatchEvent(new Event('finish-rebuild')))
+    await expect(db).toHaveText('DB Ready')
+    await expect(page.locator('#document-title')).toContainText('Departure')
   })
 
   test('index events, diagnostics and recovery', async ({ page }) => {

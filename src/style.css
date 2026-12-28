@@ -1053,6 +1053,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .dark .file-icon[data-kind=Places] { color: #80d4ab }
 .quick-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500 }
 .quick-current { background: #8882; padding: 3px 6px; border-radius: 5px; font-size: 11px }
+.quick-path { display: block; white-space: normal; overflow-wrap: anywhere; font-weight: 400; opacity: .8 }
 .quick-detail { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px }
 #quick-open [role=status] { padding: 20px; text-align: center }
 .quick-hints { border-top: 1px solid #8884; padding: 12px 20px; gap: 18px; font-size: 12px; flex-wrap: wrap }

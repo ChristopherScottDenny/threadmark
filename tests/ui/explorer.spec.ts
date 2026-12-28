@@ -52,6 +52,11 @@ test.beforeEach(async ({ page }) => {
           if (sessionStorage.getItem('empty')) return { name: 'Empty', files: [], resume_index: null, wpm: 180 }
           if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', files, resume_index: 4, wpm: 180 }
           if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
+          if (sessionStorage.getItem('rankTitles')) {
+            files[1].navigation.title = 'Mornign'
+            files[2].navigation.title = 'Morning Light'
+          }
+          if (sessionStorage.getItem('duplicateTitles')) files[2].navigation.title = 'Morning'
           sessionStorage.setItem('chosen', 'Novel')
           return { name: 'Novel', files, wpm: 180 }
         }
@@ -684,6 +689,69 @@ test('sidebar icons open the selected tool and cycle independently', async ({ pa
   await expect(page.locator('.icon-rail')).toHaveCount(1)
   await right.click()
   await expect(page.locator('.icon-rail')).toHaveCount(0)
+})
+
+test('Quick Open ranks exact and prefix titles before typos', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('rankTitles', '1'))
+  await page.keyboard.press('ControlOrMeta+o')
+  const input = page.getByRole('combobox', { name: 'Search files' })
+  const names = page.locator('#quick-results .quick-name')
+  await input.fill('Morning')
+  await expect(names).toHaveText(['Chapter 2 · Morning', 'Chapter 3 · Morning Light', 'Chapter 1 · Mornign'])
+  for (const query of ['Mornxng', 'Mornxing', 'Mornng']) {
+    await input.fill(query)
+    await expect(names.first()).toContainText('Morning')
+  }
+})
+
+test('Quick Open distinguishes duplicate titles and Escape restores editor focus', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('duplicateTitles', '1'))
+  const kb = page.keyboard
+  await kb.press('ControlOrMeta+o')
+  const input = page.getByRole('combobox', { name: 'Search files' })
+  await input.fill('Arrival')
+  await kb.press('Enter')
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  await kb.press('ControlOrMeta+p')
+  await input.fill('Morning')
+  const rows = page.locator('#quick-results [role=option]')
+  await expect(rows).toHaveCount(2)
+  for (const path of ['Chapters/c.md', 'Chapters/d.md']) {
+    await expect(rows.getByText(path, { exact: true })).toBeVisible()
+  }
+  await kb.press('ArrowDown')
+  await kb.press('Escape')
+  await expect(input).toBeHidden()
+  await expect(editor).toBeFocused()
+  await expect(page.locator('#document-title')).toContainText('Arrival')
+})
+
+test('Quick Open blocks a failed save and allows switching after a successful retry', async ({ page }) => {
+  const kb = page.keyboard
+  await kb.press('ControlOrMeta+o')
+  const input = page.getByRole('combobox', { name: 'Search files' })
+  await input.fill('Finale')
+  await kb.press('Enter')
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  await kb.type('Unsaved')
+  await kb.press('ControlOrMeta+p')
+  await expect(page.locator('#file-status')).toHaveText('Save blocked')
+  await expect(input).toBeHidden()
+  await expect(page.locator('#document-title')).toContainText('Finale')
+  await expect(editor).toHaveText('Unsaved')
+  await editor.click()
+  await kb.press('ControlOrMeta+a')
+  await kb.type('Opening')
+  await kb.press('ControlOrMeta+p')
+  await input.fill('Morning')
+  await kb.press('Enter')
+  await expect(page.locator('#document-title')).toContainText('Morning')
+  await kb.press('ControlOrMeta+p')
+  await input.fill('Finale')
+  await kb.press('Enter')
+  await expect(editor).toHaveText('Opening')
 })
 
 test('Quick Open searches titles, aliases and paths, filters files and opens a split', async ({page}) => {
