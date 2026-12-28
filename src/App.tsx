@@ -3,6 +3,7 @@ import { FindBar } from './FindBar'
 import { Sidebar, useSidebar } from './Sidebar'
 import { Search, jumpToSearch, type SearchHit } from './Search'
 import { Entities } from './Appearances'
+import { StoryFieldLinks, type FieldTarget } from './StoryFieldLinks'
 import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
@@ -104,6 +105,7 @@ export function App() {
     setModal('wiki-sheet')
   }, [])
   const [discovery, setDiscovery] = useState('')
+  const [fieldTarget, setFieldTarget] = useState<FieldTarget>()
   const [entityTarget, setEntityTarget] = useState<EntityTarget>()
   const createLinkedSheet = useCallback((target: EntityTarget) => {
     createSheet(target.hit.text)
@@ -577,6 +579,7 @@ export function App() {
   }
   const [reviewRevision, setReviewRevision] = useState('')
   const close = () => {
+    setFieldTarget(undefined)
     setEntityTarget(undefined)
     setReviewRevision('')
     setModal(null)
@@ -593,8 +596,10 @@ export function App() {
         close()
         throw new Error('Chapter changed. Select the name again.')
       }
+      if (fieldTarget && name.includes('--')) throw new Error('Avoid double hyphens in beat and scene names.')
       const created = await invoke<VaultFile>('create_sheet', { name, kind, aliases })
       setVault(previous => previous && { ...previous, files: [...previous.files, created] })
+      fieldTarget?.insert(name)
       apply()
       if (live.delay) setLive({ delay: readDelay() })
       else if (modal === 'entity' && !entityTarget) void analysis.analyze()
@@ -642,7 +647,7 @@ export function App() {
         {entityTarget.hit.candidates.map(name =>
           <button key={name} disabled={busy} onClick={() => link(name)}>{name}</button>)}
       </> : <>
-        <SheetFields fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
+        <SheetFields field={fieldTarget} fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
       </>}
       <div className="sheet-footer">
         {entityTarget && !entityTarget.hit.candidates?.length &&
@@ -692,6 +697,11 @@ export function App() {
       select={(entry, beside) => select(entry, undefined, undefined, beside)} />}
     {(modal === 'palette' || modal === 'help') && <Palette showShortcuts={modal === 'help'} split={split} canSplit={canSplit} hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
       run={action => { flushSync(close); run(action) }} />}
+    {vault && <StoryFieldLinks loading={catalog.loading} entities={catalog.entities} files={vault.files} create={target => {
+      restoreFocus.current = target.field
+      setFieldTarget(target)
+      createSheet(target.name)
+    }} />}
     {vault && [left, right].map(target => target.current &&
       <InlineLinks key={`links-${target.index}:${editorVersion}`} editor={target.file}
         createSheet={createSheet} removeAlias={removeAlias} focused={focused}

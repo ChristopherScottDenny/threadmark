@@ -7,7 +7,8 @@ const actions = [
   ['object', 'Items', 'Create item'],
 ] as const
 
-export function SheetFields({ fromLink, initial, busy, linking, create }: {
+export function SheetFields({ field, fromLink, initial, busy, linking, create }: {
+  field?: { only?: 'person' | 'place' }
   fromLink?: boolean
   initial: string
   busy: boolean
@@ -16,24 +17,27 @@ export function SheetFields({ fromLink, initial, busy, linking, create }: {
 }) {
   const [name, setName] = useState(initial)
   const [aliases, setAliases] = useState('')
+  const fixedName = fromLink && !linking && !field
   const title = name.trim()
   const values = aliases.split('\n').map(value => value.trim()).filter(Boolean)
   return <>
     <label>Canonical name
-      <input autoFocus={!fromLink || linking} readOnly={fromLink && !linking} disabled={busy}
+      <input autoFocus={!fixedName} readOnly={fixedName} disabled={busy}
         value={name} onChange={event => setName(event.target.value)} />
     </label>
     <label><span>Aliases <small>(one per line)</small></span>
-      <textarea autoFocus={fromLink && !linking} placeholder="Optional" disabled={busy} rows={2}
+      <textarea autoFocus={fixedName} placeholder="Optional" disabled={busy} rows={2}
         value={aliases} onChange={event => setAliases(event.target.value)} />
     </label>
     <div className="sheet-actions" role="group" aria-label="Create a Story Bible sheet">
-      {actions.map(([kind, icon, label]) => (fromLink || kind !== 'object') &&
+      {actions.map(([kind, icon, label]) => (field?.only ? kind === field.only : fromLink || kind !== 'object') &&
         <button key={kind} disabled={busy || !title} onClick={() => create(title, kind, values)}>
           <FileIcon kind={icon} />{label}
         </button>)}
     </div>
-    <p className="sheet-note">Creating a sheet saves pending edits. {linking
+    <p className="sheet-note">Creating a sheet saves pending edits. {field
+      ? 'The link goes into the current field. Cancelling the form keeps the sheet.'
+      : linking
       ? 'The link keeps your wording. Undo removes the link and keeps the sheet.'
       : fromLink ? 'The existing wikilink stays unchanged.' : 'The chapter text stays unchanged.'}</p>
   </>

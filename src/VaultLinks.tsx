@@ -1,6 +1,6 @@
 import { jumpToAppearance } from './Appearances'
-import { sheetKind, sheetNames } from './storySheets'
-import { sheetName, type EntityTarget } from './entityLinks'
+import { expandAliases, linkCatalog, linkText, suggestLinks, type LinkChoice } from './linkSuggestions'
+import type { EntityTarget } from './entityLinks'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
@@ -62,17 +62,6 @@ export function jumpToLink(editor: EditorHandle, file: VaultFile, link: Backlink
   view.focus()
 }
 
-const normalize = (text: string) => text.normalize().toLowerCase().normalize().trim().replace(/\s+/g, ' ')
-
-type LinkChoice = {
-  label: string
-  target: string
-  detail: string
-  alias?: string
-  sheet?: VaultFile
-  kind: EditorEntity['kind'] | 'create' | 'link'
-}
-
 function ChoiceIcon({ kind }: { kind: LinkChoice['kind'] }) {
   return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -92,6 +81,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
   create: (target: EntityTarget) => void
 }) {
   const choose = useRef<(index: number, inspect?: boolean) => void>(null)
+  const expand = useRef<((index: number) => void) | null>(null)
   const showSheet = useEffectEvent(open)
   const menuRef = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<{ items: LinkChoice[], selected: number, left: number, top: number }>()
@@ -99,22 +89,14 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
     menuRef.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
   }, [menu])
   useEffect(() => {
-    const sheets = new Map(files.filter(f => f.path.startsWith('StoryBible/')).map(f => [normalize(sheetName(f)), f]))
-    // New sheets are mounted before the asynchronous index refresh finishes.
-    const indexed = new Set(entities.map(item => item.key))
-    const choices: Pick<EditorEntity, 'name' | 'key' | 'kind' | 'aliases'>[] = [...entities]
-    for (const [key, file] of sheets) {
-      if (!indexed.has(key)) choices.push({
-        key, name: sheetName(file), aliases: sheetNames(file).slice(1),
-        kind: sheetKind(file),
-      })
-    }
+    const choices = linkCatalog(entities, files)
     const view = editor.current?.view
     if (!view) return
     let handle: ((event: KeyboardEvent) => void) | undefined
     const close = () => {
       handle = undefined
       choose.current = null
+      expand.current = null
       setMenu(undefined)
     }
     function update() {
@@ -126,22 +108,8 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       const mention = /(?:^|[\s(\["'“‘—])@([^\s@\[\]|#]*)$/.exec(prefix)
       const raw = bracket?.[1] ?? mention?.[1]
       if (raw === undefined || (!bracket && /\.[a-z]{2,}$/i.test(raw))) return close()
-      const query = normalize(raw)
-      const matches = choices.filter(e => [e.name, e.key, ...e.aliases].some(s => normalize(s).includes(query)))
-      const exact = matches.find(e => [e.name, e.key, ...e.aliases].some(s => normalize(s) === query))
-      const ordered = exact ? [exact, ...matches.filter(e => e !== exact)] : matches
-      const items: LinkChoice[] = ordered.slice(0, 6).map(item => {
-        const alias = query && (item.aliases.find(name => normalize(name) === query)
-          ?? item.aliases.find(name => normalize(name).includes(query)))
-        const kind = item.kind === 'person' ? 'Character' : item.kind === 'object' ? 'Item' : item.kind[0].toUpperCase() + item.kind.slice(1)
-        return {
-          label: item.name, kind: item.kind,
-          detail: alias ? kind + ' · ' + alias : kind,
-          target: normalize(item.name) === item.key ? item.name : item.key,
-          alias: alias && normalize(alias) === query ? alias : undefined,
-          sheet: sheets.get(item.key) ?? sheets.get(normalize(item.name)),
-        }
-      })
+      const { items: results, exact } = suggestLinks(choices, raw, !bracket)
+      let items = results
       const name = raw.trim()
       if (!exact && /[\p{L}\p{N}]/u.test(name)) {
         if (!bracket) items.push({ label: 'Link [[' + name + ']]', target: name, detail: 'Without a sheet', kind: 'link' })
@@ -150,14 +118,24 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       if (!items.length) return close()
       const { left, bottom, top } = view.coordsAtPos($from.pos)
       let selected = 0
-      const height = Math.min(82 + items.length * 48, innerHeight * .48)
-      const render = () => setMenu({ items, selected, left: Math.max(6, Math.min(left, innerWidth - 342)),
-        top: bottom + height + 8 < innerHeight ? bottom + 6 : Math.max(4, top - height - 6) })
+      let parent = -1
+      const render = () => {
+        const height = Math.min(82 + items.length * 48, innerHeight * .48)
+        setMenu({ items, selected, left: Math.max(6, Math.min(left, innerWidth - 342)),
+          top: bottom + height + 8 < innerHeight ? bottom + 6 : Math.max(4, top - height - 6) })
+      }
+      expand.current = i => {
+        if (!items[i]?.aliases?.length) return
+        parent = i
+        items = expandAliases(items[i])
+        selected = 1
+        render()
+      }
       render()
       const state = view.state
       choose.current = (i, inspect) => {
         if (view.state.doc !== state.doc || !view.state.selection.eq(state.selection)) return close()
-        const { target, alias, sheet, kind } = items[i]
+        const { target, sheet, kind, alias } = items[i]
         if (inspect && sheet) {
           close()
           showSheet(sheet)
@@ -173,14 +151,16 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
           create({ view, doc: state.doc, from: start, to: $from.pos + remaining.length, hit: { text: target } })
           return
         }
-        const link = '[[' + target + (alias ? '|' + alias : '') + ']]'
+        const link = linkText(target, alias)
         const tr = view.state.tr.insertText(link, start, $from.pos + remaining.length)
         tr.setSelection(TextSelection.create(tr.doc, start + link.length))
         view.dispatch(tr.scrollIntoView())
         close()
       }
       handle = event => {
-        if (event.isComposing || !['ArrowUp','ArrowDown','Enter','Tab','Escape'].includes(event.key)) return
+        if (event.isComposing || !['ArrowUp','ArrowDown','ArrowRight','ArrowLeft','Enter','Tab','Escape'].includes(event.key)) return
+        if (event.key === 'ArrowLeft' && parent < 0) return
+        if (event.key === 'ArrowRight' && !items[selected]?.aliases?.length) return
         // Rapid arrow presses can move the caret before selectionchange fires.
         // Rebuild the choices for that position before accepting a keyboard action.
         if (view.state.doc !== state.doc || !view.state.selection.eq(state.selection)) {
@@ -189,7 +169,14 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
         }
         event.preventDefault()
         event.stopImmediatePropagation()
-        if (event.key === 'Escape') close()
+        if (event.key === 'ArrowLeft') {
+          items = results
+          selected = parent
+          parent = -1
+          render()
+        } else if ((event.key === 'Tab' || event.key === 'ArrowRight') && items[selected].aliases?.length) {
+          expand.current?.(selected)
+        } else if (event.key === 'Escape') close()
         else if (event.key === 'Enter' || event.key === 'Tab') choose.current?.(selected, event.key === 'Enter' && (event.metaKey || event.ctrlKey))
         else { selected = (selected + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; render() }
       }
@@ -219,13 +206,15 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
     onMouseDown={event => event.preventDefault()}>
     <div className="wiki-heading">Story Bible</div>
     <div role="listbox" aria-label="Wikilinks">
-      {menu.items.map((item, i) => <div className="wiki-choice" key={item.kind + ':' + item.target}>
-        <div role="option" aria-label={item.label} aria-selected={menu.selected === i}
+      {menu.items.map((item, i) => <div className="wiki-choice" key={JSON.stringify([item.kind, item.target, item.alias])}>
+        <div role="option" aria-label={item.alias ? item.label + ' · ' + item.detail : item.label} aria-selected={menu.selected === i}
           onClick={() => choose.current?.(i)}>
           <span className={'wiki-icon ' + item.kind}><ChoiceIcon kind={item.kind} /></span>
           <span className="wiki-copy"><strong>{item.label}</strong><small>{item.detail}</small></span>
         </div>
-        {item.sheet && <button type="button" tabIndex={-1} aria-label={'Open ' + item.label + ' in Story Bible'}
+        {!!item.aliases?.length && <button className="show-aliases" type="button" tabIndex={-1} aria-label={'Show aliases for ' + item.label}
+          title="Show aliases (Tab or →)" onClick={() => expand.current?.(i)}>›</button>}
+        {item.sheet && <button type="button" tabIndex={-1} aria-label={'Open ' + item.label + (item.alias ? ' · ' + item.target : '') + ' in Story Bible'}
           title={'Open in Story Bible (' + shortcut + ')'} onClick={() => choose.current?.(i, true)}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -235,6 +224,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       </div>)}
     </div>
     <div className="wiki-hints"><span>↑↓ Navigate</span><span>↵ {menu.items[menu.selected].kind === 'create' ? 'Create' : 'Link'}</span>
+      {!!menu.items[menu.selected].aliases?.length && <span>Tab Aliases</span>}
       {menu.items[menu.selected].sheet && <span>{shortcut} Open</span>}
     </div>
   </div>

@@ -339,6 +339,18 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
 | `/export` | Preview the planned export controls. This placeholder writes no files. |
 
+### Link Story Bible entries in beats and scenes
+
+In a vault, type `[[` or `@` in a story beat or scene break to search by name
+or alias. Use ↑ and ↓ to select a result and Enter to insert the wikilink.
+As in the manuscript, `@` offers matching aliases and `[[` defaults to the
+canonical name. Escape dismisses suggestions without closing the form.
+
+**Characters** and **POV** suggest characters. **Location** suggests places.
+**Label**, **Details** and **Scene goal** search all Story Bible entries.
+For a new name, choose **Create** and confirm the sheet type. The new sheet
+stays in the vault even if you cancel the beat or scene.
+
 ### Track beats and notes
 
 Use `/beat` to plan a story event or `/note` to leave an editorial reminder.
@@ -584,13 +596,23 @@ their sheet. You can use headings to organize goals and relationships.
 
 ### Wikilinks and backlinks
 
-In a vault document, type `[[` or `@` and part of a name or alias. Select a
-match with the arrow keys and press Enter or Tab to insert the link. To read
-an entry without replacing what you typed, click the arrow beside the match
-or press Cmd+Enter (Ctrl+Enter on Windows and Linux). Use Back to return.
+In a vault document, type `@` or `[[` and part of a name or alias.
+Use ↑ and ↓ to highlight a result and Enter to insert it.
 
-If the name is new, choose **Create “Mira”** and select **Create character**
-or **Create place**. Threadmark saves pending edits, creates the Story Bible
+- Type `@Liz` to choose **Liz**, **Lizzie**, or **Elizabeth Montgomery**.
+  Choosing **Liz** inserts `[[Elizabeth Montgomery|Liz]]` and displays **Liz**.
+  If two characters share an alias, check the full name under each result.
+- Type `[[Liz` to find **Elizabeth Montgomery** and insert
+  `[[Elizabeth Montgomery]]` by default.
+- Highlight a canonical name and press Tab or →, or click **›**, to browse
+  all its aliases. Press ← to return to the search results.
+
+To read an entry without replacing what you typed, click the open icon
+beside the match or press Cmd+Enter (Ctrl+Enter on Windows and Linux).
+Use Back to return.
+
+If the name is new, choose **Create “Mira”** and select **Create character**,
+**Create place**, or **Create item**. Threadmark saves pending edits, creates the Story Bible
 sheet and inserts the link. Undo removes the link and keeps the sheet.
 Choose **Link only** to skip sheet creation. With `@Mira`, the first
 suggestion for an unknown name inserts just the link. Use `[[` for names

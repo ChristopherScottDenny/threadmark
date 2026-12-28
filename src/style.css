@@ -500,7 +500,7 @@ footer button:is(#file-status, #count):hover, .footer-panel button:hover { backg
 .wiki-copy > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .wiki-copy strong { font-weight: 580 }
 .wiki-copy small { font-size: 11px; opacity: .74; margin-top: 2px }
-.wiki-hints { display: flex; gap: 15px; font-size: 11px; opacity: .75; padding: 8px 14px; border-top: 1px solid #8884 }
+.wiki-hints { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; opacity: .75; padding: 8px 14px; border-top: 1px solid #8884 }
 @media (max-height: 340px) { .wiki-hints, .wiki-heading { display: none } }
 
 .ProseMirror .wiki-syntax { display: none }
@@ -1222,3 +1222,22 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #writers-guide :is(td, th) { padding: 6px; border-bottom: 1px solid #8885 }
 #writers-guide code { background: #8882; border-radius: 4px; padding: 1px 3px }
 #writers-guide pre { white-space: pre-wrap }
+
+#story-field-links {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box; padding: 5px;
+  overflow: auto; overscroll-behavior: contain; background: white; color: #252522;
+  font: 13px/1.4 "Inter Variable", system-ui, sans-serif;
+  border: 1px solid #8885; border-radius: 10px; box-shadow: 0 8px 24px #0002;
+}
+.dark #story-field-links { background: #242624; color: #eee }
+.nord #story-field-links { background: #3b4252 }
+#story-field-links > div { display: flex; gap: 10px; align-items: center; padding: 9px; border-radius: 6px }
+#story-field-links [role=option] { cursor: pointer; overflow-wrap: anywhere }
+#story-field-links [aria-selected=true] { background: #48977d30 }
+#story-field-links [role=option]:hover { background: #8883 }
+#story-field-links small { margin-left: auto; opacity: .8 }
+#story-field-links button, .wiki-choice button.show-aliases {
+  border: none; border-radius: 6px; margin: 0; padding: 0; width: 26px; height: 26px;
+  flex: none; font: 20px/1 system-ui; color: inherit; background: transparent;
+}
+#story-field-links button:hover, .wiki-choice button.show-aliases:hover { background: #8883 }

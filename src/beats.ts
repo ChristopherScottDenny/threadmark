@@ -105,15 +105,15 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
   dialog.setAttribute('aria-label', titles[kind])
   dialog.innerHTML = `<form method="dialog" class="beat-form">
     <h2>${titles[kind]}</h2>
-    <label>${beat ? 'Label' : 'Text'} <input required autofocus></label>
+    <label>${beat ? 'Label' : 'Text'} <input required autofocus ${beat ? 'data-story-links="all"' : ''}></label>
     ${kind === 'scene' ? '' : `
       <div class="annotation-options">
         <label>Status<select name="status"></select></label>
         ${beat ? '' : '<label>Priority<select name="priority"></select></label>'}
       </div>
-      <label>Details<textarea name="details" rows="4" placeholder="Optional"></textarea></label>
-      ${beat ? `<label>Characters<input name="characters" placeholder="[[Elena]], [[Adrian]]"></label>
-        <label>Location<input name="location" placeholder="[[Station]]"></label>` : ''}
+      <label>Details<textarea name="details" ${beat ? 'data-story-links="all"' : ''} rows="4" placeholder="Optional"></textarea></label>
+      ${beat ? `<label>Characters<input name="characters" data-story-links="person" placeholder="[[Elena]], [[Adrian]]"></label>
+        <label>Location<input name="location" data-story-links="place" placeholder="[[Station]]"></label>` : ''}
       <label>Tags<input name="tags" placeholder="Comma-separated"></label>`}
     <div><button>Save ${kind}</button><button type="button">Cancel</button></div>
   </form>`
