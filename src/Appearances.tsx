@@ -1,7 +1,7 @@
 import type { useAnalysis } from './Entities'
 import type { useVaultLinks } from './VaultLinks'
 import { propertyColor } from './PropertyList'
-import { insertEntityLink, proseMentions } from './entityLinks'
+import { insertEntityLink, proseMentions, type EntityTarget } from './entityLinks'
 import { useMemo, useState, type RefObject } from 'react'
 import { TextSelection } from '@milkdown/kit/prose/state'
 import type { EditorHandle } from './EditorPane'
@@ -52,6 +52,7 @@ interface Props {
   editor: RefObject<EditorHandle | null>
   files: VaultFile[]
   go: (file: VaultFile, link?: Appearance | Backlink) => void
+  match: (name: string) => void
   create: (name: string) => void
   settings: () => void
 }
@@ -94,14 +95,14 @@ function rowsFor(entities: EditorEntity[], path: string | undefined, findings: F
   return [...rows.values()].filter(row => row.count).sort((a,b) => b.count - a.count || a.name.localeCompare(b.name))
 }
 
-function linkMention(editor: EditorHandle, name: string, text: string, hit?: Appearance) {
-  if (!text) return false
+export function findMentions(editor: EditorHandle, name: string, text: string, hit?: Appearance) {
+  const matches: (EntityTarget & { excerpt: string })[] = []
+  if (!text) return matches
   const { view } = editor
   const { doc } = view.state
   const position = hit && appearancePosition(editor, hit)
-  let linked = false
   doc.descendants((block, pos) => {
-    if (linked || block.type.spec.code) return false
+    if (block.type.spec.code) return false
     if (!block.isTextblock) return true
     const prose = block.textBetween(0, block.content.size, '', '\n')
     for (let start = prose.indexOf(text); start >= 0; start = prose.indexOf(text, start + text.length)) {
@@ -111,15 +112,15 @@ function linkMention(editor: EditorHandle, name: string, text: string, hit?: App
       if (/[\p{L}\p{N}]/u.test(prose[start - 1] ?? '') || /[\p{L}\p{N}]/u.test(prose[end] ?? '')) continue
       const mention = { start, end, name, text, kind: 'unknown' as const, known: true, confidence: null }
       if (!proseMentions(block, prose, [mention]).length) continue
-      linked = insertEntityLink({ view, doc, from, to: from + text.length, hit: mention }, name)
-      break
+      matches.push({ view, doc, from, to: from + text.length, hit: mention,
+        excerpt: prose.slice(Math.max(0, start - 32), end + 32) })
     }
     return false
   })
-  return linked
+  return matches
 }
 
-export function Entities({ catalog, analysis, current, editor, files, go, create, settings }: Props) {
+export function Entities({ catalog, analysis, current, editor, files, go, create, match, settings }: Props) {
   const [vault, setVault] = useState(false)
   const [search, setSearch] = useState('')
   const [ignored, setIgnored] = useState<string[]>([])
@@ -136,7 +137,8 @@ export function Entities({ catalog, analysis, current, editor, files, go, create
     ['Discoveries', visible.filter(row => !row.known)],
   ] as const
   function link(name: string, text: string, hit?: Appearance) {
-    setMessage(editor.current && linkMention(editor.current, name, text, hit)
+    const target = editor.current && findMentions(editor.current, name, text, hit)[0]
+    setMessage(target && insertEntityLink(target, name)
       ? '' : 'Could not locate that mention. Refresh the chapter analysis.')
   }
   return <section id="entities" aria-label="Entities">
@@ -176,11 +178,8 @@ export function Entities({ catalog, analysis, current, editor, files, go, create
             <button disabled={running || stale} onClick={() => create(row.name)}>Create sheet</button>
             <button onClick={() => setIgnored([...ignored, row.key])}>Ignore</button>
           </div>
-          {catalog.entities.length > 0 && <select aria-label={`Link existing sheet for ${row.name}`} value="" disabled={running || stale}
-            onChange={event => link(event.target.value, row.name)}>
-            <option value="" disabled>Link first mention to…</option>
-            {catalog.entities.map(item => <option key={item.key}>{item.name}</option>)}
-          </select>}
+          {files.some(file => file.path.startsWith('StoryBible/')) &&
+            <button disabled={running || stale} onClick={() => match(row.name)}>Match to existing sheet…</button>}
         </div>)}
     </details>)}
     {!vault && ignored.length > 0 && <button onClick={() => setIgnored([])}>Restore ignored ({ignored.length})</button>}

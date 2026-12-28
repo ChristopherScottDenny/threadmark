@@ -46,12 +46,23 @@ export function highlight(hit: ParagraphMention, from: number, to: number, focus
   })
 }
 
-export function insertEntityLink({ view, doc, hit, from, to }: EntityTarget, name: string) {
-  if (view.isDestroyed || view.state.doc !== doc || !name.trim() || unsafe.test(name)) return false
-  const source = '[[' + name + (name === hit.text ? '' : '|' + hit.text) + ']]'
-  const marks = doc.resolve(from).nodeAfter?.marks
-  const tr = closeHistory(view.state.tr).replaceWith(from, to, doc.type.schema.text(source, marks))
-  tr.setSelection(TextSelection.create(tr.doc, from + source.length))
+export function insertEntityLink(target: EntityTarget, name: string) {
+  return insertEntityLinks([target], name)
+}
+
+// Targets are in document order. Replace backwards so earlier offsets stay valid.
+export function insertEntityLinks(targets: EntityTarget[], name: string) {
+  if (!targets.length || !name.trim() || unsafe.test(name)) return false
+  const { view, doc } = targets[0]
+  if (view.isDestroyed || view.state.doc !== doc) return false
+  const tr = closeHistory(view.state.tr)
+  let cursor = 0
+  for (const { from, to, hit } of [...targets].reverse()) {
+    const source = '[[' + name + (name === hit.text ? '' : '|' + hit.text) + ']]'
+    tr.replaceWith(from, to, doc.type.schema.text(source, doc.resolve(from).nodeAfter?.marks))
+    cursor = from + source.length
+  }
+  tr.setSelection(TextSelection.create(tr.doc, cursor))
   view.dispatch(tr.scrollIntoView())
   view.focus()
   return true

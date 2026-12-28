@@ -557,7 +557,7 @@ For example, linking the alias Elena to Elena Rostova inserts
 
 - For a shared alias, choose the matching Story Bible entry. Use Tab and
   Enter to choose from the keyboard, or Esc to cancel.
-- For a discovery, choose **Link only**, **Create character**, or **Create
+- For a discovery, choose **Match to existing sheet**, **Link only**, **Create character**, or **Create
   place**. Creating a sheet saves pending edits and adds a Markdown file
   under `StoryBible/Characters/` or `StoryBible/Places/`.
 - Undo and redo apply to the link in one step. Undo keeps a newly created
@@ -646,9 +646,20 @@ also listed as an appearance counts once. Properties links open the metadata
 panel. If indexing fails, you can still edit and analyze the chapter.
 
 Use **Link** beside a detected passage in the current chapter to link that
-mention. In **Discoveries**, choose an existing sheet to link the first
-matching mention, or use **Ignore** to hide the suggestion for this panel
-session. **Restore ignored** brings hidden suggestions back.
+mention. In **Discoveries**, use **Ignore** to hide a suggestion for this
+panel session. **Restore ignored** brings hidden suggestions back.
+
+### Match a discovery to an existing sheet
+
+Choose **Match to existing sheet** and search by name or alias. Select the
+sheet, then pick a passage or all exact matches in this chapter. The panel
+starts with the first unlinked mention. The keyboard shortcut starts with
+the mention under the caret. Existing links and code are skipped.
+
+For example, matching The Captain to Jonathan Blackwood inserts
+`[[Jonathan Blackwood|The Captain]]`. Check **Save “The Captain” as an alias**
+to recognize that wording in future scans throughout the vault. Undo reverses
+the chapter links together. To remove a saved alias, edit the sheet properties.
 
 The editor hides the brackets around complete wikilinks. A link such as
 `[[Ada Lovelace#notes|Ada]]` displays as **Ada**. Place the caret inside the
