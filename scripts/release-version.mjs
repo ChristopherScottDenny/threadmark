@@ -13,6 +13,9 @@ if (arg && arg !== '--sync' && arg !== 'v' + version) {
   throw Error('Expected release tag v' + version + ', received ' + arg)
 }
 const changes = new Map()
+for (const path of ['crates/core/LICENSE', 'crates/cli/LICENSE']) {
+  if (read(path) !== read('LICENSE')) changes.set(path, read('LICENSE'))
+}
 function align(path, pattern) {
   const source = changes.get(path) ?? read(path)
   if (!pattern.test(source)) throw Error('Missing version in ' + path)
@@ -31,7 +34,7 @@ if (JSON.parse(read('src-tauri/tauri.conf.json')).version !== undefined) {
   throw Error('Remove the Tauri version override so bundles inherit the desktop Cargo version')
 }
 if (changes.size && arg !== '--sync') {
-  throw Error('Version mismatch in ' + [...changes.keys()].join(', ') + '. Run pnpm version:sync')
+  throw Error('Release file mismatch in ' + [...changes.keys()].join(', ') + '. Run pnpm version:sync')
 }
 for (const [path, contents] of changes) writeFileSync(path, contents)
 console.log(version)

@@ -1,3 +1,4 @@
+import license from '../LICENSE?raw'
 import { flushSync } from 'react-dom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { HighlightMode } from './Focus'
@@ -81,6 +82,11 @@ export function Settings({ workspace, typewriter, theme, chooseTheme, highlight,
       <p>Choose your proofing language in the file explorer.</p>
     </>}
     <h3>License</h3>
-    <p>Threadmark is licensed under the GNU Affero General Public License v3.0 only. You may convey it under that license. It is provided without warranty. <a href="https://github.com/ChristopherScottDenny/threadmark/blob/main/LICENSE" target="_blank" rel="noreferrer">View the license</a>.</p>
+    <p>Threadmark is licensed under the GNU Affero General Public License v3.0 only. You may convey it under that license. It is provided without warranty.</p>
+    <details>
+      <summary>View the license</summary>
+      <pre tabIndex={0}>{license}</pre>
+    </details>
+    {desktop && <p>Third-party notices are in the <code>licenses</code> and <code>runtime</code> folders in the application resources.</p>}
   </dialog>
 }

@@ -185,3 +185,16 @@ test('draft commands group writing preferences and omit vault-only actions', asy
   await page.locator('#command-settings').click()
   await expect(page.getByLabel('Typewriter scrolling')).toBeChecked()
 })
+
+test('Settings displays the bundled AGPL without a network connection', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#writing .ProseMirror')).toBeFocused()
+  await page.context().setOffline(true)
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-settings').click()
+  await page.getByText('View the license', { exact: true }).click()
+  const license = page.locator('#preferences pre')
+  await expect(license).toBeVisible()
+  await expect(license).toContainText('GNU AFFERO GENERAL PUBLIC LICENSE')
+  await expect(license).toContainText('END OF TERMS AND CONDITIONS')
+})
