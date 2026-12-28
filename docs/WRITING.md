@@ -430,6 +430,18 @@ to choose its color or click × to remove that item from this file. Colors
 follow the theme and are remembered on this device across vaults. Aliases
 still take one entry per line.
 
+Under **Story details**, confirmed Story Bible links automatically fill
+**Characters** and **Places**. For example, `[[Ada Lovelace|Ada]]` adds
+`[[Ada Lovelace]]` once, even if you link Ada several times. Plain mentions
+and unresolved suggestions do not add entries. **Location** stays available
+for your choice of main setting.
+
+A lock replaces × while a link exists in the prose, a beat, a scene break,
+POV, Location or Summary. Remove the last link to make a saved entry removable.
+You can still add and remove other names by hand. Existing chapters show
+linked entries when opened and write them to YAML on the next edit and
+autosave or when you press **Cmd/Ctrl+S**.
+
 New chapters start in **draft**. Choose outline, draft, revising, edited or
 final under **Status**, or type a stage of your own. Search for
 `status:revising` to find chapters in that stage. Clear the field to remove it.

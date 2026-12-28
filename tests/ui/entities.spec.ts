@@ -23,6 +23,12 @@ test.beforeEach(async ({ page }) => {
         ] }
         if (command === 'save_properties') {
           const frontmatter = Reflect.get(args, 'frontmatter')
+          if (args.index < 2) {
+            const body = Reflect.get(args, 'body') ?? Reflect.get(window, 'saved') ?? 'Intro\n\n[[Ada Lovelace]]'
+            Object.assign(window, { saved: body, chapterYaml: frontmatter })
+            return { path: args.index ? 'Chapters/b.md' : 'Chapters/a.md',
+              navigation: { title: args.index ? 'Departure' : 'Arrival' }, words: 2, frontmatter, body }
+          }
           Object.assign(window, { aliasEdit: args })
           return { path:'StoryBible/Characters/ada.md', navigation:{ title:'Ada Lovelace' }, words:2,
             frontmatter, body:'Mathematician and writer.' }
@@ -602,6 +608,9 @@ test('creates a place from an unresolved wikilink without changing its caption o
     name: 'London', kind: 'place', aliases: [],
   })
   expect(await page.evaluate(() => Reflect.get(window, 'saved'))).toContain('[[London#History|the city]]')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'chapterYaml'))).toContain('places:')
+  expect(await page.evaluate(() => Reflect.get(window, 'chapterYaml'))).toContain('[[London]]')
   await link.click({ button: 'right' })
   await expect(page.getByRole('button', { name: 'Open Story Bible' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Create sheet…' })).toHaveCount(0)
@@ -810,4 +819,47 @@ test('alias save failures leave the discovery available for retry', async ({page
   await dialog.getByRole('checkbox').uncheck()
   await dialog.getByText('Link mention').click()
   await expect(editor).toHaveText('[[Ada Lovelace|Avalon]]')
+})
+
+test('chapter properties lock confirmed links until the last mention is removed', async ({page}) => {
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('[[Countess#notes|Ada]] met [[Ada Lovelace]]. [[Unknown]]')
+  await page.keyboard.press('ControlOrMeta+s')
+  const yaml = () => page.evaluate(() => Reflect.get(window, 'chapterYaml'))
+  await expect.poll(yaml).toContain('[[Ada Lovelace]]')
+  expect((await yaml()).match(/Ada Lovelace/g)).toHaveLength(1)
+  await page.locator('#toggle-properties').click()
+  await page.getByText('Story details', { exact: true }).click()
+  const pills = page.locator('#properties .property-pill')
+  await expect(pills).toHaveCount(1)
+  await expect(pills.getByRole('img')).toHaveCount(1)
+  await expect(pills.getByRole('button')).toHaveCount(0)
+  const editor = page.locator('#preview .ProseMirror')
+  await editor.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('[[Countess]]')
+  await expect(pills.getByRole('img')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Ada')
+  await pills.getByRole('button').click()
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(yaml).not.toContain('characters')
+})
+
+test('chapter links reuse manual aliases and keep unrelated entries editable', async ({page}) => {
+  await page.locator('#toggle-properties').click()
+  const panel = page.locator('#properties')
+  await panel.getByText('Story details').click()
+  const characters = panel.getByLabel('Characters', { exact: true })
+  await characters.fill('Countess, Ben')
+  await characters.press('Enter')
+  await panel.getByLabel('Point of view').fill('[[Ada Lovelace]]')
+  const pills = panel.locator('.property-pill')
+  await expect(pills).toHaveCount(2)
+  await expect(pills.getByRole('img', { name: 'Linked to Countess' })).toBeVisible()
+  await pills.getByRole('button', { name: 'Remove Ben' }).click()
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'chapterYaml'))).toContain('Countess')
+  await panel.getByLabel('Point of view').clear()
+  await expect(pills.getByRole('button', { name: 'Remove Countess' })).toBeVisible()
 })
