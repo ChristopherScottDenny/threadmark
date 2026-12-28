@@ -1,7 +1,22 @@
-# Third-party notices for optional GLiNER dependencies
+# Threadmark distribution notices
 
-Include this file with distributions containing these components. These notices
-cover the license exceptions in `deny.toml`.
+Threadmark is licensed under AGPL-3.0-only. The CLI archive includes `LICENSE`.
+The desktop resources include `licenses/Threadmark-LICENSE.txt`.
+
+- `RUST-NOTICES.txt` beside the CLI or in the desktop `licenses` directory
+  lists dependencies, their license texts and links to the unmodified source
+  archives, including MPL-2.0 components. It also identifies the Threadmark
+  source revision. The MPL-2.0 text appears below.
+- The libgit2 C library carries GPLv2 with a linking exception. See
+  `libgit2/COPYING` in the Rust notices for the exception and bundled components.
+- Desktop `licenses/frontend-licenses.txt` contains the editor’s JavaScript and
+  font licenses, including Inter, JetBrains Mono, Literata and Lora.
+- Desktop `runtime/LICENSE` and `runtime/ThirdPartyNotices.txt` accompany
+  Microsoft ONNX Runtime 1.20.1. [Runtime source](https://github.com/microsoft/onnxruntime/tree/v1.20.1).
+- The optional [GLiNER model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
+  download separately. They are not included in the installers.
+
+The following notices cover the optional GLiNER exceptions in `deny.toml`.
 
 ## option-ext 0.2.0
 

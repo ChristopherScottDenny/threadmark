@@ -4,6 +4,7 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
   site: 'https://christopherscottdenny.github.io',
   base: '/threadmark',
+  vite: { build: { license: { fileName: 'frontend-licenses.json' } } },
   integrations: [
     starlight({
       title: 'Threadmark Documentation',

@@ -39,3 +39,5 @@ explains how to run Threadmark from source.
 ## Support Threadmark
 
 If Threadmark helps you write, you can [support development on Ko-fi](https://ko-fi.com/christopherdenny).
+
+[Third-party licenses for this documentation site](/threadmark/frontend-licenses.txt)

@@ -93,6 +93,28 @@ Run `pnpm version:check` to check the workspace and desktop versions.
 See [release preparation and signing](GIT_WORKFLOW.md#releases) for
 version updates, optional credentials and tag publication.
 
+## Verify distribution notices
+
+The desktop packaging command and CLI release workflow generate notices for
+the selected target. To inspect a list locally, run the following from the
+repository root, substituting your Rust target as needed.
+
+```bash
+node scripts/notices.mjs cli aarch64-apple-darwin target/notices/cli
+node scripts/notices.mjs desktop aarch64-apple-darwin target/notices/desktop
+```
+
+Review the generated Rust reports and [supplemental licenses](../licenses/README.md)
+on dependency updates. Vite writes frontend notices for both the app and the
+documentation site. Run `pnpm version:sync` to refresh the two Rust crate copies
+of the AGPL if the root license changes.
+
+Before publishing, inspect the [expected files](../THIRD_PARTY_NOTICES.md) in
+each finished download. Check that recipients can access the matching source,
+build scripts, lockfiles and dependency sources linked from the release. Include
+source for any local dependency changes. Review newly bundled libraries, fonts,
+models and artwork separately.
+
 ## Documentation site
 
 The public documentation site is built with Astro Starlight from the guides in

@@ -24,6 +24,9 @@ case "$target" in
         test -s "$app/Contents/Frameworks/libonnxruntime.dylib"
         test -s "$app/Contents/Resources/runtime/LICENSE"
         test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
+        for file in Threadmark-LICENSE.txt RUST-NOTICES.txt frontend-licenses.txt; do
+            test -s "$app/Contents/Resources/licenses/$file"
+        done
         codesign --verify --deep --strict "$app"
         ditto -c -k --sequesterRsrc --keepParent "$app" "$prefix.app.zip"
         stage "$prefix.dmg" "$bundle"/dmg/*.dmg
@@ -36,6 +39,9 @@ case "$target" in
     *-unknown-linux-gnu)
         dpkg-deb --contents "$bundle"/deb/*.deb | grep '/runtime/libonnxruntime.so$'
         stage "$prefix.deb" "$bundle"/deb/*.deb
+        for file in Threadmark-LICENSE.txt RUST-NOTICES.txt frontend-licenses.txt; do
+            dpkg-deb --contents "$prefix.deb" | grep -F "/licenses/$file"
+        done
         stage "$prefix.AppImage" "$bundle"/appimage/*.AppImage
         ;;
     *) echo "Unsupported desktop target: $target" >&2; exit 1 ;;

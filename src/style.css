@@ -657,6 +657,7 @@ main[data-typewriter] .milkdown .ProseMirror { padding-block: 50vh }
 #preferences h3 { margin: 22px 0 8px; font-size: 13px; opacity: .75; border-bottom: 1px solid #8884; padding-bottom: 6px }
 #preferences label { padding: 6px 0 }
 #preferences p { margin: 0 0 8px; font-size: 13px; opacity: .8 }
+#preferences pre { max-height: 35vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit }
 #preferences input { width: 17px; height: 17px }
 
 body.nord-light, body.nord-light #root {

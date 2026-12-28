@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  build: { license: { fileName: 'frontend-licenses.json' } },
   plugins: [{
     name: 'check-prose-bundle',
     apply: 'build',
