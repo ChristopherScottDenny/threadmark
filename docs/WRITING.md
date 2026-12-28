@@ -59,6 +59,9 @@ time. The command preserves existing files.
 The sidebars start as icon strips. Click a tool to expand its panel.
 The explorer remembers your last layout.
 
+- **Help → Writer’s Guide** opens this guide offline. You can also choose
+  **Writer’s Guide** in **More actions** or search for `documentation` in the
+  command palette. Search the guide by keyword and select a topic to read it.
 - **More actions** (…) in the header gives quick access to file commands,
   revisions, settings, focus mode, and the light/dark switch.
 - **View → Command Palette** lets you search by name. Try `goal` in a chapter,

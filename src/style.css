@@ -1174,3 +1174,22 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .find-bar button:disabled { opacity: .45 }
 #root .ProseMirror .find-hit { background: #f4cc5059; border-radius: 2px }
 #root .ProseMirror .find-current { background: #ef983d99; outline: 1px solid #c77823 }
+
+#writers-guide {
+  box-sizing: border-box; width: min(780px, 94vw); height: min(800px, 90vh);
+  font: 15px/1.6 "Inter Variable", system-ui, sans-serif;
+}
+#writers-guide[open] { display: flex; flex-direction: column; gap: 16px }
+.guide-heading, .guide-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+.guide-tools { flex-wrap: wrap }
+.guide-tools > * {
+  flex: 1 1 220px; min-width: 0; color: inherit; font: inherit; font-size: 14px;
+  background: transparent; border: 1px solid #8888; border-radius: 6px; padding: 7px;
+}
+#writers-guide article { overflow: auto; user-select: text; padding: 12px 8px 0 0; border-top: 1px solid #8885 }
+#writers-guide article h2 { font-size: 19px }
+#writers-guide img { width: 100%; border-radius: 6px }
+#writers-guide table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px }
+#writers-guide :is(td, th) { padding: 6px; border-bottom: 1px solid #8885 }
+#writers-guide code { background: #8882; border-radius: 4px; padding: 1px 3px }
+#writers-guide pre { white-space: pre-wrap }

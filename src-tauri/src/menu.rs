@@ -99,6 +99,7 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     sub.insert(&action("about", "About Threadmark")?, 0)?;
                 }
                 sub.insert(&action("help", "Keyboard Shortcuts…")?, 0)?;
+                sub.insert(&action("guide", "Writer’s Guide")?, 0)?;
             }
             _ => {}
         }

@@ -65,7 +65,7 @@ fn main() -> tauri::Result<()> {
                 "theme",
             ],
         ),
-        ("Help", &["help"]),
+        ("Help", &["guide", "help"]),
     ];
     let expected = expected
         .iter()
