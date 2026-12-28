@@ -162,16 +162,26 @@ string `"12"`, while `count:012` does not match the number 12. Missing
 fields, nulls and mappings never match a positive filter. Use `pov:""`
 to match an empty string. Consequently
 `NOT status:draft` includes files without a status. The fuzzy toggle
-applies only to prose. Type a field name followed by a colon, such as
-`tag:` or `character:`, to see the field highlighted as a pill. The dropdown
-lists values from the vault. Type to narrow the list, then click a value
-or use the arrow keys and Enter. Escape dismisses the list. Names with
-spaces are quoted automatically, as in `character:"Ada Lee" AND tag:Car`.
+applies only to prose.
+
+Type the beginning of a property name to see suggestions. Choose a property
+to see values from the active vault, or choose **Search for** to treat the
+text as a literal phrase. Use ↑ and ↓ to highlight an option and Enter to
+accept it. Tab accepts the highlighted option or the first suggestion.
+Escape dismisses the list. Names with spaces are quoted automatically.
+
+Completed filters appear as bordered chips. Click a chip to edit its value
+or click × to remove it. Immediately after a chip, press Backspace once
+to select it and again to remove it. Press Cmd/Ctrl+A in the search box
+to select the full plain-text query, such as `character:"Ada Lee" AND tag:Car`,
+for copying or replacement.
 
 Choose **Manuscript** or **Story Bible** to narrow the scope. **Match case**,
 **Whole words** and **Fuzzy** apply to prose. Fuzzy matching allows one or
 two edits for words or phrases of 4–80 characters. Shorter and longer terms
-use literal matching. Search includes unsaved edits from both panes.
+use literal matching. Within each file, exact matches appear first. Results
+labeled **Approximate** highlight the spelling in the manuscript. Search
+includes unsaved edits from both panes.
 The local index stores saved prose and can be rebuilt from the Markdown files.
 
 Use the arrow keys to move through matches and Enter to open one. Enter in

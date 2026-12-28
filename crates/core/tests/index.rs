@@ -524,6 +524,47 @@ fn live_search_overrides_saved_rows_without_persisting() {
 }
 
 #[test]
+fn search_handles_missing_cache_and_recovers_after_rebuild() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    write(root, "Chapters/a.md", "---\ntags: [Car]\n---\nRain");
+    assert!(search(root, &request("  ")).unwrap().is_empty());
+    let query = request("(tag:Car OR snow) AND NOT sun");
+    assert!(search(root, &query).is_err());
+    assert!(!root.join(index::CACHE_PATH).exists());
+    index::rebuild(root).unwrap();
+    let rows = search(root, &query).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].path, "Chapters/a.md");
+    assert!(rows[0].passages.is_empty());
+}
+
+#[test]
+fn fuzzy_search_marks_only_approximate_ranges_in_saved_and_live_text() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    let path = "Chapters/a.md";
+    write(root, path, "---\ntags: [Car]\n---\n🌙 cafe café cafe cart");
+    index::refresh_editor(root).unwrap();
+    let mut q = request("tag:Car AND café~");
+    let rows = search(root, &q).unwrap();
+    let p = &rows[0].passages[0];
+    assert_eq!(p.ranges, [(3, 7), (8, 12), (13, 17)]);
+    assert_eq!(p.approximate, [0, 2]);
+    q.drafts.push(Draft {
+        path: path.into(),
+        frontmatter: "tags: [Car]".into(),
+        body: "door slamed. door slammed. door almost slammed.".into(),
+    });
+    q.query = "tag:Car AND “door slammed”~".into();
+    let rows = search(root, &q).unwrap();
+    assert_eq!(rows[0].passages[0].ranges, [(0, 11), (13, 25)]);
+    assert_eq!(rows[0].passages[0].approximate, [0]);
+    q.query = "tag:Cat AND “door slammed”~".into();
+    assert!(search(root, &q).unwrap().is_empty());
+}
+
+#[test]
 #[ignore = "manual search timings"]
 fn benchmark_vault_search() {
     use std::time::Instant;
@@ -541,14 +582,14 @@ fn benchmark_vault_search() {
     let start = Instant::now();
     index::refresh_editor(root).unwrap();
     let refresh = start.elapsed();
-    let start = Instant::now();
-    for _ in 0..10 {
-        assert_eq!(search(root, &request("door")).unwrap().len(), 100);
+    eprintln!("rebuild {rebuild:?}, refresh {refresh:?}");
+    for query in ["door", "door~", "slamed~", "“door slamed”~"] {
+        let start = Instant::now();
+        for _ in 0..10 {
+            assert_eq!(search(root, &request(query)).unwrap().len(), 100);
+        }
+        eprintln!("{query}: {:?}", start.elapsed() / 10);
     }
-    eprintln!(
-        "rebuild {rebuild:?}, refresh {refresh:?}, search {:?}",
-        start.elapsed() / 10
-    );
 }
 
 #[test]

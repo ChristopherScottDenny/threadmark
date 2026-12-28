@@ -111,9 +111,19 @@ cargo test --release -p threadmark-core --test index benchmark_vault_search -- -
 ```
 
 A local macOS run with 100 chapters of 100 identical 12-word paragraphs
-(120,000 words) took 338 ms to rebuild and validate the SQLite cache and
-32 ms to refresh after changing one chapter. Searching for `door` matched
-all 10,000 paragraphs and averaged 10.3 ms across ten queries. The timer
+(120,000 words) took 318 ms to rebuild and validate the SQLite cache and
+33 ms to refresh after changing one chapter. Each query matched all 10,000
+paragraphs. Mean times over ten runs per query were as follows.
+
+| Query | Mean time |
+| --- | ---: |
+| `door` | 10.2 ms |
+| `door~` | 17.7 ms |
+| `slamed~` | 15.2 ms |
+| `“door slamed”~` | 23.1 ms |
+
+Fuzzy queries scan stored paragraphs. The repeated text in this benchmark
+does not measure the effect of a diverse vocabulary. The timer
 includes opening the database and building results with UTF-16 ranges.
 It excludes Tauri serialization, input debounce and sidebar rendering.
 These numbers describe a synthetic workload on one machine.

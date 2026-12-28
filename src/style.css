@@ -802,45 +802,43 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 }
 #explorer button[aria-pressed=true] { background: #729c9140; font-weight: 600 }
 .vault-search:not([hidden]) { display: flex; flex-direction: column; min-height: 0; padding: 0 10px; gap: 8px; overflow: auto }
-/* Keep native input selection and editing above the property backgrounds. */
-.query-field { position: relative }
-#explorer .query-field input, .query-mirror {
-  font: inherit;
-  line-height: 20px;
-  padding: 6px 9px;
-  box-sizing: border-box;
+.query-box { min-width: 0 }
+.query-field {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 5px 7px; border-radius: 9px; border: 1px solid #8887; cursor: text;
 }
-#explorer .query-field input { position: relative; appearance: none; border-radius: 8px }
+.query-field:focus-within { border-color: #589488; box-shadow: 0 0 0 2px #58948830 }
+.query-box svg { flex: none; opacity: .8 }
+#explorer .query-field input {
+  font: inherit; line-height: 24px; flex: 1 1 42px; min-width: 26px; width: auto;
+  padding: 0 2px; appearance: none; border: none; outline: none;
+}
+#explorer .query-field input.query-pending { padding-inline: 6px; box-shadow: inset 0 0 0 1px #58948885; background: #58948815 }
+#query-options small { margin-left: auto; opacity: .7 }
 .query-field input::-webkit-search-cancel-button { display: none }
-.query-mirror {
-  position: absolute;
-  inset: 0;
-  border: 1px solid transparent;
-  color: transparent;
-  overflow: hidden;
-  white-space: pre;
-  pointer-events: none;
+.query-chip {
+  display: inline-flex; align-items: stretch; max-width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid #58948885; border-radius: 6px; background: #5894881f;
 }
-.query-mirror b {
-  font-weight: inherit;
-  background: #409d942e;
-  box-shadow: 0 0 0 2px #409d942e;
-  border-radius: 8px;
+.query-chip[data-selected=true] { outline: 2px solid currentColor; background: #58948840 }
+#explorer .query-field button {
+  width: auto; min-width: 0; margin: 0; padding: 2px 3px; gap: 4px; align-items: center;
+  line-height: 18px; overflow-wrap: anywhere; font-size: 12px;
 }
+#explorer .query-chip button:first-child { padding-left: 5px }
+#explorer .query-chip button:last-child {
+  flex: none; padding: 0 5px; border-left: 1px solid #58948855; border-radius: 0 5px 5px 0; font-size: 16px;
+}
+#explorer .query-field .query-op { font-size: 11px; letter-spacing: .04em; font-weight: 650 }
 #query-options {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 4px;
-  border: 1px solid #8885;
-  border-radius: 8px;
-  overflow: auto;
-  max-height: min(28vh, 200px);
+  list-style: none; margin: 5px 0 0; padding: 4px; border: 1px solid #8885; border-radius: 8px;
+  overflow: auto; max-height: min(32vh, 220px); box-shadow: 0 3px 8px #0000000a;
 }
-/* Give the writer a chance to finish a filter before showing a syntax error. */
 .vault-search:has(#query-options) > [role=alert] { display: none }
-#query-options li { padding: 6px 8px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere }
-#query-options li:hover { background: #8882 }
-#query-options li[aria-selected=true] { background: #409d9438 }
+.query-caption { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; opacity: .75; padding: 5px 8px }
+#query-options [role=option] { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 5px; cursor: pointer; overflow-wrap: anywhere }
+#query-options [role=option]:hover { background: #8882 }
+#query-options [aria-selected=true] { background: #409d9438; box-shadow: inset 3px 0 #589488 }
 .vault-search select { font: inherit; background: transparent; color: inherit; border: 1px solid #8886; border-radius: 5px; padding: 5px }
 .vault-search p { margin: 2px 4px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere }
 .search-results { overflow: auto; min-height: 72px; overflow-wrap: anywhere }

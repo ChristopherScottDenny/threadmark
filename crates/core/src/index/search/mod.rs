@@ -94,6 +94,8 @@ pub struct Passage {
     pub text: String,
     /// Matched spans, in reading order.
     pub ranges: Vec<(usize, usize)>,
+    /// Indices into ranges that matched only approximately.
+    pub approximate: Vec<usize>,
 }
 
 /// One qualifying document, possibly matched solely by metadata.
@@ -278,12 +280,12 @@ fn evaluate(
                     continue;
                 }
                 matches[i] = true;
-                spans.push((m.start(), m.end(), i));
+                spans.push((m.start(), m.end(), i, false));
             }
             if *fuzzy {
                 for (a, b) in approximate(&text, literal, request.case_sensitive) {
                     matches[i] = true;
-                    spans.push((a, b, i));
+                    spans.push((a, b, i, true));
                 }
             }
         }
@@ -297,16 +299,25 @@ fn evaluate(
     }
     let mut passages = vec![];
     for (ordinal, text, spans) in blocks {
-        let mut ranges: Vec<_> = spans
+        let mut hits: Vec<_> = spans
             .into_iter()
-            .filter(|(_, _, i)| selected.contains(i))
-            .map(|(a, b, _)| (a, b))
+            .filter(|(_, _, i, _)| selected.contains(i))
+            .map(|(a, b, _, fuzzy)| (a, b, fuzzy))
             .collect();
-        if ranges.is_empty() {
+        if hits.is_empty() {
             continue;
         }
-        ranges.sort_unstable();
-        ranges.dedup();
+        // Exact (false) sorts first when several terms hit the same span.
+        hits.sort_unstable();
+        hits.dedup_by_key(|hit| (hit.0, hit.1));
+        let mut ranges = Vec::with_capacity(hits.len());
+        let mut approximate = Vec::new();
+        for (a, b, fuzzy) in hits {
+            if fuzzy {
+                approximate.push(ranges.len());
+            }
+            ranges.push((a, b));
+        }
         let mut offsets: Vec<_> = text
             .char_indices()
             .scan(0, |pos, (i, c)| {
@@ -325,6 +336,7 @@ fn evaluate(
             ordinal,
             text,
             ranges,
+            approximate,
         });
     }
     Some(FileResult { path, passages })
