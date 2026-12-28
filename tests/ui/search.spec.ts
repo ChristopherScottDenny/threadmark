@@ -3,21 +3,43 @@ import type { SearchRequest } from '../../src/types/vault'
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
+    // Chapter positions deliberately conflict with alphabetical path order.
     const files = [
-      { path: 'Chapters/a.md', navigation: { title: 'First', position: 1 }, words: 2, frontmatter: '', body: 'Quiet night' },
+      { path: 'Chapters/z.md', navigation: { title: 'First', position: 1 }, words: 2, frontmatter: 'title: First\ntags: [Car, Train]', body: sessionStorage.getItem('savedChapter') ?? 'Quiet night' },
       { path: 'Chapters/b.md', navigation: { title: 'Second', position: 2 }, words: 4,
         frontmatter: 'tags: [Car]\ncharacters: [Ada Lee, Ben]\nplaces: [Harbor]', body: '**door** slammed. door slammed.' },
     ]
     const requests: SearchRequest[] = []
-    Object.assign(window, { isTauri: true, requests, __TAURI_INTERNALS__: {
+    Object.assign(window, { isTauri: true, requests, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } }, transformCallback: () => 1,
-      async invoke(command: string, args: {request: SearchRequest}) {
+      async invoke(command: string, args: {request: SearchRequest, index: number, body: string}) {
         if (command === 'restore_vault') return { name: 'Novel', files, resume_index: 0, wpm: 180 }
+        if (command === 'open_vault') return { name: 'Sequel', resume_index: 0, wpm: 180, files: [
+          { ...files[0], frontmatter: 'tags: [Ship]', body: 'Ocean crossing', navigation: { title: 'Voyage', position: 1 } },
+        ] }
         if (command === 'editor_index') return { entities: [], skipped: [] }
-        if (command === 'save_file') throw 'Save blocked'
+        if (command === 'save_file') {
+          if (args.index !== 0 || args.body.trim() !== 'Saved sunrise') throw 'Save blocked'
+          sessionStorage.setItem('savedChapter', args.body)
+          return 2
+        }
         if (command === 'search_vault') {
           const r = args.request
           requests.push(r)
+          if (r.query === 'sunrise') {
+            const text = (r.drafts.find(d => d.path === files[0].path)?.body ?? sessionStorage.getItem('savedChapter') ?? '').trim()
+            return text === 'Saved sunrise' ? [{ path: files[0].path, passages: [
+              { ordinal: 0, text, ranges: [[6, 13]], approximate: [] },
+            ] }] : []
+          }
+          if (r.query === 'ordered') return [
+            { path: files[1].path, passages: [{ ordinal: 0, text: 'door slammed. door slammed.', ranges: [[0,12],[14,26]], approximate: [] }] },
+            { path: files[0].path, passages: [{ ordinal: 0, text: 'Quiet night', ranges: [[0,5]], approximate: [] }] },
+          ]
+          if (r.query === 'pending') {
+            await new Promise<void>(resolve => window.addEventListener('release-search', () => resolve(), { once: true }))
+            return [{ path: files[0].path, passages: [{ ordinal: 0, text: 'Quiet night', ranges: [[0,5]], approximate: [] }] }]
+          }
           if (r.query === 'offline') throw { message: 'Index unavailable', offset: null }
           if (r.query === 'slamed~') return [{ path: files[1].path, passages: [
             { ordinal: 0, text: 'slammed', ranges: [[0,7]], approximate: [0] },
@@ -74,7 +96,7 @@ test('split view reuses the matching pane and protects unsaved changes', async (
   await page.getByRole('button', {name:'Split view', exact:true}).click()
   await page.locator('#quick-results [title="Chapters/b.md"]').click()
   await expect(page.locator('#preview .ProseMirror')).toContainText('door')
-  await page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible').click()
+  await page.locator('main[aria-label="Chapters/z.md"] .ProseMirror:visible').click()
   await page.keyboard.press('ControlOrMeta+Shift+f')
   const input = page.getByLabel('Search vault', {exact:true})
   await input.fill('door')
@@ -164,7 +186,7 @@ test('rapid edits send the latest unsaved prose from both panes once per path', 
   await page.getByRole('button', {name:'Split view', exact:true}).click()
   await page.locator('#quick-results [title="Chapters/b.md"]').click()
   await expect(page.locator('#preview .ProseMirror')).toContainText('door')
-  for (const [path, text] of [['a', 'New left'], ['b', 'New right']]) {
+  for (const [path, text] of [['z', 'New left'], ['b', 'New right']]) {
     await page.locator('main[aria-label="Chapters/' + path + '.md"] .ProseMirror:visible').click()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type(text)
@@ -174,7 +196,7 @@ test('rapid edits send the latest unsaved prose from both panes once per path', 
   await expect.poll(() => page.evaluate(() => {
     const request: SearchRequest | undefined = Reflect.get(window, 'requests').at(-1)
     return request?.drafts.map(d => [d.path, d.body.trim()])
-  })).toEqual([['Chapters/a.md', 'New left'], ['Chapters/b.md', 'New right']])
+  })).toEqual([['Chapters/z.md', 'New left'], ['Chapters/b.md', 'New right']])
 })
 
 test('Tab completes a property and its value, then Backspace selects before removal', async ({ page }) => {
@@ -223,4 +245,154 @@ test('property suggestions also offer literal prose and keep chips readable in n
   await expect(page.getByRole('option', { name: 'Harbor' })).toBeVisible()
   await page.locator('body').evaluate(el => el.classList.add('dark'))
   await expect.poll(() => box.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
+test('saved search hits replace live drafts and survive reloading the vault', async ({ page }) => {
+  const kb = page.keyboard
+  const input = page.getByLabel('Search vault', { exact: true })
+  const latest = () => page.evaluate(() => Reflect.get(window, 'requests').at(-1) as SearchRequest)
+  await kb.press('ControlOrMeta+a')
+  await kb.type('Saved sunrise')
+  await kb.press('ControlOrMeta+Shift+f')
+  await input.fill('sunrise')
+  await expect(page.locator('.passage mark')).toHaveText(['sunrise'])
+  expect((await latest()).drafts.map(d => d.path)).toEqual(['Chapters/z.md'])
+  await kb.press('ControlOrMeta+s')
+  await expect.poll(async () => (await latest()).drafts).toEqual([])
+  await expect(page.locator('.passage mark')).toHaveText(['sunrise'])
+  await page.reload()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Saved sunrise')
+  await kb.press('ControlOrMeta+Shift+f')
+  await input.fill('sunrise')
+  await expect(page.locator('.passage mark')).toHaveText(['sunrise'])
+  expect((await latest()).drafts).toEqual([])
+})
+
+test('search groups follow chapter positions and navigate formatted and repeated hits in both panes', async ({ page }) => {
+  await page.getByRole('button', {name:'Split view', exact:true}).click()
+  await page.locator('#quick-results [title="Chapters/b.md"]').click()
+  await expect(page.locator('#preview .ProseMirror')).toContainText('door')
+  await page.keyboard.press('ControlOrMeta+Shift+f')
+  await page.getByLabel('Search vault', {exact:true}).fill('ordered')
+  await expect(page.locator('.search-results summary')).toHaveText(['First (1)', 'Second (2)'])
+  const hits = page.locator('.passage')
+  for (const [i, title, text] of [[0, 'First', 'Quiet'], [1, 'Second', 'door slammed'], [2, 'Second', 'door slammed']] as const) {
+    await hits.nth(i).click()
+    await expect(page.locator('#document-title')).toContainText(title)
+    await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe(text)
+    if (i === 2) await expect.poll(() => page.evaluate(() => getSelection()?.anchorOffset)).toBe(10)
+  }
+  await expect(page.locator('.pane-title')).toHaveCount(2)
+})
+
+test('autocomplete deduplicates values and tracks unsaved property edits', async ({ page }) => {
+  const kb = page.keyboard
+  await kb.press('ControlOrMeta+Shift+Backslash')
+  const title = page.locator('#properties').getByLabel('Title', {exact:true})
+  await title.fill('Morning mist')
+  await kb.press('ControlOrMeta+Shift+f')
+  const input = page.getByLabel('Search vault', {exact:true})
+  await input.fill('tag:')
+  const options = page.locator('#query-options [role=option]')
+  await expect(options).toHaveText(['Car', 'Train'])
+  await input.fill('title:')
+  await expect(options).toHaveText(['Morning mist'])
+  await input.press('Tab')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').at(-1)?.query)).toBe('title:"Morning mist"')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').at(-1)?.drafts[0]?.frontmatter)).toContain('Morning mist')
+})
+
+test('switching vaults clears suggestions and ignores late results for the same path', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const kb = page.keyboard
+  const input = page.getByLabel('Search vault', {exact:true})
+  await kb.press('ControlOrMeta+Shift+f')
+  await input.fill('tag:')
+  await expect(page.locator('#query-options [role=option]')).toHaveText(['Car', 'Train'])
+  await input.fill('pending')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'requests').at(-1)?.query)).toBe('pending')
+  await kb.press('ControlOrMeta+o')
+  await page.locator('nav').getByText('Voyage').click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Ocean crossing')
+  await kb.press('ControlOrMeta+Shift+f')
+  await expect(input).toHaveValue('')
+  await input.fill('tag:')
+  await expect(page.locator('#query-options [role=option]')).toHaveText(['Ship'])
+  await input.fill('sunrise')
+  await expect(page.locator('.vault-search')).toContainText('No matches')
+  await page.evaluate(async () => {
+    window.dispatchEvent(new Event('release-search'))
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
+  await expect(page.locator('.vault-search')).toContainText('No matches')
+  await expect(page.locator('.passage')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('Find follows the active split, seeds from selection and wraps across formatting', async ({page}) => {
+  const kb = page.keyboard
+  await page.getByRole('button', {name:'Split view', exact:true}).click()
+  await page.locator('#quick-results [title="Chapters/b.md"]').click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toContainText('door')
+  await editor.locator('strong').dblclick()
+  await kb.press('ControlOrMeta+f')
+  const bar = page.getByRole('search', {name:'Find in document'})
+  const input = bar.getByLabel('Find text')
+  await expect(input).toBeFocused()
+  await expect(input).toHaveValue(/door/)
+  await input.fill('door slammed')
+  const count = bar.getByRole('status')
+  await expect(count).toHaveText('1 of 2')
+  await expect(editor.locator('strong .find-hit, .find-hit strong')).toHaveCount(1)
+  await kb.press('Shift+Enter')
+  await expect(count).toHaveText('2 of 2')
+  await kb.press('Enter')
+  await expect(count).toHaveText('1 of 2')
+  await page.locator('main[aria-label="Chapters/z.md"] .ProseMirror:visible').click()
+  await expect(bar).toBeHidden()
+  await expect(page.locator('.find-hit')).toHaveCount(0)
+  await kb.press('ControlOrMeta+f')
+  await input.fill('Quiet')
+  await expect(count).toHaveText('1 of 1')
+  await expect(editor.locator('.find-current')).toHaveText('Quiet')
+  await kb.press('Escape')
+  await expect(editor).toBeFocused()
+  await expect(page.locator('.find-hit')).toHaveCount(0)
+})
+
+test('Find searches live Unicode prose, literal syntax and labels with independent options', async ({ page }) => {
+  const kb = page.keyboard
+  const editor = page.locator('#preview .ProseMirror')
+  await kb.press('ControlOrMeta+a')
+  await kb.insertText('🌙 Café café cafés [[Secret|Ada Lee]] tag:Car AND door slammed')
+  await kb.press('ControlOrMeta+f')
+  const bar = page.getByRole('search', {name:'Find in document'})
+  const input = bar.getByLabel('Find text')
+  const count = bar.getByRole('status')
+  await input.fill('Café')
+  await expect(count).toHaveText('1 of 3')
+  await bar.getByLabel('Whole words').click()
+  await expect(count).toHaveText('1 of 2')
+  await bar.getByLabel('Match case').click()
+  await expect(count).toHaveText('1 of 1')
+  await input.fill('Secret')
+  await expect(count).toHaveText('No matches')
+  await input.fill('Ada Lee')
+  await expect(editor.locator('.find-current')).toHaveText('Ada Lee')
+  await input.fill('tag:Car AND')
+  await expect(count).toHaveText('1 of 1')
+  await input.fill('door slamed')
+  await expect(count).toHaveText('No matches')
+  await bar.getByLabel('Fuzzy').click()
+  await expect(editor.locator('.find-current')).toHaveText('door slammed')
+  await editor.click()
+  await kb.press('ControlOrMeta+a')
+  await kb.insertText('door slamed and door slammed')
+  await expect(count).toHaveText('1 of 2')
+  await kb.press('Escape')
+  await expect(bar).toBeHidden()
+  await expect(editor).toBeFocused()
+  expect(await page.evaluate(() => Reflect.get(window, 'requests'))).toEqual([])
 })

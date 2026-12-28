@@ -56,6 +56,8 @@ test('palette filters, navigates, formats a selection and restores focus', async
   await page.getByRole('button', { name: 'More actions' }).click()
   await expect(page.locator('#commands')).toBeFocused()
   await kb.press('ArrowDown')
+  await expect(page.locator('#find')).toBeFocused()
+  await kb.press('ArrowDown')
   await expect(page.locator('#save')).toBeFocused()
   await kb.press('Home')
   await kb.press('Enter')

@@ -1,4 +1,5 @@
 import { buildToolbar } from './storyToolbar'
+import { localFind } from './localFind'
 import { typewriter } from './typewriter'
 import { proofing, refreshProofing } from './proofing'
 import { flushSync } from 'react-dom'
@@ -96,6 +97,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
     editor.editor.config(ctx => ctx.set(listenerConfigCtx, { debounce: 500 }))
     editor.editor.use(beats)
     editor.editor.use(typewriter)
+    editor.editor.use(localFind)
     editor.editor.use(proofing(names, fail))
     // Both rule spellings share scene navigation and keyboard handling.
     editor.editor.config(ctx => ctx.update(hrSchema.key, previous => context => {

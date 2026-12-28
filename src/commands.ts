@@ -21,6 +21,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (hasVault) file.push(['vaults', 'Switch vault…', mod+shift+'O'])
   if (hasVault) file.push(['close-vault', 'Close vault'])
   if (hasVault) file.push(['new-chapter', 'New chapter', chapter ? 'Enter ×3' : ''], ['files', 'Quick Open…', mod+'P'])
+  if (inFile || !desktop) file.push(['find', 'Find in document', mod+'F'])
   if (hasVault) file.push(['search', 'Search entire vault', mod+shift+'F'])
   if (inFile) file.push(['search-selection', 'Search for selected text'])
   if (desktop) file.push(['quick-start', 'Quick Start'])

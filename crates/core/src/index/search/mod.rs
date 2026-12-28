@@ -6,7 +6,10 @@ use query::{property, Term};
 use rusqlite::{Connection, OpenFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+};
 
 pub(super) fn paragraphs(body: &str) -> Vec<String> {
     let mut blocks = vec![];
@@ -110,43 +113,108 @@ pub struct FileResult {
 fn word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
-fn approximate(text: &str, literal: &str, case: bool) -> Vec<(usize, usize)> {
-    let canonical = |s: &str| {
-        if case {
-            s.to_string()
-        } else {
-            s.to_lowercase()
-        }
-    };
-    let target = canonical(literal);
-    let size = target.chars().count();
-    let count = literal.split_whitespace().count();
-    if !(4..=80).contains(&size) || count == 0 {
-        return vec![];
+// At most two edits. Skip equal prefixes and stop exploring as soon as the
+// remaining edit budget is exhausted (at most nine terminal comparisons).
+fn within(mut a: &str, mut b: &str, budget: usize) -> bool {
+    if budget == 0 {
+        return a == b;
     }
-    let limit = (size / 5).clamp(1, 2);
-    let words: Vec<_> = text
-        .match_indices(|c: char| !word(c))
-        .map(|(i, c)| (i, i + c.len()))
-        .chain([(text.len(), text.len())])
-        .scan(0, |start, (i, next)| {
-            let range = (*start, i);
-            *start = next;
-            Some(range)
+    while let (Some(x), Some(y)) = (a.chars().next(), b.chars().next()) {
+        let left = &a[x.len_utf8()..];
+        let right = &b[y.len_utf8()..];
+        if x != y {
+            return within(left, right, budget - 1)
+                || within(left, b, budget - 1)
+                || within(a, right, budget - 1);
+        }
+        a = left;
+        b = right;
+    }
+    a.chars().count() + b.chars().count() <= budget
+}
+
+fn budget(literal: &str) -> usize {
+    match literal.chars().count() {
+        4..=9 => 1,
+        10..=80 => 2,
+        _ => 0,
+    }
+}
+
+struct Fuzzy {
+    target: String,
+    count: usize,
+    limit: usize,
+    case: bool,
+    vocabulary: HashMap<String, bool>,
+}
+
+impl Fuzzy {
+    fn new(term: &Term, case: bool) -> Option<Self> {
+        let Term::Text {
+            literal,
+            fuzzy: true,
+            ..
+        } = term
+        else {
+            return None;
+        };
+        let target = if case {
+            literal.clone()
+        } else {
+            literal.to_lowercase()
+        };
+        let count = literal.split_whitespace().count();
+        let limit = budget(&target);
+        (limit > 0 && count > 0).then(|| Self {
+            target,
+            count,
+            limit,
+            case,
+            vocabulary: HashMap::new(),
         })
-        .filter(|(a, b)| a < b)
-        .collect();
-    words
-        .windows(count)
-        .filter_map(|window| {
-            let (a, b) = (window[0].0, window[count - 1].1);
-            let candidate = &text[a..b];
-            if candidate.chars().count().abs_diff(size) > limit {
-                return None;
-            }
-            (strsim::levenshtein(&canonical(candidate), &target) <= limit).then_some((a, b))
-        })
-        .collect()
+    }
+
+    fn accepts(&mut self, candidate: &str) -> bool {
+        if candidate.len() > 4 * (80 + self.limit) {
+            return false;
+        }
+        if let Some(&hit) = self.vocabulary.get(candidate) {
+            return hit;
+        }
+        let hit = if self.case {
+            within(candidate, &self.target, self.limit)
+        } else {
+            within(&candidate.to_lowercase(), &self.target, self.limit)
+        };
+        // Bound memory independently of vault size. A full cache never drops hits.
+        if self.vocabulary.len() < 4096 {
+            self.vocabulary.insert(candidate.to_owned(), hit);
+        }
+        hit
+    }
+
+    fn approximate(&mut self, text: &str) -> Vec<(usize, usize)> {
+        let count = self.count;
+        let words: Vec<_> = text
+            .match_indices(|c: char| !word(c))
+            .map(|(i, c)| (i, i + c.len()))
+            .chain([(text.len(), text.len())])
+            .scan(0, |start, (i, next)| {
+                let range = (*start, i);
+                *start = next;
+                Some(range)
+            })
+            .filter(|(a, b)| a < b)
+            .collect();
+        words
+            .windows(count)
+            .filter_map(|window| {
+                let (a, b) = (window[0].0, window[count - 1].1);
+                self.accepts(&text[a..b]).then_some((a, b))
+            })
+            .collect()
+    }
 }
 
 #[derive(Default)]
@@ -155,16 +223,27 @@ struct Document {
     blocks: Vec<(usize, String)>,
 }
 
-// A quoted FTS expression only narrows the candidate set. Short literals and
-// approximate matches require a scan of the stored blocks.
+// With k edits, at least one of k+1 disjoint pieces survives verbatim.
+// SQLite trigrams require three characters per piece. Fall back to scanning
+// for shorter terms and Unicode fuzzy terms whose case folding can change length.
 fn candidates(terms: &[Term]) -> Option<String> {
     let mut phrases = vec![];
     for term in terms {
         if let Term::Text { literal, fuzzy, .. } = term {
-            if *fuzzy || literal.chars().count() < 3 || literal.contains('\0') {
+            if literal.chars().count() < 3 || literal.contains('\0') {
                 return None;
             }
-            phrases.push(format!("\"{}\"", literal.replace('"', "\"\"")));
+            let pieces = if *fuzzy { budget(literal) + 1 } else { 1 };
+            if pieces > 1 && (!literal.is_ascii() || literal.len() < 3 * pieces) {
+                return None;
+            }
+            for i in 0..pieces {
+                let piece = &literal[i * literal.len() / pieces..(i + 1) * literal.len() / pieces];
+                phrases.push(format!("\"{}\"", piece.replace('"', "\"\"")));
+            }
+            if phrases.len() > 128 {
+                return None;
+            }
         }
     }
     Some(phrases.join(" OR "))
@@ -252,6 +331,7 @@ fn evaluate(
     expr: &query::Expr,
     terms: &[Term],
     request: &Request,
+    matchers: &mut [Option<Fuzzy>],
 ) -> Option<FileResult> {
     let mut matches: Vec<_> = terms
         .iter()
@@ -264,12 +344,7 @@ fn evaluate(
     for (ordinal, text) in doc.blocks {
         let mut spans = vec![];
         for (i, term) in terms.iter().enumerate() {
-            let Term::Text {
-                pattern,
-                literal,
-                fuzzy,
-            } = term
-            else {
+            let Term::Text { pattern, .. } = term else {
                 continue;
             };
             for m in pattern.find_iter(&text) {
@@ -282,8 +357,8 @@ fn evaluate(
                 matches[i] = true;
                 spans.push((m.start(), m.end(), i, false));
             }
-            if *fuzzy {
-                for (a, b) in approximate(&text, literal, request.case_sensitive) {
+            if let Some(matcher) = &mut matchers[i] {
+                for (a, b) in matcher.approximate(&text) {
                     matches[i] = true;
                     spans.push((a, b, i, true));
                 }
@@ -356,8 +431,38 @@ pub fn search(root: &Path, request: &Request) -> Result<Vec<FileResult>> {
     let tx = db.transaction()?;
     let docs = load(&tx, &terms, request)?;
     tx.commit()?;
+    let mut matchers: Vec<_> = terms
+        .iter()
+        .map(|term| Fuzzy::new(term, request.case_sensitive))
+        .collect();
     Ok(docs
         .into_iter()
-        .filter_map(|(path, doc)| evaluate(path, doc, &expr, &terms, request))
+        .filter_map(|(path, doc)| evaluate(path, doc, &expr, &terms, request, &mut matchers))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bounded_distance_agrees_with_full_unicode_distance() {
+        let mut words = vec![String::new()];
+        for _ in 0..4 {
+            words = words
+                .iter()
+                .flat_map(|s| ["", "a", "界", "🌙"].map(|c| format!("{s}{c}")))
+                .collect();
+            words.sort();
+            words.dedup();
+        }
+        for a in &words {
+            for b in &words {
+                let distance = strsim::levenshtein(a, b);
+                for limit in 0..=2 {
+                    assert_eq!(within(a, b, limit), distance <= limit);
+                }
+            }
+        }
+    }
 }

@@ -104,26 +104,49 @@ remain separate from the automated results above.
 
 ## Vault search
 
-Run the offline benchmark with a temporary vault from the repository root.
+Run both offline benchmarks from the repository root. Each uses a temporary vault.
 
 ```sh
-cargo test --release -p threadmark-core --test index benchmark_vault_search -- --ignored --nocapture
+cargo test --release -p threadmark-core --test index benchmark_ -- --ignored --nocapture --test-threads=1
 ```
 
 A local macOS run with 100 chapters of 100 identical 12-word paragraphs
-(120,000 words) took 318 ms to rebuild and validate the SQLite cache and
-33 ms to refresh after changing one chapter. Each query matched all 10,000
+(120,000 words) took 307 ms to rebuild and validate the SQLite cache and
+34 ms to refresh after changing one chapter. Each query matched all 10,000
 paragraphs. Mean times over ten runs per query were as follows.
 
 | Query | Mean time |
 | --- | ---: |
-| `door` | 10.2 ms |
-| `door~` | 17.7 ms |
-| `slamed~` | 15.2 ms |
-| `“door slamed”~` | 23.1 ms |
+| `door` | 10.4 ms |
+| `door~` | 12.3 ms |
+| `slamed~` | 14.6 ms |
+| `“door slamed”~` | 15.1 ms |
 
-Fuzzy queries scan stored paragraphs. The repeated text in this benchmark
-does not measure the effect of a diverse vocabulary. The timer
-includes opening the database and building results with UTF-16 ranges.
-It excludes Tauri serialization, input debounce and sidebar rendering.
-These numbers describe a synthetic workload on one machine.
+A second vault contained 10,000 paragraphs with a different numbered
+traveler in each one. The benchmark counted 10,013 distinct words in
+the indexed paragraphs. It measured how many different spellings each
+query matched, including the exact spelling when present.
+
+| Query | Distinct spellings matched | Mean time over ten runs |
+| --- | ---: | ---: |
+| `door~` | 1 | 13.9 ms |
+| `slamed~` | 4 | 1.2 ms |
+| `traveler00001~` | 523 | 12.8 ms |
+
+Times include opening SQLite and building UTF-16 ranges. They exclude
+Tauri serialization, debounce and rendering. These synthetic workloads
+measure one machine. A large result set can take longer to display.
+
+### Fuzzy matching limits
+
+The matcher allows one insertion, deletion or substitution at 4–9 characters
+and two at 10–80. Other lengths use literal matching. For an edit budget
+of *k*, the search splits an ASCII term into *k + 1* pieces. At least one
+piece survives unchanged, so the SQLite trigram index can narrow the
+paragraphs to check. Adjacent words in phrases stay in their original order.
+
+If any piece has fewer than three characters, a fuzzy term needs Unicode
+case handling, or the query would generate more than 128 index clauses,
+the search checks stored paragraphs directly. Each fuzzy term caches up to
+4,096 distinct candidate spellings for the duration of the query. Additional
+spellings are still checked. Unsaved text always bypasses the index.
