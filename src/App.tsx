@@ -11,7 +11,7 @@ import { About } from './About'
 import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { LinkCompletion, jumpToLink, useVaultLinks } from './VaultLinks'
 import type { Appearance, Backlink } from './types/vault'
 import { Focus, type HighlightMode } from './Focus'
@@ -36,7 +36,9 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+const WritersGuide = lazy(() => import('./WritersGuide'))
+
+type Dialog = 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -416,7 +418,7 @@ export function App() {
   function run(action: string) {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
-    if (welcome && !['create', 'open', 'quick-start', 'about', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
+    if (welcome && !['create', 'open', 'quick-start', 'guide', 'about', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
     if (!current && ['diff', 'properties'].includes(action)) return
     if (action === 'typewriter') return setTypewriter(value => !value)
     if (desktop && !current && action === 'focus') return
@@ -474,6 +476,7 @@ export function App() {
       case 'diff': if (file.current) setModal('diff')
         return
       case 'vaults':
+      case 'guide':
       case 'about':
       case 'help':
       case 'palette': return setModal(action)
@@ -672,6 +675,9 @@ export function App() {
     </Modal>}
     {modal === 'book' && vault && <BookProperties name={vault.name} words={manuscriptWords(vault.files)}
       close={close} saved={wpm => { setVault(previous => previous && { ...previous, wpm }); close() }} />}
+    {modal === 'guide' && <Suspense fallback={<Modal aria-label="Writer’s Guide">Loading guide…</Modal>}>
+      <WritersGuide close={close} />
+    </Suspense>}
     {modal === 'about' && <About close={close} />}
     {modal === 'settings' && <Settings workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
