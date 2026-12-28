@@ -634,6 +634,7 @@ export function App() {
     </Modal>}
     {(modal === 'entity' || modal === 'wiki-sheet') && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
+      <div className="sheet-kicker">Story Bible</div>
       <h2>{entityTarget ? 'Link' : 'Create sheet for'} “{discovery}”</h2>
       {error && <p role="alert">{error}</p>}
       {entityTarget?.hit.candidates?.length ? <>
@@ -642,9 +643,12 @@ export function App() {
           <button key={name} disabled={busy} onClick={() => link(name)}>{name}</button>)}
       </> : <>
         <SheetFields fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
-        {entityTarget && <button disabled={busy} onClick={() => link(discovery)}>Link only</button>}
       </>}
-      <button disabled={locked} onClick={close}>Cancel</button>
+      <div className="sheet-footer">
+        {entityTarget && !entityTarget.hit.candidates?.length &&
+          <button disabled={busy} onClick={() => link(discovery)}>Link only</button>}
+        <button disabled={locked} onClick={close}>Cancel</button>
+      </div>
     </Modal>}
     {welcome ? <main id="welcome">
       {restoring ? <p role="status">Opening Threadmark…</p> :

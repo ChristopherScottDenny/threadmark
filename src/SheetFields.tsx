@@ -1,4 +1,11 @@
 import { useState } from 'react'
+import { FileIcon } from './FileIcon'
+
+const actions = [
+  ['person', 'Characters', 'Create character'],
+  ['place', 'Places', 'Create place'],
+  ['object', 'Items', 'Create item'],
+] as const
 
 export function SheetFields({ fromLink, initial, busy, linking, create }: {
   fromLink?: boolean
@@ -12,17 +19,22 @@ export function SheetFields({ fromLink, initial, busy, linking, create }: {
   const title = name.trim()
   const values = aliases.split('\n').map(value => value.trim()).filter(Boolean)
   return <>
-    <p>Creating a sheet saves pending edits. {linking
+    <label>Canonical name
+      <input autoFocus={!fromLink || linking} readOnly={fromLink && !linking} disabled={busy}
+        value={name} onChange={event => setName(event.target.value)} />
+    </label>
+    <label><span>Aliases <small>(one per line)</small></span>
+      <textarea autoFocus={fromLink && !linking} placeholder="Optional" disabled={busy} rows={2}
+        value={aliases} onChange={event => setAliases(event.target.value)} />
+    </label>
+    <div className="sheet-actions" role="group" aria-label="Create a Story Bible sheet">
+      {actions.map(([kind, icon, label]) => (fromLink || kind !== 'object') &&
+        <button key={kind} disabled={busy || !title} onClick={() => create(title, kind, values)}>
+          <FileIcon kind={icon} />{label}
+        </button>)}
+    </div>
+    <p className="sheet-note">Creating a sheet saves pending edits. {linking
       ? 'The link keeps your wording. Undo removes the link and keeps the sheet.'
       : fromLink ? 'The existing wikilink stays unchanged.' : 'The chapter text stays unchanged.'}</p>
-    <label>Canonical name
-      <input readOnly={fromLink && !linking} disabled={busy} value={name} onChange={event => setName(event.target.value)} />
-    </label>
-    <label>Aliases (one per line)
-      <textarea disabled={busy} rows={3} value={aliases} onChange={event => setAliases(event.target.value)} />
-    </label>
-    <button disabled={busy || !title} onClick={() => create(title, 'person', values)}>Create character</button>
-    <button disabled={busy || !title} onClick={() => create(title, 'place', values)}>Create place</button>
-    {fromLink && <button disabled={busy || !title} onClick={() => create(title, 'object', values)}>Create item</button>}
   </>
 }
