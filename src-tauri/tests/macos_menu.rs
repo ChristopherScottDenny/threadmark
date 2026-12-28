@@ -56,6 +56,8 @@ fn main() -> tauri::Result<()> {
                 "palette",
                 "explorer",
                 "properties",
+                "properties-tab",
+                "entities",
                 "split",
                 "focus",
                 "typewriter",
