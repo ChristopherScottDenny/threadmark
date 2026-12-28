@@ -49,6 +49,10 @@ export function Settings({ workspace, typewriter, theme, chooseTheme, highlight,
     <form method="dialog"><button>Done</button></form>
     <h2 id="settings-title">Settings</h2>
     {desktop && <QuickStartFolder />}
+    {desktop && workspace && <>
+      <h3>Story Bible</h3>
+      <button onClick={() => run('templates')}>Story Bible templates…</button>
+    </>}
     <h3>Writing</h3>
     <label>Typewriter scrolling in Focus mode
       <input type="checkbox" checked={typewriter} onChange={() => run('typewriter')} />

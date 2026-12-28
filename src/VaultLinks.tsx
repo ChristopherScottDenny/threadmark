@@ -82,6 +82,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
 }) {
   const choose = useRef<(index: number, inspect?: boolean) => void>(null)
   const expand = useRef<((index: number) => void) | null>(null)
+  const expanded = useRef<{ doc: EntityTarget['doc'], pos: number, target: string, alias?: string } | null>(null)
   const showSheet = useEffectEvent(open)
   const menuRef = useRef<HTMLDivElement>(null)
   const [menu, setMenu] = useState<{ items: LinkChoice[], selected: number, left: number, top: number }>()
@@ -93,11 +94,15 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
     const view = editor.current?.view
     if (!view) return
     let handle: ((event: KeyboardEvent) => void) | undefined
-    const close = () => {
+    const reset = () => {
       handle = undefined
       choose.current = null
       expand.current = null
       setMenu(undefined)
+    }
+    const close = () => {
+      expanded.current = null
+      reset()
     }
     function update() {
       if (!view?.hasFocus() || view.composing) return close()
@@ -118,8 +123,18 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       if (!items.length) return close()
       const { left, bottom, top } = view.coordsAtPos($from.pos)
       let selected = 0
-      let parent = -1
+      // A delayed index refresh can replace the results between Tab and Enter.
+      const previous = expanded.current
+      let parent = previous?.doc === view.state.doc && previous.pos === $from.pos
+        ? results.findIndex(item => item.target === previous.target && item.aliases?.length) : -1
+      if (parent >= 0) {
+        items = expandAliases(results[parent])
+        selected = Math.max(0, items.findIndex(item => item.alias === previous?.alias))
+      }
       const render = () => {
+        expanded.current = parent < 0 ? null : {
+          doc: view.state.doc, pos: $from.pos, target: results[parent].target, alias: items[selected].alias,
+        }
         const height = Math.min(82 + items.length * 48, innerHeight * .48)
         setMenu({ items, selected, left: Math.max(6, Math.min(left, innerWidth - 342)),
           top: bottom + height + 8 < innerHeight ? bottom + 6 : Math.max(4, top - height - 6) })
@@ -197,7 +212,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       document.removeEventListener('selectionchange', update)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', close)
-      close()
+      reset()
     }
   }, [editor, entities, files, create])
   if (!menu) return null

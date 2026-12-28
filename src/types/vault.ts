@@ -177,3 +177,10 @@ export interface SearchError {
   /** Zero-based UTF-16 position in the original query. */
   offset: number | null
 }
+
+export type SheetKind = 'person' | 'place' | 'object'
+
+export interface SheetTemplate {
+  default_body: string
+  custom_body: string | null
+}

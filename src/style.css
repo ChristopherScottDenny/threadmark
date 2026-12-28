@@ -1241,3 +1241,36 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
   flex: none; font: 20px/1 system-ui; color: inherit; background: transparent;
 }
 #story-field-links button:hover, .wiki-choice button.show-aliases:hover { background: #8883 }
+
+#entity-picker .template-shortcut button {
+  background: none; border: none; margin-top: 8px; padding: 4px 0;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+#sheet-templates {
+  width: min(640px, 94vw); max-height: 92dvh; box-sizing: border-box; overflow: auto;
+  padding: clamp(16px, 4vw, 26px); font: 14px/1.5 "Inter Variable", system-ui, sans-serif;
+}
+#sheet-templates p { margin: 8px 0 16px; font-size: 13px; opacity: .85 }
+#sheet-templates button {
+  display: inline-flex; gap: 6px; align-items: center; justify-content: center; margin: 0;
+  background: #8881; border: 1px solid #8885; border-radius: 8px; padding: 8px 12px;
+  font: 550 13px/1.4 "Inter Variable", system-ui, sans-serif;
+}
+#sheet-templates button:disabled { opacity: .5; cursor: default }
+#sheet-templates button:enabled:hover, #sheet-templates button[aria-pressed=true] {
+  background: #48977d20; border-color: #48977d;
+}
+.template-tools, .template-footer, .template-types { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.template-types button { flex: 1 }
+.template-tools { justify-content: space-between; margin: 16px 0 8px }
+#sheet-templates :is(textarea, article) {
+  display: block; box-sizing: border-box; width: 100%; height: clamp(160px, 40dvh, 390px);
+  background: #8881; border: 1px solid #8886; border-radius: 9px; padding: 14px;
+  color: inherit; overflow: auto; user-select: text;
+}
+#sheet-templates textarea { font: 14px/1.65 "JetBrains Mono Variable", monospace; resize: vertical }
+#sheet-templates article :is(h1, h2, h3) { margin: .8em 0 .4em; font-weight: 600 }
+#sheet-templates article h2 { font-size: 18px }
+#sheet-templates article > :first-child { margin-top: 0 }
+#sheet-templates .template-footer button:first-child { margin-right: auto }
+#sheet-templates button.save-template:enabled, #sheet-templates button.save-template:enabled:hover { background: #246650; color: white }

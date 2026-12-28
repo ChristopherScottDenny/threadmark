@@ -4,6 +4,7 @@ import { Sidebar, useSidebar } from './Sidebar'
 import { Search, jumpToSearch, type SearchHit } from './Search'
 import { Entities } from './Appearances'
 import { StoryFieldLinks, type FieldTarget } from './StoryFieldLinks'
+import { SheetTemplates } from './SheetTemplates'
 import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
@@ -39,7 +40,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -443,6 +444,9 @@ export function App() {
           if (matchMedia('(max-width: 680px)').matches) setVisible(false)
         })
       case 'book': return vault && setModal('book')
+      case 'templates':
+        if (vault) setModal('templates')
+        return
       case 'settings': return setModal('settings')
       case 'model': return setModal('model')
       case 'analyze':
@@ -688,6 +692,7 @@ export function App() {
       <WritersGuide close={close} />
     </Suspense>}
     {modal === 'about' && <About close={close} />}
+    {modal === 'templates' && <SheetTemplates close={close} />}
     {modal === 'settings' && <Settings workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />

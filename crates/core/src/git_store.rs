@@ -315,7 +315,10 @@ impl GitStore {
                         _
                     ))
                 );
-            if !markdown && !matches!(path, "book.yaml" | ".threadmark/config.json") {
+            if !markdown
+                && !is_sheet_template(path)
+                && !matches!(path, "book.yaml" | ".threadmark/config.json")
+            {
                 continue;
             }
             let flags = entry.status();
@@ -447,9 +450,19 @@ impl GitStore {
     }
 }
 
+fn is_sheet_template(path: &str) -> bool {
+    matches!(
+        path,
+        ".threadmark/templates/person.md"
+            | ".threadmark/templates/place.md"
+            | ".threadmark/templates/object.md"
+    )
+}
+
 fn is_cache_path(path: &str) -> bool {
     path == ".threadmark"
         || (path.starts_with(".threadmark/")
+            && !is_sheet_template(path)
             && !matches!(
                 path,
                 ".threadmark/dictionary.txt" | ".threadmark/config.json"

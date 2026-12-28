@@ -870,6 +870,36 @@ fn offline_story_bible_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         "create_sheet",
         json!({"name":"North Port","aliases":["Port"],"kind":"place"}),
     )?;
+    let template = call("sheet_template", json!({"kind":"object"}))?;
+    assert!(template["custom_body"].is_null());
+    assert!(template["default_body"]
+        .as_str()
+        .ok_or("template")?
+        .contains("Origin"));
+    let custom = "# {{name}}\n\n## Last seen\n";
+    call(
+        "save_sheet_template",
+        json!({"kind":"object","body":custom,"expected":null}),
+    )?;
+    let item = call(
+        "create_sheet",
+        json!({"kind":"object","name":"Compass","aliases":["Needle"]}),
+    )?;
+    assert_eq!(item["body"], "# Compass\n\n## Last seen\n");
+    let path = root.join("StoryBible/Items/Compass.md");
+    let before = fs::read_to_string(&path)?;
+    assert!(before.contains("type: object"));
+    assert!(before.contains("Needle"));
+    call(
+        "save_sheet_template",
+        json!({"kind":"object","body":"","expected":custom}),
+    )?;
+    let blank = call(
+        "create_sheet",
+        json!({"kind":"object","name":"Watch","aliases":[]}),
+    )?;
+    assert_eq!(blank["body"], "");
+    assert_eq!(fs::read_to_string(&path)?, before);
     let prose = "🌙 Éva Stone met Éva, in North Port.";
     let result = scan(prose)?;
     assert_eq!(result["gliner"], false);
