@@ -101,7 +101,7 @@ test.describe('vault tools', () => {
       const data = { chapters: 1, skipped: [], entities: [
         { kind: 'person', name: 'Ada', key: 'ada', aliases: ['Countess'], links: [] },
         { kind: 'object', name: 'Compass', key: 'compass', aliases: ['Needle'], links: [] },
-        { kind: 'place', name: 'Paris', key: 'paris', aliases: [], links: [] },
+        { kind: 'place', name: 'Paris', key: 'paris', aliases: ['City of Light'], links: [] },
       ] }
       Object.assign(window, { signal, isTauri: true, __TAURI_INTERNALS__: {
         metadata: { currentWindow: { label: 'main' } },
@@ -110,13 +110,18 @@ test.describe('vault tools', () => {
           handlers.set(id, callback)
           return id
         },
-        async invoke(command: string, args: { handler: number, event: string, frontmatter: string }) {
+        async invoke(command: string, args: { handler: number, event: string, frontmatter: string, name: string, kind: string }) {
           if (command === 'plugin:event|listen') { subscriptions.set(args.event, args.handler); return args.handler }
           if (command === 'restore_vault') return { name: 'Novel', files: [
             file, { ...file, path: 'Chapters/b.md', navigation: { title: 'Departure' }, body: 'Farewell', words: 1 },
           ], resume_index: 0 }
           if (command === 'get_db_status') return status
           if (command === 'editor_index') return data
+          if (command === 'create_sheet') {
+            const { name, kind } = args
+            const folder = kind === 'person' ? 'Characters' : kind === 'place' ? 'Places' : 'Items'
+            return { ...file, path: 'StoryBible/' + folder + '/' + name + '.md', navigation: { title: name } }
+          }
           if (command === 'rebuild_db_index') {
             signal('indexing')
             if (sessionStorage.getItem('holdRebuild')) {
@@ -181,6 +186,133 @@ test.describe('vault tools', () => {
       await expect(page.locator('#preview .ProseMirror')).toHaveText('[[' + name + ']]')
     })
   }
+
+  test('beat fields filter by type, preserve surrounding text and save alias links', async ({ page }) => {
+    await slash(page, 'beat', 'Story Beat')
+    const beat = page.getByRole('dialog', { name: 'Story Beat' })
+    const list = beat.getByRole('listbox', { name: 'Story Bible suggestions' })
+    await beat.getByLabel('Label').fill('The crossing')
+    const characters = beat.getByLabel('Characters')
+    await characters.fill('[[Marin]], @')
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await expect(list).toContainText('Ada')
+    await characters.pressSequentially('Count')
+    await characters.press('Enter')
+    await expect(characters).toHaveValue('[[Marin]], [[Ada|Countess]]')
+    const location = beat.getByLabel('Location')
+    await location.fill('[[')
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await list.getByText('Paris').click()
+    await expect(location).toHaveValue('[[Paris]]')
+    const details = beat.getByLabel('Details')
+    await details.fill('Find  before dawn')
+    await details.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(5, 5))
+    await details.pressSequentially('@')
+    await expect(list.getByRole('option')).toHaveCount(3)
+    await details.press('ArrowDown')
+    await details.press('Enter')
+    await expect(details).toHaveValue('Find [[Compass]] before dawn')
+    await beat.getByText('Save beat').click()
+    await page.locator('#preview [data-beat]').click()
+    await expect(characters).toHaveValue('[[Marin]], [[Ada|Countess]]')
+    await expect(details).toHaveValue('Find [[Compass]] before dawn')
+  })
+
+  test('scene fields expand only allowed aliases and keep brackets canonical by default', async ({ page }) => {
+    await slash(page, 'scene', 'Scene break')
+    const scene = page.getByRole('dialog', { name: 'Scene break' })
+    const pov = scene.getByLabel('POV')
+    await pov.fill('[[Countess')
+    await expect(scene.getByRole('option')).toContainText('Ada')
+    await pov.press('Enter')
+    await expect(pov).toHaveValue('[[Ada]]')
+    await pov.fill('@Ada')
+    await pov.press('Tab')
+    await expect(scene.getByRole('option', { selected: true })).toContainText('Countess')
+    await pov.press('Enter')
+    await expect(pov).toHaveValue('[[Ada|Countess]]')
+    const location = scene.getByLabel('Location')
+    await location.fill('@Paris')
+    await location.press('ArrowRight')
+    await scene.getByText('City of Light', { exact: true }).click()
+    await expect(location).toHaveValue('[[Paris|City of Light]]')
+    await scene.getByText('Insert scene break').click()
+    await page.getByRole('button', { name: 'Edit scene details' }).click()
+    await expect(page.getByLabel('POV', { exact: true })).toHaveValue('[[Ada|Countess]]')
+    await expect(page.getByRole('dialog').getByLabel('Location')).toHaveValue('[[Paris|City of Light]]')
+  })
+
+  test('beat creation offers the right sheet type and preserves other fields', async ({ page }) => {
+    await slash(page, 'beat', 'Story Beat')
+    const beat = page.getByRole('dialog', { name: 'Story Beat' })
+    const label = beat.getByLabel('Label')
+    await label.fill('Meet @Ada')
+    await expect(beat.getByRole('option', { name: /Ada.*Character/ })).toBeVisible()
+    await label.press('Enter')
+    const details = beat.getByLabel('Details')
+    await details.fill('Write to ada@example.org')
+    await expect(beat.getByRole('listbox')).toHaveCount(0)
+    const characters = beat.getByLabel('Characters')
+    await characters.fill('@Paris')
+    await expect(beat.getByRole('status')).toHaveText('No matching sheets')
+    await characters.fill('@June')
+    await characters.press('Enter')
+    const sheet = page.getByRole('dialog', { name: 'Create sheet' })
+    await expect(sheet.getByRole('group').getByRole('button')).toHaveCount(1)
+    await sheet.getByLabel('Canonical name').fill('June Reed')
+    await sheet.getByRole('button', { name: 'Create character' }).click()
+    await expect(characters).toHaveValue('[[June Reed]]')
+    await expect(characters).toBeFocused()
+    const location = beat.getByLabel('Location')
+    await location.fill('[[Pier')
+    await location.press('Enter')
+    await sheet.getByRole('button', { name: 'Create place' }).click()
+    await expect(location).toHaveValue('[[Pier]]')
+    await expect(label).toHaveValue('Meet [[Ada]]')
+    await expect(details).toHaveValue('Write to ada@example.org')
+  })
+
+  test('scene links restrict creation and restore the form after creating or cancelling', async ({ page }) => {
+    await slash(page, 'scene', 'Scene break')
+    const scene = page.getByRole('dialog', { name: 'Scene break' })
+    const list = scene.getByRole('listbox')
+    const pov = scene.getByLabel('POV')
+    await pov.fill('[[')
+    await expect(list.getByRole('option')).toHaveCount(1)
+    await expect(list).toContainText('Ada')
+    await pov.press('Escape')
+    await expect(scene).toBeVisible()
+    await pov.fill('@Marin')
+    await list.getByText('Create character “Marin”').click()
+    const sheet = page.getByRole('dialog', { name: 'Create sheet' })
+    await expect(sheet.getByRole('button', { name: 'Create place' })).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Create character' }).click()
+    await expect(pov).toHaveValue('[[Marin]]')
+    await expect(pov).toBeFocused()
+    const location = scene.getByLabel('Location')
+    await location.fill('@Port')
+    await location.press('Enter')
+    await expect(sheet.getByRole('button', { name: 'Create character' })).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Cancel' }).click()
+    await expect(location).toHaveValue('@Port')
+    await location.fill('[[Pa')
+    await location.press('Enter')
+    const goal = scene.getByLabel('Scene goal')
+    await goal.fill('Recover @Needle')
+    await goal.press('Enter')
+    await expect(goal).toHaveValue('Recover [[Compass|Needle]]')
+    await scene.getByText('Insert scene break').click()
+    await page.getByRole('button', { name: 'Edit scene details' }).click()
+    const edit = page.getByRole('dialog', { name: 'Edit scene details' })
+    await expect(edit.getByLabel('Scene goal')).toHaveValue('Recover [[Compass|Needle]]')
+    await expect(edit.getByLabel('Location')).toHaveValue('[[Paris]]')
+    await expect(edit.getByLabel('POV')).toHaveValue('[[Marin]]')
+    await edit.getByLabel('Scene goal').fill('Find [[Key')
+    await edit.getByText('Create sheet “Key”').click()
+    await sheet.getByRole('button', { name: 'Create item' }).click()
+    await expect(edit.getByLabel('Scene goal')).toHaveValue('Find [[Key]]')
+  })
+
 
   test('goal and snapshot use the existing YAML and Git workflows', async ({ page }) => {
     await slash(page, 'goal', 'Writing goal')

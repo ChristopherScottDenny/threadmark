@@ -8,12 +8,13 @@ test.beforeEach(async ({ page }) => {
     const managed = { backend: 'gliner', model_path: '/models/model.onnx', tokenizer_path: '/models/tokenizer.json',
       ort_library_path: null, minimum_confidence: 0.5, labels: ['person', 'place'] }
     const requests: string[] = []
-    Object.assign(window, { requests, isTauri: true, __TAURI_INTERNALS__: {
+    Object.assign(window, { requests, isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
       async invoke(command: string, args: { index: number, text: string }) {
         if (command === 'restore_vault') return null
         if (command === 'plugin:event|listen') return 1
+        if (command === 'plugin:event|unlisten') return
         if (command === 'refresh_file') return null
         if (command === 'open_vault') return { name: 'Novel', files: [
           { path:'Chapters/a.md', navigation:{ title:'Arrival' }, words: 2, frontmatter:'title: Arrival', body:'**Ada** arrived.' },
@@ -134,7 +135,7 @@ test('download can continue with settings closed and failures allow retry', asyn
 
 test('completes an alias, saves a wikilink and follows a backlink', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type('[[Count')
+  await page.keyboard.type('[[Countess')
   await expect(page.getByRole('option', { name: 'Ada Lovelace' })).toBeVisible()
   await page.keyboard.press('Enter')
   await expect(page.locator('#preview .ProseMirror')).toHaveText('[[Ada Lovelace]]')
@@ -202,7 +203,7 @@ for (const existing of [false, true]) {
 }
 
 test('mention shortcut respects boundaries, dismissal and exact aliases', async ({ page }) => {
-  const option = page.getByRole('option', { name: 'Ada Lovelace' })
+  const option = page.getByRole('option', { name: 'Ada Lovelace', exact: true })
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('maya@Ada')
   await expect(option).toBeHidden()
@@ -214,9 +215,63 @@ test('mention shortcut respects boundaries, dismissal and exact aliases', async 
   await expect(option).toBeHidden()
   await page.keyboard.type('@unknown (@Countess')
   await expect(option).toBeVisible()
-  await option.click()
+  await page.getByRole('option', { name: 'Countess · Alias · Ada Lovelace' }).click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved')))
     .toContain(' @Ad @Ada @unknown ([[Ada Lovelace|Countess]]')
+})
+
+test('mentions offer matching aliases separately and expand the canonical name', async ({ page }) => {
+  const editor = page.locator('#preview .ProseMirror')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('@Cou')
+  const list = page.getByRole('listbox', { name: 'Wikilinks' })
+  await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('Countess · Alias · Ada Lovelace')
+  await page.keyboard.press('Enter')
+  await expect(editor).toHaveText('[[Ada Lovelace|Countess]]')
+  await page.keyboard.type(' @Lovelace')
+  await expect(list.getByRole('option', { name: 'Ada Lovelace', exact: true })).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(list.getByRole('option', { selected: true })).toHaveAccessibleName('Countess · Alias · Ada Lovelace')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  await list.getByRole('option', { name: 'Ada · Alias · Ada Lovelace' }).click()
+  await expect(editor).toHaveText('[[Ada Lovelace|Countess]] [[Ada Lovelace|Ada]]')
+})
+
+test('shared aliases show each owner even when the index omits the alias', async ({ page }) => {
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = async (command: string, args: unknown) => {
+      const result = await original(command, args)
+      if (command === 'open_vault') {
+        result.files.push({ path: 'StoryBible/Characters/Elizabeth.md', navigation: { title: 'Elizabeth Montgomery' },
+          frontmatter: 'title: Elizabeth Montgomery\naliases: [Liz, Lizzie, Beth]', body: '', words: 0 })
+        for (const name of ['Alexander Bennett', 'Alexandra Reed']) {
+          result.files.push({ path: 'StoryBible/Characters/' + name + '.md', navigation: { title: name },
+            frontmatter: 'title: ' + name + '\naliases: [Alex]', body: '', words: 0 })
+        }
+      }
+      return result
+    }
+  })
+  await page.keyboard.press('ControlOrMeta+o')
+  await page.locator('#explorer').getByText('Arrival').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('@Alex')
+  await expect(page.getByRole('option', { name: 'Alex · Alias · Alexander Bennett' })).toBeVisible()
+  await page.getByRole('option', { name: 'Alex · Alias · Alexandra Reed' }).click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toHaveText('[[Alexandra Reed|Alex]]')
+  await page.keyboard.type(' @Liz')
+  const options = page.getByRole('listbox', { name: 'Wikilinks' }).getByRole('option')
+  await expect(options).toHaveText(['LizAlias · Elizabeth Montgomery', 'LizzieAlias · Elizabeth Montgomery',
+    'Elizabeth MontgomeryCharacter · Liz'])
+  await options.nth(1).click()
+  await expect(editor).toHaveText('[[Alexandra Reed|Alex]] [[Elizabeth Montgomery|Lizzie]]')
+  await page.keyboard.type(' @Liz')
+  await page.getByRole('option', { name: 'Elizabeth Montgomery', exact: true }).click()
+  await expect(editor).toHaveText('[[Alexandra Reed|Alex]] [[Elizabeth Montgomery|Lizzie]] [[Elizabeth Montgomery]]')
 })
 
 test('creates new wikilinks from mentions and keeps literal handles on dismissal', async ({ page }) => {
@@ -224,10 +279,10 @@ test('creates new wikilinks from mentions and keeps literal handles on dismissal
   await page.keyboard.type('@Mira')
   await expect(page.getByRole('option', { name: 'Link [[Mira]]' })).toBeVisible()
   await page.keyboard.press('Enter')
-  await page.keyboard.type(' @handle @Ada')
-  await page.getByRole('option', { name: 'Link [[Ada]]' }).click()
+  await page.keyboard.type(' @handle @Adele')
+  await page.getByRole('option', { name: 'Link [[Adele]]' }).click()
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saved')))
-    .toContain('[[Mira]] @handle [[Ada]]')
+    .toContain('[[Mira]] @handle [[Adele]]')
 })
 
 test('NER preferences round-trip through Settings', async ({ page }) => {
