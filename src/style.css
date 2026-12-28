@@ -1274,3 +1274,10 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #sheet-templates article > :first-child { margin-top: 0 }
 #sheet-templates .template-footer button:first-child { margin-right: auto }
 #sheet-templates button.save-template:enabled, #sheet-templates button.save-template:enabled:hover { background: #246650; color: white }
+
+#entity-picker .match-results { margin-top: 8px; max-height: 24vh; overflow-y: auto; display: grid; gap: 4px }
+#entity-picker .match-results button { text-align: left; display: grid; gap: 2px }
+#entity-picker .match-results [aria-pressed=true] { border-color: #48977d; background: #48977d26 }
+#entity-picker .match-alias { display: flex; align-items: center }
+#entity-picker .match-alias input { width: auto; accent-color: #34816a }
+#entity-picker select { min-width: 0; width: 100%; padding: 8px; border-radius: 8px; font: inherit }

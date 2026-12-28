@@ -1,12 +1,14 @@
-import { isSeq, parseDocument } from 'yaml'
+import { isMap, isSeq, parseDocument } from 'yaml'
 import { FindBar } from './FindBar'
 import { Sidebar, useSidebar } from './Sidebar'
 import { Search, jumpToSearch, type SearchHit } from './Search'
-import { Entities } from './Appearances'
+import { MatchDiscovery } from './MatchDiscovery'
+import { nameKey, sheetNames } from './storySheets'
+import { Entities, findMentions } from './Appearances'
 import { StoryFieldLinks, type FieldTarget } from './StoryFieldLinks'
 import { SheetTemplates } from './SheetTemplates'
 import { SheetFields } from './SheetFields'
-import { insertEntityLink, type EntityTarget } from './entityLinks'
+import { insertEntityLink, insertEntityLinks, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
 import { VaultManager } from './VaultManager'
 import { About } from './About'
@@ -40,7 +42,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -585,6 +587,7 @@ export function App() {
   const close = () => {
     setFieldTarget(undefined)
     setEntityTarget(undefined)
+    setMentions([])
     setReviewRevision('')
     setModal(null)
   }
@@ -607,6 +610,46 @@ export function App() {
       apply()
       if (live.delay) setLive({ delay: readDelay() })
       else if (modal === 'entity' && !entityTarget) void analysis.analyze()
+    })
+  }
+  const [mentions, setMentions] = useState<ReturnType<typeof findMentions>>([])
+  function match(name: string, target?: EntityTarget) {
+    if (!file.current) return
+    const hits = findMentions(file.current, name, name)
+    setMentions(target && (target.doc !== file.current.view.state.doc || !hits.some(hit => hit.from === target.from)) ? [] : hits)
+    setEntityTarget(target)
+    setDiscovery(name)
+    setError('')
+    setModal('match')
+  }
+  function applyMatch(path: string, title: string, alias: boolean, targets: EntityTarget[]) {
+    if (!vault || busy) return
+    const { view, doc } = targets[0]
+    void transition(async () => {
+      if (view.isDestroyed || view.state.doc !== doc) throw new Error('Chapter changed. Select the name again.')
+      if (alias) {
+        const index = vault.files.findIndex(sheet => sheet.path === path)
+        const sheet = vault.files[index]
+        if (!sheet) throw new Error('Sheet unavailable.')
+        const draft = [left, right].find(pane => pane.index === index)?.metadata
+        const yaml = draft?.clone() ?? parseDocument(sheet.frontmatter ?? '', { intAsBigInt: true })
+        if (yaml.errors.length || yaml.warnings.length || (yaml.contents && !isMap(yaml.contents))) {
+          throw new Error('Check the sheet properties before adding an alias.')
+        }
+        if (nameKey(sheetNames(sheet, yaml)[0]) !== nameKey(title)) throw new Error('Sheet renamed. Match again.')
+        const aliases = yaml.get('aliases')
+        if (isSeq(aliases)) aliases.add(discovery)
+        else if (!yaml.has('aliases')) yaml.set('aliases', yaml.createNode([discovery]))
+        else throw new Error('Check the aliases in sheet properties.')
+        const saved = await invoke<VaultFile>('save_properties', {
+          index, body: null, frontmatter: yaml.toString({ lineWidth: 0 }),
+        })
+        replace(index, saved)
+      }
+      if (!insertEntityLinks(targets, title)) {
+        throw new Error((alias ? 'Alias saved. ' : '') + 'Chapter changed. Select the name again.')
+      }
+      close()
     })
   }
   function confirmRemoval() {
@@ -633,6 +676,9 @@ export function App() {
   }
   return <>
     {macTitlebar && (focused || welcome || modal === 'diff') && <div id="mac-titlebar" data-tauri-drag-region="" />}
+    {modal === 'match' && vault && <MatchDiscovery files={vault.files} name={discovery} mentions={mentions}
+      initial={entityTarget && mentions.length ? mentions.findIndex(hit => hit.from === entityTarget.from) : 0}
+      busy={busy} error={error} close={close} apply={applyMatch} />}
     {modal === 'remove-alias' && removal && <Modal aria-label="Remove alias"
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
       <h2>Remove “{removal.alias}”?</h2>
@@ -651,6 +697,8 @@ export function App() {
         {entityTarget.hit.candidates.map(name =>
           <button key={name} disabled={busy} onClick={() => link(name)}>{name}</button>)}
       </> : <>
+        {modal === 'entity' && entityTarget && vault?.files.some(sheet => sheet.path.startsWith('StoryBible/')) &&
+          <button disabled={busy} onClick={() => match(discovery, entityTarget)}>Match to existing sheet…</button>}
         <SheetFields field={fieldTarget} fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
       </>}
       <div className="sheet-footer">
@@ -798,7 +846,7 @@ export function App() {
       {current && properties && modal !== 'diff' &&
         <Properties entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={annotations} key={current.path} file={current} tab={chapter ? tab : 'properties'} switchTab={setTab} open={select}
           results={<Entities catalog={catalog} current={current} editor={file} files={vault?.files ?? []} go={select}
-            analysis={analysis} create={name => {
+            analysis={analysis} match={match} create={name => {
               setDiscovery(name)
               setEntityTarget(undefined)
               setError('')
