@@ -1,3 +1,4 @@
+import type { Marker } from './annotations'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { Document } from 'yaml'
@@ -18,7 +19,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   const [scene, setScene] = useState(1)
   const [sceneCount, setSceneCount] = useState(1)
   const [fileWords, setFileWords] = useState(0)
-  const [beats, setBeats] = useState<{ pos: number, value: string }[]>([])
+  const [annotations, setAnnotations] = useState<Marker[]>([])
 
   useLayoutEffect(() => {
     if (scroll.current && index !== null) scroll.current.scrollTop = 0
@@ -31,7 +32,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
     setMetadata(null)
     setScene(1)
     setSceneCount(1)
-    setBeats([])
+    setAnnotations([])
     setReloadVersion(value => value + 1)
   }, [])
 
@@ -61,5 +62,5 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   }, [current, index, metadata, replace])
 
   return { index, current, file, scroll, analysis, metadata, setMetadata, dirty, editVersion,
-    reloadVersion, scene, setScene, sceneCount, fileWords, beats, setBeats, open, updateFile, save }
+    reloadVersion, scene, setScene, sceneCount, fileWords, annotations, setAnnotations, open, updateFile, save }
 }

@@ -26,11 +26,11 @@ import { Explorer, manuscriptWords, title } from './Explorer'
 import { WriterHeader, StatusBar, RevisionList } from './WriterBars'
 import { FilePicker } from './FilePicker'
 import { AnalysisStatus, ModelSettings } from './Entities'
-import { Properties } from './Properties'
+import { Properties, type InspectorTab } from './Properties'
 import { readDelay, settingsChanged } from './liveAnalysis'
 import { useFilePane } from './useFilePane'
 import { Palette } from './Palette'
-import { desktop, useCommands } from './useCommands'
+import { desktop, macTitlebar, useCommands } from './useCommands'
 import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
@@ -65,7 +65,7 @@ export function App() {
   const canSplit = (vault?.files.length ?? 0) > 1
   const dirty = left.dirty || right.dirty || !!left.metadata || !!right.metadata
   const editVersion = left.editVersion + right.editVersion
-  const { index, current, file, sceneCount, fileWords, metadata, setMetadata, beats, analysis } = pane
+  const { index, current, file, sceneCount, fileWords, metadata, setMetadata, annotations, analysis } = pane
   const chapter = current?.path.startsWith('Chapters/')
 
   const [recentFiles, setRecentFiles] = useState<string[]>([])
@@ -167,7 +167,7 @@ export function App() {
   const operation = useRef(false)
   const restoreFocus = useRef<HTMLElement | null>(null)
   const draft = useRef<EditorHandle>(null)
-  const [entities, setEntities] = useState(false)
+  const [tab, setTab] = useState<InspectorTab>('properties')
   const active = current ? file : draft
 
   const [configuredTheme, setConfiguredTheme] = useState<string | null>(null)
@@ -256,7 +256,7 @@ export function App() {
     if (!current || !dirty || busy || error || modal === 'diff') return
     const timer = window.setTimeout(() => {
       const control = document.activeElement
-      const editingProperties = !!metadata && control instanceof HTMLElement && !!control.closest('#properties')
+      const editingProperties = !!metadata && control instanceof HTMLElement && !!control.closest('#properties, #writing-summary')
       if (editingProperties) restoreFocus.current = control
       void transition(() => {}, !editingProperties)
     }, 1000)
@@ -344,7 +344,7 @@ export function App() {
       if (historyCursor !== undefined) setNavigation(previous => ({ ...previous, cursor: historyCursor }))
       if (switchPane) setRightActive(!rightActive)
       pendingLink.current = link ?? null
-      if (link && 'line' in link && !link.line) { setProperties(true); setEntities(false) }
+      if (link && 'line' in link && !link.line) { setProperties(true); setTab('properties') }
       if (next !== target.index || refreshed) target.open(next, refreshed ?? entry)
       else if (link && target.file.current) {
         pendingLink.current = null
@@ -437,14 +437,25 @@ export function App() {
       case 'analyze':
         if (!chapter) return
         setProperties(true)
-        setEntities(true)
+        setTab('entities')
         return analysis.analyze()
+      case 'properties-tab':
+      case 'entities': {
+        if (!current || (action === 'entities' && !chapter)) return
+        const next = action === 'entities' ? 'entities' : 'properties'
+        const close = !focused && properties && (chapter ? tab : 'properties') === next
+        setFocused(false)
+        setTab(next)
+        setProperties(!close)
+        if (close) file.current?.focus()
+        return
+      }
       case 'properties':
-        setEntities(false)
+        setTab('properties')
         return inspector.cycle()
       case 'goal':
         if (!chapter) return setError('Open a chapter to set a writing goal.')
-        flushSync(() => { setFocused(false); setProperties(true); setEntities(false) })
+        flushSync(() => { setFocused(false); setProperties(true); setTab('properties') })
         document.querySelector<HTMLInputElement>('#goal-target')?.select()
         return
       case 'snapshot':
@@ -599,6 +610,7 @@ export function App() {
     })
   }
   return <>
+    {macTitlebar && (focused || welcome || modal === 'diff') && <div id="mac-titlebar" data-tauri-drag-region="" />}
     {modal === 'remove-alias' && removal && <Modal aria-label="Remove alias"
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
       <h2>Remove “{removal.alias}”?</h2>
@@ -736,17 +748,18 @@ export function App() {
           </section>}
           {entry && <section id={selected ? 'preview' : undefined} aria-label="Vault file" inert={readOnly || modal === 'diff'}>
             <EditorPane onCommand={run} entities={catalog.entities} key={target.reloadVersion} ref={target.file}
-              onBeats={isChapter ? target.setBeats : undefined} onReady={editorReady} createChapter={() => run('new-chapter')}
+              onAnnotations={isChapter ? target.setAnnotations : undefined} onReady={editorReady} createChapter={() => run('new-chapter')}
               chapter={isChapter} initial={entry.body} onScene={target.setScene} onUpdate={target.updateFile} onError={setError} />
           </section>}
         </main>
       })}
       {current && inspector.mode === 'icons' && modal !== 'diff' && <Sidebar actions={{
-        Properties: () => { setEntities(false); setProperties(true) },
-        Entities: chapter ? () => { setEntities(true); setProperties(true) } : undefined,
+        Properties: () => { setTab('properties'); setProperties(true) },
+        Annotations: chapter ? () => { setTab('annotations'); setProperties(true) } : undefined,
+        Entities: chapter ? () => { setTab('entities'); setProperties(true) } : undefined,
       }} />}
       {current && properties && modal !== 'diff' &&
-        <Properties entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={beats} key={current.path} file={current} showEntities={!!chapter && entities} switchTab={setEntities}
+        <Properties entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={annotations} key={current.path} file={current} tab={chapter ? tab : 'properties'} switchTab={setTab} open={select}
           results={<Entities catalog={catalog} current={current} editor={file} files={vault?.files ?? []} go={select}
             analysis={analysis} create={name => {
               setDiscovery(name)
@@ -758,8 +771,10 @@ export function App() {
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
     <StatusBar database={vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />} file={current} count={current ? fileWords : draftWords} metadata={metadata}
+      updateGoal={chapter && modal !== 'diff' ? value => { setMetadata(value); setError('') } : undefined}
+      busy={busy}
       ner={chapter && modal !== 'diff' && <AnalysisStatus analysis={analysis} open={() => {
-        setEntities(true)
+        setTab('entities')
         setProperties(true)
       }} />}
       historyIndex={modal === null ? index : null}

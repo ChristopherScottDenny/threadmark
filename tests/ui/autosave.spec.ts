@@ -207,7 +207,7 @@ test('sentence focus follows the replacement editor after external reload', asyn
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toHaveText('First. Second.')
   await expect(editor).toBeFocused()
-  await page.keyboard.press('End')
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End')
   await expect.poll(() => page.evaluate(() =>
     Array.from(CSS.highlights.get('unfocused') ?? [], range => range.toString()).join('')
   )).toBe('First. ')

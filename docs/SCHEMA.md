@@ -72,12 +72,43 @@ Blank lines prevent Markdown from interpreting the dashes as a heading
 underline. Rules inside code blocks or blockquotes do not split scenes.
 Scene numbers follow reading order and are not persistent IDs.
 
-Story beats are standalone, single-line HTML comments in reading order.
-Use `<!-- beat: Label -->` or `<!-- beat: Label | Optional note -->`.
-Editorial notes use `<!-- note: Check the date -->`. Optional scene details
-follow the rule, for example `<!-- scene: Scene goal: Escape | POV: Ada | Location: Port -->`.
-These single-line comments cannot contain double hyphens in their values.
-Collapsing a beat changes only its presentation.
+### Chapter annotations
+
+Story beats and editorial notes are standalone HTML comments in reading order.
+Simple entries use `<!-- beat: Label -->`, `<!-- beat: Label | Optional note -->`
+or `<!-- note: Check the date -->`. A simple beat starts as planned and a
+simple note starts as open. The editor also accepts a YAML mapping between
+an opening line and a closing line.
+
+```markdown
+<!-- beat:
+label: The discovery
+status: planned
+details: |-
+  Elena discovers the missing letters.
+  Foreshadow the betrayal.
+characters: ["[[Elena]]"]
+location: "[[Station]]"
+tags: [mystery]
+-->
+
+<!-- note:
+label: Check the date
+status: open
+priority: high
+-->
+```
+
+The single-line string `label` is required. Optional fields include a string
+`details`, a string `status`, and a list of strings `tags`. Beats also accept a
+list of strings `characters` and a string `location`. Notes accept a string
+`priority` (low, medium or high). Quote wikilinks in hand-written YAML.
+Avoid double hyphens in comment values.
+
+Beat statuses are `planned`, `in progress`, `written`, `revised` and `dropped`.
+Note statuses are `open`, `in progress` and `resolved`. Visibility is local
+to the editor. Optional scene details still follow the rule on one line,
+for example `<!-- scene: Scene goal: Escape | POV: Ada | Location: Port -->`.
 Older chapters may still have a YAML `beats` sequence with IDs, positions and
 statuses. Threadmark preserves these entries separately when editing prose.
 

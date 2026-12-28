@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { commands, consumeQuery, StoryDialog, type StoryCommand } from './StoryCommands'
 import type { EditorEntity } from './types/vault'
 import { editedProse } from './proseSerialization'
+import { readAnnotation, type Marker, type Annotation } from './annotations'
 import { beats, insertBeat } from './beats'
 import { memo, useState, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@milkdown/kit/prose/model'
@@ -39,13 +40,13 @@ interface Props {
   chapter?: boolean
   onScene?: (scene: number) => void
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
-  onBeats?: (items: { pos: number, value: string }[]) => void
+  onAnnotations?: (items: Marker[]) => void
   onReady?: () => void
   onError: (error: string) => void
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onScene, onUpdate, onBeats, onReady, onError }: Props) {
+export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onScene, onUpdate, onAnnotations, onReady, onError }: Props) {
   const [dialog, setDialog] = useState<{ command: StoryCommand, breakPos?: number }>()
   function openBreak(target: EventTarget) {
     const view = ref.current?.view
@@ -164,14 +165,22 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       positions = starts
       return starts
     }
+    const annotations = new WeakMap<Node, Annotation>()
     function notify() {
       if (disposed || !ref.current) return
-      if (onBeats) {
-        const items: { pos: number, value: string }[] = []
+      if (onAnnotations) {
+        const items: Marker[] = []
         ref.current.view.state.doc.descendants((node, pos) => {
-          if (node.type.name === 'beat_marker') items.push({ pos, value: node.attrs.value })
+          if (node.type.name !== 'beat_marker' && node.type.name !== 'note_marker') return
+          const kind = node.type.name === 'beat_marker' ? 'beat' : 'note'
+          const value: string = node.attrs.value
+          const fields = annotations.get(node) ?? readAnnotation(kind, value)
+          if (fields) {
+            annotations.set(node, fields)
+            items.push({ pos, kind, value, fields })
+          }
         })
-        onBeats(items)
+        onAnnotations(items)
       }
       const doc = ref.current.view.state.doc
       const text = doc.textBetween(0, doc.content.size, ' ', ' ')
@@ -217,7 +226,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       ref.current = null
       void ready.then(() => editor.destroy())
     }
-  }, [ref, chapter, onBeats])
+  }, [ref, chapter, onAnnotations])
   return <>
     <div ref={host} onClick={event => openBreak(event.target)}
       onKeyDownCapture={event => {

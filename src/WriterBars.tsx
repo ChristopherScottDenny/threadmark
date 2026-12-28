@@ -2,9 +2,10 @@ import { commandGroups, mod, palette } from './commands'
 import { Appearance } from './Appearance'
 import { invoke } from '@tauri-apps/api/core'
 import { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { parseDocument, type Document } from 'yaml'
+import type { Document } from 'yaml'
+import { canEdit, useFrontmatter, WritingGoal } from './WritingGoal'
 import { chapterName, orderedFiles, title, words } from './Explorer'
-import { desktop } from './useCommands'
+import { desktop, macTitlebar } from './useCommands'
 import type { Revision, VaultFile } from './types/vault'
 
 interface HeaderProps {
@@ -101,7 +102,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
     return () => element.removeEventListener('toggle', focusFirst)
   }, [])
 
-  return <header id="writer-header">
+  return <header id="writer-header" data-tauri-drag-region={macTitlebar ? 'deep' : undefined}>
     <div>
       {desktop && <button id="toggle-explorer" aria-label="Toggle file explorer" aria-controls="explorer"
         aria-expanded={explorer} onClick={() => run('explorer')} title={`File explorer (${mod}\\)`}>
@@ -172,6 +173,8 @@ interface FooterProps {
   database?: React.ReactNode
   file?: VaultFile
   metadata: Document | null
+  updateGoal?: (value: Document) => void
+  busy: boolean
   count: number
   historyIndex: number | null
   review: (id: string) => void
@@ -224,17 +227,18 @@ function Goal({ label, value, target, unit }: { label: string, value: number, ta
   </div>
 }
 
-export function StatusBar({ ner, database, file, metadata, count, wpm = 240, status, failed, discard, historyIndex, review }: FooterProps) {
+export function StatusBar({ ner, database, file, metadata, updateGoal, busy, count, wpm = 240, status, failed, discard, historyIndex, review }: FooterProps) {
+  const doc = useFrontmatter(file?.frontmatter, metadata)
+  const [open, setOpen] = useState(false)
   const goals = useMemo(() => {
     if (!file?.path.startsWith('Chapters/')) return {}
-    const doc = metadata ?? parseDocument(file.frontmatter ?? '')
     function target(key: string) {
       const raw = doc.getIn(['writing_goals', key])
       const value = typeof raw === 'bigint' || typeof raw === 'number' ? Number(raw) : 0
       return Number.isSafeInteger(value) && value > 0 ? value : undefined
     }
     return { words: target('words'), seconds: target('reading_time_seconds') }
-  }, [file, metadata])
+  }, [file, doc])
   const seconds = count * 60 / wpm
   return <footer>
     <div className="save-state">
@@ -245,15 +249,20 @@ export function StatusBar({ ner, database, file, metadata, count, wpm = 240, sta
       {failed && file && <button id="discard" onClick={discard}>Discard edits</button>}
     </div>
     <button id="count" popoverTarget="writing-summary" title="Show writing summary">{words(count)}</button>
-    <section id="writing-summary" className="footer-panel" popover="auto" aria-label="Writing summary">
+    <section id="writing-summary" className="footer-panel" popover="auto" aria-label="Writing summary"
+      onToggle={event => setOpen(event.newState === 'open')}>
       <strong>Writing summary</strong>
       <p>{words(count)} · <span id="reading-time" title={`Estimated reading time at ${wpm} words per minute`}>
         {Math.ceil(seconds / 60)} min read
       </span></p>
       {goals.words && <Goal label="Word goal" target={goals.words} value={count} unit="words" />}
       {!goals.words && goals.seconds && <Goal label="Reading goal" target={goals.seconds} value={seconds} unit="sec" />}
-      {!goals.words && !goals.seconds && <p>{file?.path.startsWith('Chapters/')
-        ? 'Set a goal in document properties.' : 'Goals are available for vault chapters.'}</p>}
+      {open && updateGoal && (canEdit(doc, true)
+        ? <div className="summary-editor" inert={busy}>
+            <WritingGoal key={file?.path} doc={doc} wpm={wpm} update={updateGoal} />
+          </div>
+        : <p>Check the chapter’s YAML before editing goals.</p>)}
+      {!file?.path.startsWith('Chapters/') && <p>Goals are available for vault chapters.</p>}
     </section>
     {ner}
   </footer>

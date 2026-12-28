@@ -81,6 +81,8 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 | Toggle the file explorer | Cmd/Ctrl+&#92; |
 | Save | Cmd/Ctrl+S |
 | Search entire vault | Cmd/Ctrl+Shift+F |
+| Toggle the Properties tab | Cmd/Ctrl+Shift+&#92; |
+| Toggle the Entities tab | Cmd/Ctrl+Shift+E |
 | Toggle focus mode | Cmd/Ctrl+Shift+J |
 | Toggle typewriter scrolling | Cmd/Ctrl+Shift+T |
 | Switch between light and dark | Cmd/Ctrl+Shift+D |
@@ -254,7 +256,9 @@ Choose a revision to compare it with the current text. Autosaving a file
 does not create a Git revision.
 
 Click the centered word count for estimated reading time and percentage
-complete for each chapter goal. Reading time rounds up to whole minutes.
+complete for the chapter goal. In the same popup, choose words or seconds
+and enter a target. Clear the target to remove it. Switching units converts
+the current goal. Estimated reading time rounds up to whole minutes.
 Reading speed comes from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
 The header and footer fade as you type. Move the pointer to reveal them.
 
@@ -301,13 +305,27 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
 | `/export` | Preview the planned export controls. This placeholder writes no files. |
 
-Click the arrow on a beat or editorial note to move it to the right margin.
-A diamond marks a beat and a pencil marks a note. Hover over the icon to
-preview its text or click to expand it. Click the expanded text to edit.
-Minimizing a marker only changes the current view.
+### Track beats and notes
 
-Beat, note and scene details use Markdown comments. The editor hides these
-markers when printing. They remain in the source file.
+Use `/beat` to plan a story event or `/note` to leave an editorial reminder.
+Add details across multiple lines and separate tags with commas. Beats can
+include characters and a location. Notes can have a priority. Use a wikilink
+such as `[[Elena]]` to reference a Story Bible sheet.
+
+Open **Annotations** in the chapter’s right sidebar. Search by text or tag,
+filter by type or status, and select a title to jump to its place in the
+manuscript. Select a matching sheet name to open it. Use the pencil to edit,
+× to remove, or the status menu to update progress. Written and revised
+beats count toward completion. Dropped beats are excluded. Open and
+in-progress notes count as unresolved.
+
+Click an expanded marker’s text to edit it. The arrow on a structured
+annotation hides its details first. Click again to move it to the margin.
+Simple entries go straight to the margin. Select the diamond (beat) or
+pencil (note) to expand it again. This changes only the current view.
+
+Beat, note and scene details stay in the Markdown file as comments.
+Focus mode and printing hide them, and they do not add to the word count.
 
 ## Check the local index
 

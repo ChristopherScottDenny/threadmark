@@ -1,3 +1,5 @@
+import { parseItems } from './listItems'
+import { caption, priorities, readAnnotation, statuses, writeAnnotation, type AnnotationKind } from './annotations'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { $node, $prose, $remark } from '@milkdown/kit/utils'
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state'
@@ -10,7 +12,14 @@ const parseMarkers = $remark('parseBeats', () => () => tree => {
     const child = block.children[0]
     if (child.type !== 'html') continue
     const match = /^<!-- (beat|note|scene): (.+) -->$/.exec(child.value)
-    if (match) Object.assign(block, { type: match[1] + '_marker', value: match[2] })
+    if (match) {
+      Object.assign(block, { type: match[1] + '_marker', value: match[2] })
+      continue
+    }
+    const yaml = /^<!-- (beat|note):(\n[\s\S]+)\n-->$/.exec(child.value.replace(/\r\n/g, '\n'))
+    if (yaml && readAnnotation(yaml[1] as AnnotationKind, yaml[2])) {
+      Object.assign(block, { type: yaml[1] + '_marker', value: yaml[2] })
+    }
   }
 })
 
@@ -30,14 +39,30 @@ function marker(kind: Kind) {
         el.textContent = value
       } else {
         const content = document.createElement('span')
-        content.textContent = value
+        const fields = readAnnotation(kind, value)
+        const structured = value.startsWith('\n') && !!fields
+        const label = fields?.label ?? value
+        if (structured && fields) {
+          const heading = document.createElement('strong')
+          heading.textContent = label
+          const status = document.createElement('small')
+          status.textContent = caption(fields.status)
+          content.append(heading, status)
+          const info = document.createElement('span')
+          info.className = 'annotation-info'
+          info.textContent = [fields.details, [fields.priority && caption(fields.priority) + ' priority',
+            ...fields.characters, fields.location, ...fields.tags.map(tag => '#' + tag)].filter(Boolean).join('  ·  ')].filter(Boolean).join('\n')
+          content.append(info)
+        } else content.textContent = value
         const toggle = document.createElement('button')
         toggle.type = 'button'
-        const render = (expanded: boolean) => {
-          toggle.ariaExpanded = String(expanded)
-          toggle.ariaLabel = (expanded ? 'Minimize ' : 'Expand ') + kind + ' · ' + value
-          toggle.title = expanded ? 'Move ' + kind + ' to margin' : value
-          content.hidden = !expanded
+        function render(mode: string) {
+          el.dataset.display = mode
+          toggle.ariaExpanded = String(mode !== 'margin')
+          const action = mode === 'margin' ? 'Expand' : mode === 'expanded' && structured ? 'Compact' : 'Minimize'
+          toggle.ariaLabel = action + ' ' + kind + ' · ' + label
+          toggle.title = action + ' ' + label
+          content.hidden = mode === 'margin'
         }
         // Keep the toggle separate from ProseMirror's click-to-edit handler.
         toggle.onmousedown = event => {
@@ -49,10 +74,11 @@ function marker(kind: Kind) {
         }
         toggle.onclick = event => {
           event.stopPropagation()
-          render(toggle.ariaExpanded !== 'true')
+          render(el.dataset.display === 'margin' ? 'expanded'
+            : el.dataset.display === 'expanded' && structured ? 'compact' : 'margin')
         }
         el.append(toggle, content)
-        render(true)
+        render('expanded')
       }
       return el
     },
@@ -63,7 +89,11 @@ function marker(kind: Kind) {
     },
     toMarkdown: {
       match: node => node.type.name === name,
-      runner: (state, node) => { state.addNode('html', undefined, '<!-- ' + kind + ': ' + node.attrs.value + ' -->') },
+      runner: (state, node) => {
+        const value: string = node.attrs.value
+        state.addNode('html', undefined, value.startsWith('\n')
+          ? '<!-- ' + kind + ':' + value + '\n-->' : '<!-- ' + kind + ': ' + value + ' -->')
+      },
     },
   }))
 }
@@ -76,20 +106,55 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
   dialog.innerHTML = `<form method="dialog" class="beat-form">
     <h2>${titles[kind]}</h2>
     <label>${beat ? 'Label' : 'Text'} <input required autofocus></label>
-    ${beat ? '<label>Note <input placeholder="Optional"></label>' : ''}
-    <button>Save ${kind}</button>
+    ${kind === 'scene' ? '' : `
+      <div class="annotation-options">
+        <label>Status<select name="status"></select></label>
+        ${beat ? '' : '<label>Priority<select name="priority"></select></label>'}
+      </div>
+      <label>Details<textarea name="details" rows="4" placeholder="Optional"></textarea></label>
+      ${beat ? `<label>Characters<input name="characters" placeholder="[[Elena]], [[Adrian]]"></label>
+        <label>Location<input name="location" placeholder="[[Station]]"></label>` : ''}
+      <label>Tags<input name="tags" placeholder="Comma-separated"></label>`}
+    <div><button>Save ${kind}</button><button type="button">Cancel</button></div>
   </form>`
-  const [label, note] = dialog.querySelectorAll('input')
-  const [name, ...rest] = value.split('|')
-  label.value = beat ? name.trim() : value
-  if (note) note.value = rest.join('|').trim()
+  dialog.querySelector('button[type=button]')!.addEventListener('click', () => dialog.close())
+  const label = dialog.querySelector('input')!
+  const fields = kind === 'scene' ? undefined : readAnnotation(kind, value)
+  label.value = fields?.label ?? value
+  const displayList = (items: string[]) => items.map(item => item.replace(/([\\,])/g, '\\$1')).join(', ')
+  const control = (name: string) => dialog.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name=' + name + ']')!
+  if (fields && kind !== 'scene') {
+    const options = (key: string, choices: string[], selected: string) => {
+      const select = control(key) as HTMLSelectElement
+      for (const choice of new Set([...choices, selected])) select.add(new Option(caption(choice) || 'None', choice))
+      select.value = selected
+    }
+    options('status', statuses[kind], fields.status)
+    control('details').value = fields.details
+    control('tags').value = displayList(fields.tags)
+    if (beat) {
+      control('characters').value = displayList(fields.characters)
+      control('location').value = fields.location
+    } else options('priority', ['', ...priorities], fields.priority)
+  }
   dialog.oninput = () => label.setCustomValidity('')
   dialog.onsubmit = event => {
-    const text = label.value.trim() + (note?.value.trim() ? ' | ' + note.value.trim() : '')
-    if (!label.value.trim() || (kind === 'beat' && label.value.includes('|')) || /--/.test(text)) {
+    let text = label.value.trim()
+    if (fields && kind !== 'scene') {
+      const list = (key: string, original: string[]) => {
+        const input = control(key).value
+        return input === displayList(original) ? original : parseItems(input).values
+      }
+      text = writeAnnotation(kind, value, {
+        ...fields, label: text, details: control('details').value, status: control('status').value,
+        tags: list('tags', fields.tags),
+        ...(beat ? { characters: list('characters', fields.characters), location: control('location').value.trim() }
+          : { priority: control('priority').value }),
+      })
+    }
+    if (!label.value.trim() || text.includes('--')) {
       event.preventDefault()
-      label.setCustomValidity(beat ? 'Enter a label without | and avoid double hyphens in either field.' :
-        'Enter text without double hyphens.')
+      label.setCustomValidity('Enter a label and avoid double hyphens in comments.')
       label.reportValidity()
       return
     }

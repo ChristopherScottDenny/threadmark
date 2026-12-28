@@ -36,6 +36,8 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   const view: Entry[] = []
   if (hasVault) view.push(['explorer', 'Toggle file explorer', mod+'\\'])
   if (inFile) view.push(['properties', 'Toggle document properties'])
+  if (inFile) view.push(['properties-tab', 'Toggle Properties tab', mod+shift+'\\'])
+  if (chapter) view.push(['entities', 'Toggle Entities tab', mod+shift+'E'])
   if (inFile && canSplit) view.push(['split', split ? 'Close other pane' : 'Split view'])
   const editing = inFile || !desktop
   if (editing) view.push(['focus', 'Toggle focus mode', mod+shift+'J'])
