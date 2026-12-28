@@ -324,7 +324,7 @@ main { flex: 1; min-width: 0 }
   border-radius: 6px;
   font: inherit;
 }
-.beat-list li > button:last-child { font-size: 19px }
+.beat-list li > button:last-of-type { font-size: 19px }
 .beat-list button:is(:hover, :focus-visible) { background: #8882 }
 .beat-list .beat-jump { justify-content: start; padding: 8px 2px; gap: 8px; text-align: left; font-weight: 550 }
 .beat-jump > span:first-child { font-size: 11px; min-width: 20px; line-height: 20px; text-align: center; background: #5894882b; border-radius: 50% }
@@ -1108,3 +1108,51 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #about-threadmark p { margin: 0 0 10px }
 #about-threadmark select { width: 100%; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 6px; padding: 6px; font: inherit }
 #about-threadmark pre { white-space: pre-wrap; overflow-wrap: anywhere; height: min(24vh, 220px); overflow: auto; padding: 12px; background: #8881; border-radius: 6px; user-select: text; font: inherit; margin-bottom: 0 }
+
+/* Keep the native macOS controls clear when the writer toolbar is hidden. */
+#root:has(> #mac-titlebar) { box-sizing: border-box; padding-top: 54px }
+#mac-titlebar { position: fixed; inset: 0 0 auto; height: 54px }
+#writer-header[data-tauri-drag-region] { padding-left: 86px; user-select: none }
+#mac-titlebar ~ #welcome { max-height: calc(96dvh - 54px) }
+@media (max-width: 560px) {
+  #writer-header[data-tauri-drag-region] { column-gap: 4px; padding-right: 4px }
+  #writer-header[data-tauri-drag-region] > div:not(#actions) { gap: 1px }
+  #writer-header[data-tauri-drag-region] > div > button:not(.crumb) { padding-inline: 4px; margin: 0 }
+}
+
+.summary-editor { display: grid; gap: 10px; margin-top: 14px; border-top: 1px solid #8884; padding-top: 12px }
+.summary-editor label { display: grid; gap: 4px }
+.summary-editor :is(select, input) {
+  min-width: 0; padding: 6px 8px; border: 1px solid #8886; border-radius: 6px;
+  background: transparent; color: inherit; font: inherit;
+}
+
+/* Annotations stay out of the prose and retain the editor's theme. */
+.beat-form:has([name=details]) { gap: 12px }
+.beat-form :is(textarea, select) {
+  display: block; width: 100%; box-sizing: border-box; font: inherit;
+  color: inherit; background: #8881; border: 1px solid #8886; border-radius: 6px;
+  margin-top: 4px; padding: 7px; resize: vertical;
+}
+.annotation-options { display: flex; gap: 12px }
+.annotation-options label { flex: 1 }
+.ProseMirror [data-display] small {
+  display: inline-block; margin-left: 10px; padding: 1px 7px; border-radius: 10px;
+  font: 550 11px/1.6 "Inter Variable", sans-serif;
+  background: color-mix(in srgb, var(--marker) 20%, transparent);
+}
+.ProseMirror .annotation-info:not(:empty) {
+  display: block; margin: 6px 0 4px; font-weight: 400; white-space: pre-wrap;
+}
+.ProseMirror [data-display=compact] .annotation-info { display: none }
+.ProseMirror :is([data-beat], [data-note])[data-display=compact] button::before { content: '▸' }
+.property-heading .sidebar-tabs { gap: 10px; flex-wrap: wrap; flex: 1 }
+.property-heading .sidebar-tabs button { font-size: 13px }
+.annotations { margin-top: 16px }
+.annotations h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 6px; font-size: 14px }
+.annotations h3 small { font-weight: 400 }
+.annotations progress { width: 100%; accent-color: #589488; height: 7px }
+.annotations .beat-jump small { white-space: pre-line; font-weight: 400 }
+.annotation-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px }
+#properties .annotation-meta select { width: auto; margin: 0; padding: 4px; font-size: 12px }
+.annotation-meta button { background: #58948822; padding: 2px 6px; font-size: 12px }

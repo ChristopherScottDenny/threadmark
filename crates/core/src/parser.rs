@@ -1109,6 +1109,27 @@ mod tests {
     }
 
     #[test]
+    fn excludes_structured_annotations_from_word_counts() -> crate::error::Result<()> {
+        let chapter = "Before
+
+<!-- beat:
+label: Discovery
+details: |
+  Ask [[Ada]]
+  about the train
+-->
+
+<!-- note:
+label: Revise
+status: open
+-->
+
+After";
+        assert_eq!(count_words(chapter)?, 2);
+        Ok(())
+    }
+
+    #[test]
     fn ignores_html_blocks_and_separates_blocks() {
         assert_eq!(
             count_words("before\n\n<div>hidden words</div>\n\nafter").unwrap(),

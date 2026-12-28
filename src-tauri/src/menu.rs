@@ -70,6 +70,12 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                     &separator()?,
                     &item("explorer", "Toggle File Explorer", "Cmd+Backslash")?,
                     &action("properties", "Toggle Document Properties")?,
+                    &item(
+                        "properties-tab",
+                        "Toggle Properties Tab",
+                        "Cmd+Shift+Backslash",
+                    )?,
+                    &item("entities", "Toggle Entities Tab", "Cmd+Shift+E")?,
                     &action("split", "Toggle Split View")?,
                     &separator()?,
                     &item("focus", "Toggle Focus Mode", "Cmd+Shift+J")?,

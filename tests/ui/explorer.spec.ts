@@ -62,6 +62,10 @@ test.beforeEach(async ({ page }) => {
         if (command === 'create_chapter') return {
           path: 'Chapters/chapter-005.md', navigation: { title: 'Chapter 5', position: 5 }, words: 0, body: '',
         }
+        if (command === 'save_file' && args.index === 3 && args.body.includes('<!-- note:')) {
+          files[3].body = args.body
+          return 2
+        }
         if (command === 'save_file' && args.body.trim() === 'Unsaved') throw 'Save blocked'
         if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
         if (command === 'save_properties') {
@@ -878,4 +882,64 @@ test('left History opens a selected Git revision and returns to Explorer', async
   await page.locator('#review').getByText('Done').click()
   await sidebar.getByRole('button', { name: 'Explorer', exact: true }).click()
   await expect(sidebar.getByText('Morning')).toBeVisible()
+})
+
+test('sidebar shortcuts switch tabs and preserve unsaved edits', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash')
+  const panel = page.locator('#properties')
+  await panel.getByLabel('Title', { exact: true }).fill('Daybreak')
+  await page.keyboard.press('ControlOrMeta+Shift+e')
+  await expect(panel.getByRole('button', { name: 'Entities', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('ControlOrMeta+Shift+e')
+  await expect(panel).toBeHidden()
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash')
+  await expect(panel.getByLabel('Title', { exact: true })).toHaveValue('Daybreak')
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash')
+  await expect(panel).toBeHidden()
+})
+
+test('writing summary edits and clears the chapter goal without losing metadata', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', 'true'))
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  await page.locator('#count').click()
+  const summary = page.locator('#writing-summary')
+  await summary.getByLabel('Word target').fill('180')
+  await summary.getByLabel('Goal type').selectOption('reading_time_seconds')
+  await expect(summary.getByLabel('Reading time (seconds)')).toHaveValue('60')
+  await summary.getByLabel('Reading time (seconds)').fill('90')
+  const saved = () => page.evaluate(() => sessionStorage.getItem('Chapters/d.md'))
+  await expect.poll(saved).toContain('reading_time_seconds: 90')
+  await expect(summary.getByRole('progressbar')).toHaveAttribute('max', '90')
+  await summary.getByLabel('Reading time (seconds)').fill('')
+  await expect.poll(saved).not.toContain('writing_goals')
+  expect(await saved()).toContain('custom: keep')
+})
+
+test('chapter annotations filter, navigate, update status, and open linked sheets', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  await page.getByLabel('Document tools').getByLabel('Annotations').click()
+  const panel = page.getByLabel('Chapter annotations')
+  await panel.getByText('Add note').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Text', { exact: true }).fill('Check timeline')
+  await dialog.getByLabel('Details').fill('Ask [[Countess]] about the train')
+  await dialog.getByLabel('Priority').selectOption('high')
+  await dialog.getByText('Save note').click()
+  await expect(panel.getByText('High priority')).toBeVisible()
+  await panel.getByLabel('Search annotations').fill('missing')
+  await expect(panel.getByText('High priority')).toHaveCount(0)
+  await panel.getByLabel('Search annotations').fill('train')
+  await panel.getByLabel('Status for Check timeline').selectOption('resolved')
+  await expect(panel).toContainText('0 unresolved')
+  await panel.getByLabel('Filter annotations').selectOption('open')
+  await expect(panel.getByText('High priority')).toHaveCount(0)
+  await panel.getByLabel('Filter annotations').selectOption('resolved')
+  await panel.getByText('Check timeline').click()
+  await expect(page.locator('#preview [data-note]')).toHaveClass(/ProseMirror-selectednode/)
+  await panel.getByRole('button', { name: 'Countess', exact: true }).click()
+  await expect(page.locator('#document-title')).toHaveText('Ada')
 })

@@ -17,6 +17,7 @@ const paths = {
   History: 'M3 11a9 9 0 1 1 2 7 M3 5v6h6 M12 7v5l4 2',
   Settings: 'M4 7h5m4 0h7M4 17h9m4 0h3M13 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   Properties: 'M5 3h10l4 4v14H5z M9 9h3 M9 13h6 M9 17h6',
+  Annotations: 'M4 4h16v13H9l-5 4z M8 9h8 M8 13h5',
   Entities: 'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 20a7 6 0 0 1 14 0 M17 5q5 3 0 6 M18 14q4 1 4 6',
 }
 

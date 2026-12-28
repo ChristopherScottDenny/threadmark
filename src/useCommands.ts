@@ -4,12 +4,13 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isTauri } from '@tauri-apps/api/core'
 
 export const desktop = isTauri()
+export const macTitlebar = desktop && /Mac/.test(navigator.platform)
 
 const shortcuts: Record<string, string> = { s: 'save' }
 if (desktop) Object.assign(shortcuts, { '[': 'back', ']': 'forward', o: 'open', p: 'files', '\\': 'explorer' })
 const shifted: Record<string, string> = { t: 'typewriter', f: 'search', j: 'focus', d: 'theme', p: 'palette' }
 
-if (desktop) shifted.o = 'vaults'
+if (desktop) Object.assign(shifted, { o: 'vaults', '\\': 'properties-tab', e: 'entities' })
 
 export function useCommands(run: (action: string) => void, onClose: () => void, onError: (error: string) => void) {
   const command = useEffectEvent(run)
