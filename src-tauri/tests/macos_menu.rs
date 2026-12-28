@@ -22,6 +22,7 @@ fn main() -> tauri::Result<()> {
         }
     }
     let expected: &[(&str, &[&str])] = &[
+        (app.package_info().name.as_str(), &["about"]),
         (
             "File",
             &[

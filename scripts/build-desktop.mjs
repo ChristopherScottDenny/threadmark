@@ -9,6 +9,8 @@ if (process.platform === 'darwin' && !process.env.APPLE_SIGNING_IDENTITY) {
 }
 const args = process.argv.slice(2)
 if (!args.includes('--no-bundle')) {
+  // Refresh the packaged build timestamp even with a warm Cargo cache.
+  process.env.THREADMARK_PACKAGE_TIME = String(Math.floor(Date.now() / 1000))
   const target = args.includes('--target') ? args[args.indexOf('--target') + 1]
     : execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(/host: (\S+)/)[1]
   const config = prepareRuntime(target)

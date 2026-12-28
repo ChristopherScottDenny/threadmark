@@ -4,6 +4,7 @@ import { Modal } from './Modal'
 import { commandGroups, palette } from './commands'
 
 const aliases: Record<string, string> = {
+  about: 'version build licenses notices',
   book: 'edit book properties', properties: 'properties',
   files: 'switch file', revision: 'git commit snapshot', diff: 'diff', model: 'gliner', create: 'create vault',
 }

@@ -80,7 +80,19 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 ],
                 0,
             )?,
-            "Help" => sub.insert(&action("help", "Keyboard Shortcuts…")?, 0)?,
+            #[cfg(target_os = "macos")]
+            name if name == app.package_info().name => {
+                sub.remove_at(0)?;
+                sub.insert(&action("about", "About Threadmark")?, 0)?;
+            }
+            "Help" => {
+                #[cfg(not(target_os = "macos"))]
+                {
+                    sub.remove_at(0)?;
+                    sub.insert(&action("about", "About Threadmark")?, 0)?;
+                }
+                sub.insert(&action("help", "Keyboard Shortcuts…")?, 0)?;
+            }
             _ => {}
         }
     }

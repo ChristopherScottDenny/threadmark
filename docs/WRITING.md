@@ -85,6 +85,18 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 | Toggle typewriter scrolling | Cmd/Ctrl+Shift+T |
 | Switch between light and dark | Cmd/Ctrl+Shift+D |
 
+## About Threadmark
+
+Choose **Threadmark → About Threadmark** on macOS or **Help → About Threadmark**
+on Windows and Linux. You can also search for `version` in the command palette.
+
+Use **Copy build details** when reporting a problem. This includes the version,
+UTC build date, build profile, platform, core version and revision, and Tauri
+version. It excludes your manuscript and vault path.
+
+Under **Licenses and notices**, select a component to read its license offline.
+The full dependency reports are included in packaged desktop releases.
+
 ## Quick Open
 
 Click the magnifying glass beside the vault name in Explorer, choose

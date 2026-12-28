@@ -6,6 +6,7 @@ import { SheetFields } from './SheetFields'
 import { insertEntityLink, type EntityTarget } from './entityLinks'
 import { Modal } from './Modal'
 import { VaultManager } from './VaultManager'
+import { About } from './About'
 import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
@@ -34,7 +35,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
-type Dialog = 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -408,7 +409,7 @@ export function App() {
   function run(action: string) {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
-    if (welcome && !['create', 'open', 'quick-start', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
+    if (welcome && !['create', 'open', 'quick-start', 'about', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
     if (!current && ['diff', 'properties'].includes(action)) return
     if (action === 'typewriter') return setTypewriter(value => !value)
     if (desktop && !current && action === 'focus') return
@@ -455,6 +456,7 @@ export function App() {
       case 'diff': if (file.current) setModal('diff')
         return
       case 'vaults':
+      case 'about':
       case 'help':
       case 'palette': return setModal(action)
       case 'search':
@@ -648,6 +650,7 @@ export function App() {
     </Modal>}
     {modal === 'book' && vault && <BookProperties name={vault.name} words={manuscriptWords(vault.files)}
       close={close} saved={wpm => { setVault(previous => previous && { ...previous, wpm }); close() }} />}
+    {modal === 'about' && <About close={close} />}
     {modal === 'settings' && <Settings workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
