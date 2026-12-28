@@ -29,6 +29,7 @@ fn init_creates_nested_vault_and_is_idempotent() {
         "Chapters",
         "StoryBible/Characters",
         "StoryBible/Places",
+        "StoryBible/Items",
         ".threadmark",
     ] {
         assert!(vault.join(dir).is_dir(), "{dir}");

@@ -7,7 +7,7 @@ import type { EditorEntity } from './types/vault'
 
 export const commands = {
   beat: 'Story Beat', scene: 'Scene break', note: 'Editorial note', epigraph: 'Epigraph',
-  character: 'Character', location: 'Location', link: 'Link', snapshot: 'Snapshot',
+  character: 'Character', location: 'Location', item: 'Item', link: 'Link', snapshot: 'Snapshot',
   goal: 'Writing goal', export: 'Export',
 }
 export type StoryCommand = keyof typeof commands
@@ -41,10 +41,12 @@ function fuzzy(text: string, search: string) {
   return true
 }
 
+const pickerKinds: Partial<Record<StoryCommand, EditorEntity['kind']>> = { character: 'person', location: 'place', item: 'object' }
+
 function Picker({ command, view, entities, close }: Props) {
   const [query, search] = useState('')
   const [selected, select] = useState(0)
-  const kind = command === 'character' ? 'person' : command === 'location' ? 'place' : null
+  const kind = pickerKinds[command]
   const matches = entities.filter(entity => (!kind || kind === entity.kind) &&
     [entity.name, entity.key, ...entity.aliases].some(text => fuzzy(text, query))).slice(0, 8)
   const choose = (index: number) => {
@@ -88,7 +90,7 @@ function readScene(value: string) {
 
 export function StoryDialog(props: Props) {
   const { command, view, close, breakPos } = props
-  if (['character', 'location', 'link'].includes(command)) return <Picker {...props} />
+  if (command === 'link' || pickerKinds[command]) return <Picker {...props} />
   const scene = command === 'scene'
   const fields = scene ? sceneFields : ['Quotation', 'Attribution']
   const heading = breakPos === undefined ? commands[command] : 'Edit scene details'

@@ -44,7 +44,12 @@ fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
     vaults::validate(&root)?;
     let mut files = Vec::new();
     let mut found = false;
-    for folder in ["Chapters", "StoryBible/Characters", "StoryBible/Places"] {
+    for folder in [
+        "Chapters",
+        "StoryBible/Characters",
+        "StoryBible/Places",
+        "StoryBible/Items",
+    ] {
         let dir = root.join(folder);
         if !dir.try_exists().map_err(|e| e.to_string())? {
             continue;
@@ -706,6 +711,7 @@ fn watched_path(root: &Path, path: &Path) -> bool {
             "StoryBible",
             "StoryBible/Characters",
             "StoryBible/Places",
+            "StoryBible/Items",
         ]
         .iter()
         .any(|folder| relative == Path::new(folder))

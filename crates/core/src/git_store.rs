@@ -308,7 +308,10 @@ impl GitStore {
                 && matches!(
                     path.rsplit_once('/'),
                     Some((
-                        "Chapters" | "StoryBible/Characters" | "StoryBible/Places",
+                        "Chapters"
+                            | "StoryBible/Characters"
+                            | "StoryBible/Places"
+                            | "StoryBible/Items",
                         _
                     ))
                 );

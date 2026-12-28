@@ -1,4 +1,5 @@
 import { jumpToAppearance } from './Appearances'
+import { sheetKind, sheetNames } from './storySheets'
 import { sheetName, type EntityTarget } from './entityLinks'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
@@ -76,6 +77,7 @@ function ChoiceIcon({ kind }: { kind: LinkChoice['kind'] }) {
   return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {kind === 'create' ? <path d="M12 5v14M5 12h14"/> :
+      kind === 'object' ? <path d="M12 2 22 7v10l-10 5-10-5V7z M2 7l10 5 10-5 M12 12v10"/> :
       kind === 'place' ? <><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></> :
       kind === 'person' ? <><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></> :
       <path d="M10 5H5v14h5M14 5h5v14h-5"/>}
@@ -103,8 +105,8 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
     const choices: Pick<EditorEntity, 'name' | 'key' | 'kind' | 'aliases'>[] = [...entities]
     for (const [key, file] of sheets) {
       if (!indexed.has(key)) choices.push({
-        key, name: sheetName(file), aliases: [],
-        kind: file.path.startsWith('StoryBible/Places/') ? 'place' : 'person',
+        key, name: sheetName(file), aliases: sheetNames(file).slice(1),
+        kind: sheetKind(file),
       })
     }
     const view = editor.current?.view
@@ -131,7 +133,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       const items: LinkChoice[] = ordered.slice(0, 6).map(item => {
         const alias = query && (item.aliases.find(name => normalize(name) === query)
           ?? item.aliases.find(name => normalize(name).includes(query)))
-        const kind = item.kind === 'person' ? 'Character' : item.kind[0].toUpperCase() + item.kind.slice(1)
+        const kind = item.kind === 'person' ? 'Character' : item.kind === 'object' ? 'Item' : item.kind[0].toUpperCase() + item.kind.slice(1)
         return {
           label: item.name, kind: item.kind,
           detail: alias ? kind + ' · ' + alias : kind,
@@ -143,7 +145,7 @@ export function LinkCompletion({ editor, entities, files, open, create }: {
       const name = raw.trim()
       if (!exact && /[\p{L}\p{N}]/u.test(name)) {
         if (!bracket) items.push({ label: 'Link [[' + name + ']]', target: name, detail: 'Without a sheet', kind: 'link' })
-        items.push({ label: 'Create “' + name + '”', target: name, detail: 'New character or place', kind: 'create' })
+        items.push({ label: 'Create “' + name + '”', target: name, detail: 'New character, place or item', kind: 'create' })
       }
       if (!items.length) return close()
       const { left, bottom, top } = view.coordsAtPos($from.pos)

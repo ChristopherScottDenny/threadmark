@@ -767,6 +767,8 @@ test('Quick Open searches titles, aliases and paths, filters files and opens a s
   await input.fill('no such file')
   await kb.press('ArrowLeft')
   await kb.press('ArrowLeft')
+  await expect(picker.getByRole('button', {name:'Items'})).toHaveAttribute('aria-pressed', 'true')
+  await kb.press('ArrowLeft')
   await expect(picker.getByRole('button', {name:'Places'})).toHaveAttribute('aria-pressed', 'true')
   await expect(input).toHaveValue('no such file')
   await input.clear()

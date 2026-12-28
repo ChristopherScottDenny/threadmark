@@ -367,6 +367,29 @@ fn editor_recovers_and_keeps_links_on_prose_only_saves() {
 }
 
 #[test]
+fn item_aliases_resolve_only_explicit_appearances() {
+    let dir = TestDir::new();
+    let root = &dir.0;
+    Vault::init(root).unwrap();
+    write(
+        root,
+        "StoryBible/Items/Compass.md",
+        "---\ntitle: Compass\naliases: [Needle]\ntype: object\n---\n",
+    );
+    write(root, "Chapters/a.md", "Compass and Needle. [[Needle]]");
+    for data in [
+        index::refresh_editor(root).unwrap(),
+        index::rebuild_editor(root).unwrap(),
+    ] {
+        let item = &data.entities[0];
+        assert_eq!(item.kind, "object");
+        assert_eq!(item.name, "Compass");
+        assert_eq!(item.appearances.len(), 1);
+        assert!(item.appearances[0].linked);
+    }
+}
+
+#[test]
 fn appearances_track_saved_scenes_aliases_and_prose_edits() {
     let dir = TestDir::new();
     let root = &dir.0;

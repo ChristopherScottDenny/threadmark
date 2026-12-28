@@ -159,11 +159,18 @@ fn is_internal_joiner(ch: char) -> bool {
 
 // Compile once per chapter and avoid speculative candidates for saved appearances.
 pub(crate) fn known_mentions(entities: &[Entity]) -> impl Fn(&str) -> Vec<EntitySpan> {
-    let patterns = entity_patterns(entities);
+    // Item appearances require an explicit wikilink.
+    let patterns = entity_patterns(
+        entities
+            .iter()
+            .filter(|entity| entity.kind != EntityKind::Object),
+    );
     move |text| match_known(&words(text), &patterns, text)
 }
 
-fn entity_patterns(entities: &[Entity]) -> BTreeMap<Vec<String>, BTreeSet<EntityKind>> {
+fn entity_patterns<'a>(
+    entities: impl IntoIterator<Item = &'a Entity>,
+) -> BTreeMap<Vec<String>, BTreeSet<EntityKind>> {
     let mut patterns = BTreeMap::new();
     for entity in entities {
         let names = std::iter::once(entity.canonical_name.as_str())

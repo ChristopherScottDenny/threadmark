@@ -16,7 +16,7 @@ interface Props {
   select: (file: VaultFile, beside: boolean) => void
 }
 
-const filters = ['All', 'Chapters', 'Characters', 'Places'] as const
+const filters = ['All', 'Chapters', 'Characters', 'Places', 'Items'] as const
 
 // Allow one insertion, deletion, substitution or adjacent swap in a title.
 function nearTitle(title: string, query: string) {
@@ -33,7 +33,7 @@ function describe(file: VaultFile) {
   const kind = fileKind(file)
   const chapter = kind === 'Chapters'
   const label = chapter ? chapterName(file) : title(file)
-  const detail = kind === 'Characters' ? 'Character' : kind === 'Places' ? 'Place' : words(file.words)
+  const detail = kind === 'Characters' ? 'Character' : kind === 'Places' ? 'Place' : kind === 'Items' ? 'Item' : words(file.words)
   const names = [label, title(file), file.path.split('/').pop()!, file.path]
   if (chapter && file.navigation.position != null) names.push(String(file.navigation.position))
   if (file.path.startsWith('StoryBible/')) names.push(...sheetNames(file))

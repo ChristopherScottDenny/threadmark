@@ -103,6 +103,10 @@ export function App() {
   }, [])
   const [discovery, setDiscovery] = useState('')
   const [entityTarget, setEntityTarget] = useState<EntityTarget>()
+  const createLinkedSheet = useCallback((target: EntityTarget) => {
+    createSheet(target.hit.text)
+    setEntityTarget(target)
+  }, [createSheet])
   const chooseEntity = useCallback((target: EntityTarget) => {
     setError('')
     setDiscovery(target.hit.text)
@@ -574,7 +578,7 @@ export function App() {
     setReviewRevision('')
     setModal(null)
   }
-  function link(name: string, kind?: 'person' | 'place', aliases: string[] = []) {
+  function link(name: string, kind?: 'person' | 'place' | 'object', aliases: string[] = []) {
     if (busy) return
     const apply = () => {
       close()
@@ -684,7 +688,7 @@ export function App() {
         highlights={target.analysis.highlights} choose={chooseEntity}
         entities={catalog.entities} files={vault.files} open={select} />)}
     {!focused && current && vault && <LinkCompletion key={`${index}:${editorVersion}`} editor={file}
-      entities={catalog.entities} files={vault.files} open={select} create={chooseEntity} />}
+      entities={catalog.entities} files={vault.files} open={select} create={createLinkedSheet} />}
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     {!welcome && <>
     <div id="workspace">

@@ -163,7 +163,12 @@ threadmark goal show my-novel --json
 threadmark goal clear my-novel --chapter 01-the-arrival.md
 ```
 
-### Entity Sheet (`StoryBible/Characters/*.md` or `StoryBible/Places/*.md`)
+### Entity Sheet
+
+Sheets live in `StoryBible/Characters/`, `StoryBible/Places/` or `StoryBible/Items/`.
+Item sheets use `type: object`. Older vaults can omit the Items folder until
+the first item is created.
+
 ```yaml
 ---
 title: Elena Rostova

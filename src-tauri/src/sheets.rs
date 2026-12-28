@@ -30,7 +30,8 @@ fn append(
     let folder = match kind {
         "person" => "Characters",
         "place" => "Places",
-        _ => return Err("Choose a character or place".into()),
+        "object" => "Items",
+        _ => return Err("Choose a character, place or item".into()),
     };
     // Windows reserves these device names even with an extension.
     let stem = name
@@ -96,6 +97,20 @@ fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn item_in_existing_vault() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        fs::create_dir(tmp.path().join("Chapters"))?;
+        let mut vault = read_vault(tmp.path())?;
+        let item = append(&mut vault, "Silver Compass", "object", &["Needle".into()])?;
+        assert_eq!(item.path, "StoryBible/Items/Silver Compass.md");
+        assert!(item.original.contains("type: object"));
+        let mut reopened = read_vault(tmp.path())?;
+        assert_eq!(reopened.files[0].path, item.path);
+        assert!(append(&mut reopened, "Needle", "person", &[]).is_err());
+        Ok(())
+    }
 
     #[test]
     fn aliases_round_trip_and_conflicts_create_no_files() -> Result<(), Box<dyn std::error::Error>>

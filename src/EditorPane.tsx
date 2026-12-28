@@ -80,7 +80,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
         advancedGroup: null,
         buildMenu(builder) {
           const group = builder.addGroup('story', 'Story & Vault')
-          const icons = { beat: '◆', scene: '⁂', note: '✎', epigraph: '“', character: '@', location: '⌖', link: '↗', snapshot: '◉', goal: '◎', export: '⇧' }
+          const icons = { beat: '◆', scene: '⁂', note: '✎', epigraph: '“', character: '@', location: '⌖', item: '◇', link: '↗', snapshot: '◉', goal: '◎', export: '⇧' }
           for (const id of Object.keys(commands) as StoryCommand[]) {
             group.addItem(id, {
               label: commands[id], icon: '<span>' + icons[id] + '</span>', onRun(ctx) {

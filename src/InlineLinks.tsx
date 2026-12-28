@@ -1,5 +1,5 @@
 import { storyActions, type StoryActions } from './storyToolbar'
-import { sheetNames } from './storySheets'
+import { sheetKind, sheetNames } from './storySheets'
 import { sheetName, highlight, insertEntityLink, type EntityTarget, type Highlights } from './entityLinks'
 import { useLayoutEffect, type RefObject } from 'react'
 import { TextSelection } from '@milkdown/kit/prose/state'
@@ -109,7 +109,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
             const entity = catalog.get(key(link.target))
             const sheet = sheetFor(link)
             const kind = entity?.kind && entity.kind !== 'unknown' ? entity.kind :
-              sheet ? (sheet.path.startsWith('StoryBible/Places/') ? 'place' : 'person') : 'unknown'
+              sheet ? sheetKind(sheet) : 'unknown'
             const editing = selection.empty && selection.from > from && selection.from < to
             const syntax = { class: editing ? 'wiki-syntax editing' : 'wiki-syntax' }
             const start = from + link.offset, end = start + link.label.length

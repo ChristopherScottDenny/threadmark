@@ -63,6 +63,7 @@ fn init_creates_standard_directories_and_ignores_cache() {
         "Chapters",
         "StoryBible/Characters",
         "StoryBible/Places",
+        "StoryBible/Items",
         ".threadmark",
     ] {
         assert!(vault_path.join(relative_path).is_dir(), "{relative_path}");
@@ -112,6 +113,7 @@ fn init_preserves_partial_vault_contents_and_existing_ignore_rule() {
         "Chapters",
         "StoryBible/Characters",
         "StoryBible/Places",
+        "StoryBible/Items",
         ".threadmark",
     ] {
         assert!(vault_path.join(relative_path).is_dir(), "{relative_path}");

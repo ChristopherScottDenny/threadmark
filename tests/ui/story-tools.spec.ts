@@ -100,6 +100,7 @@ test.describe('vault tools', () => {
       const file = { path: 'Chapters/a.md', navigation: { title: 'Arrival' }, words: 0, body: '', frontmatter: '' }
       const data = { chapters: 1, skipped: [], entities: [
         { kind: 'person', name: 'Ada', key: 'ada', aliases: ['Countess'], links: [] },
+        { kind: 'object', name: 'Compass', key: 'compass', aliases: ['Needle'], links: [] },
         { kind: 'place', name: 'Paris', key: 'paris', aliases: [], links: [] },
       ] }
       Object.assign(window, { signal, isTauri: true, __TAURI_INTERNALS__: {
@@ -170,7 +171,7 @@ test.describe('vault tools', () => {
     await expect(db).toHaveText('DB Ready')
   })
 
-  for (const [query, label, search, name] of [['character', 'Character', 'cts', 'Ada'], ['location', 'Location', 'prs', 'Paris'], ['link', 'Link', 'ad', 'Ada']]) {
+  for (const [query, label, search, name] of [['character', 'Character', 'cts', 'Ada'], ['location', 'Location', 'prs', 'Paris'], ['item', 'Item', 'ndl', 'Compass'], ['link', 'Link', 'ad', 'Ada']]) {
     test('indexed /' + query, async ({ page }) => {
       await slash(page, query, label)
       await page.getByLabel('Search Story Bible').fill(search)
