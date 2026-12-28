@@ -3,8 +3,7 @@
   Threadmark
 </h1>
 
-[!WARNING]
-Active Development: This project is currently in active early development. Features, file formats, and APIs are subject to breaking changes without notice. Please back up your files regularly before using it with important work.
+> [!WARNING] Active Development: This project is currently in active early development. Features, file formats, and APIs are subject to breaking changes without notice. Please back up your files regularly before using it with important work.
 
 Threadmark is a local-first writing studio for novels. Keep your chapters,
 characters, and places together in a folder of Markdown files you can open
