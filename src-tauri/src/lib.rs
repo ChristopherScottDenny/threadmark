@@ -1,3 +1,4 @@
+mod about;
 mod analysis;
 mod database;
 mod proofing;
@@ -808,6 +809,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             close_vault,
             quick_start,
             quick_start_folder,
+            about::build_info,
+            about::read_notice,
             startup_theme,
             restore_vault,
             create_chapter,

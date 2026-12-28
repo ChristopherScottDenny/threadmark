@@ -1096,3 +1096,15 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #explorer .file-history strong { display: block; margin: 14px 0 6px }
 #explorer .file-history button { display: block; white-space: normal; text-align: left; padding: 8px 4px }
 .file-history code { opacity: .75; margin-right: 6px }
+
+#about-threadmark { box-sizing: border-box; width: min(580px, 94vw); max-height: 92vh; overflow: auto; font-size: 13px; line-height: 1.5 }
+#about-threadmark .about-done { float: right }
+#about-threadmark .about-heading { display: flex; align-items: center; gap: 14px }
+#about-threadmark dl { display: block; margin: 16px 0 12px; user-select: text }
+#about-threadmark dl div { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; border-bottom: 1px solid #8884 }
+#about-threadmark dt { opacity: .8 }
+#about-threadmark dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums }
+#about-threadmark h3 { margin: 20px 0 4px; font-size: 15px }
+#about-threadmark p { margin: 0 0 10px }
+#about-threadmark select { width: 100%; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 6px; padding: 6px; font: inherit }
+#about-threadmark pre { white-space: pre-wrap; overflow-wrap: anywhere; height: min(24vh, 220px); overflow: auto; padding: 12px; background: #8881; border-radius: 6px; user-select: text; font: inherit; margin-bottom: 0 }

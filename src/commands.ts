@@ -56,5 +56,6 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (desktop) settings.push(['model', 'Entity model settings…'])
   const edit: Entry[] = [['undo', 'Undo', mod+'Z'], ['redo', 'Redo', mod+shift+'Z']]
   const help: Entry[] = [['help', 'Show keyboard shortcuts']]
+  if (desktop) help.push(['about', 'About Threadmark'])
   return { File: file, Edit: editing ? edit : [], Writing: editing ? writing : [], Format: editing ? format : [], View: view, Settings: settings, Help: help }
 }

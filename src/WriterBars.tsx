@@ -86,6 +86,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
     Vault: groups.File.filter(([id]) => ['create', 'open', 'vaults', 'close-vault', 'quick-start'].includes(id)),
     Document: groups.File.filter(([id]) => !id.startsWith('search') && !['create', 'open', 'vaults', 'close-vault', 'quick-start'].includes(id)),
     'View and settings': [
+      ...groups.Help.filter(([id]) => id === 'about'),
       ...groups.Settings.filter(([id]) => id !== 'model'),
       ...groups.View.filter(([id]) => id === 'focus' || id === 'theme'),
     ],

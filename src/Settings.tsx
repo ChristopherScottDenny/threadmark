@@ -87,6 +87,6 @@ export function Settings({ workspace, typewriter, theme, chooseTheme, highlight,
       <summary>View the license</summary>
       <pre tabIndex={0}>{license}</pre>
     </details>
-    {desktop && <p>Third-party notices are in the <code>licenses</code> and <code>runtime</code> folders in the application resources.</p>}
+    {desktop && <button onClick={() => run('about')}>About Threadmark and third-party licenses…</button>}
   </dialog>
 }
