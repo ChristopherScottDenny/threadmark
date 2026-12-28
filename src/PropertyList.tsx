@@ -11,11 +11,12 @@ export function propertyColor(field: keyof typeof defaults, item: string) {
 interface Props {
   field: keyof typeof defaults
   label: string
+  locked?: Set<string>
   items: string[]
   update: (items: string[]) => void
 }
 
-export function PropertyList({ field, label, items, update }: Props) {
+export function PropertyList({ field, label, items, locked, update }: Props) {
   const id = useId()
   const [draft, setDraft] = useState('')
   const [choices, setChoices] = useState<Record<string, string>>({})
@@ -38,9 +39,14 @@ export function PropertyList({ field, label, items, update }: Props) {
               {colors.map(name => <option key={name}>{name}</option>)}
             </select>
           </span>
-          <button type="button" aria-label={`Remove ${item}`} onClick={() => {
+          {locked?.has(item) ? <span role="img" aria-label={`Linked to ${item}`}
+            title="Remove the chapter links to unlock this entry">
+            <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="3" y="7" width="10" height="8" rx="2" /><path d="M5 7V4a3 3 0 0 1 6 0v3" />
+            </svg>
+          </span> : <button type="button" aria-label={`Remove ${item}`} onClick={() => {
             update(items.filter((_, i) => i !== index))
-          }}>×</button>
+          }}>×</button>}
         </span>
       })}
       <textarea id={id} rows={1} placeholder="Add with Enter or comma" value={draft}

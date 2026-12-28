@@ -1,3 +1,4 @@
+import { chapterCatalog } from './chapterLinks'
 import { isMap, isSeq, parseDocument } from 'yaml'
 import { FindBar } from './FindBar'
 import { Sidebar, useSidebar } from './Sidebar'
@@ -15,7 +16,7 @@ import { About } from './About'
 import { Settings, type ThemeChoice } from './Settings'
 import { DatabaseStatus } from './DatabaseStatus'
 import { InlineLinks } from './InlineLinks'
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { LinkCompletion, jumpToLink, useVaultLinks } from './VaultLinks'
 import type { Appearance, Backlink } from './types/vault'
 import { Focus, type HighlightMode } from './Focus'
@@ -61,8 +62,9 @@ export function App() {
     window.addEventListener(settingsChanged, refresh)
     return () => window.removeEventListener(settingsChanged, refresh)
   }, [])
-  const left = useFilePane(vault, replace, live)
-  const right = useFilePane(vault, replace, live)
+  const sheets = useMemo(() => chapterCatalog(vault?.files ?? []), [vault?.files])
+  const left = useFilePane(vault, replace, live, sheets)
+  const right = useFilePane(vault, replace, live, sheets)
   const [rightActive, setRightActive] = useState(false)
   const [swapped, setSwapped] = useState(false)
   const pane = rightActive ? right : left
@@ -248,14 +250,14 @@ export function App() {
     if (changed) saveDraft()
   }, [saveDraft])
   // Navigation locks the editor. Background writes leave the live selection alone.
-  const transition = useCallback(async (next: () => void | Promise<void>, background = false) => {
+  const transition = useCallback(async (next: () => void | Promise<void>, background = false, explicit = false) => {
     if (operation.current) return
     operation.current = true
     const setSaving = background ? setAutosaving : setBusy
     flushSync(() => setSaving(true))
     try {
-      await left.save()
-      await right.save()
+      await left.save(explicit && !rightActive)
+      await right.save(explicit && rightActive)
       setError('')
       await next()
     } catch (reason) {
@@ -264,7 +266,7 @@ export function App() {
       operation.current = false
       setSaving(false)
     }
-  }, [left.save, right.save])
+  }, [left.save, right.save, rightActive])
 
   useEffect(() => {
     if (!current || !dirty || busy || error || modal === 'diff') return
@@ -535,7 +537,7 @@ export function App() {
         return transition(async () => enterVault(await invoke<VaultSnapshot>('quick_start')))
       case 'files': return transition(vault ? () => { setPickerError(''); setModal('files') } : openVault)
       case 'save':
-        if (current) return transition(() => {})
+        if (current) return transition(() => {}, false, true)
         if (!desktop) saveDraft()
         return
       default: active.current?.format(action)
@@ -851,7 +853,7 @@ export function App() {
               setEntityTarget(undefined)
               setError('')
               setModal('entity')
-            }} settings={() => run('model')} />} draft={metadata} busy={busy}
+            }} settings={() => run('model')} />} draft={pane.linked.added ?? metadata} locked={pane.linked.locked} busy={busy}
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>

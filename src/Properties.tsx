@@ -23,13 +23,14 @@ interface Props {
   entities: EditorEntity[]
   files: VaultFile[]
   file: VaultFile
+  locked: Record<'characters' | 'places', Set<string>>
   draft: Document | null
   update: (value: Document | null) => void
   close: () => void
   busy: boolean
 }
 
-export function Properties({ wpm = 240, entities, files, editor, markers, tab, open, switchTab, results, file, draft, update, close, busy }: Props) {
+export function Properties({ wpm = 240, entities, files, editor, markers, tab, open, switchTab, results, file, draft, locked, update, close, busy }: Props) {
   const doc = useFrontmatter(file.frontmatter, draft)
   const chapter = file.path.startsWith('Chapters/')
   const first = useMemo(() => {
@@ -49,7 +50,7 @@ export function Properties({ wpm = 240, entities, files, editor, markers, tab, o
   function list(label: string, key: 'characters' | 'places' | 'tags') {
     const node = doc.get(key)
     const items = isSeq(node) ? node.items.map((_, i) => String(node.get(i))) : node == null ? [] : [String(node)]
-    return <PropertyList field={key} label={label} items={items}
+    return <PropertyList locked={key === 'tags' ? undefined : locked[key]} field={key} label={label} items={items}
       update={values => { if (values.length || doc.has(key)) change([key], values.length ? values : undefined) }} />
   }
 
