@@ -84,8 +84,10 @@ fn append(
         let list = serde_json::to_string(&aliases).map_err(|e| e.to_string())?;
         format!("\naliases: {list}")
     };
+    let body = super::templates::render(&vault.root, kind, name)?;
     let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
     writeln!(tmp, "---\ntitle: {title}\ntype: {kind}{aliases}\n---").map_err(|e| e.to_string())?;
+    tmp.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
     let destination = vault.root.join(&path);
     tmp.persist_noclobber(&destination)
         .map_err(|e| e.to_string())?;

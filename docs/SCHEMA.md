@@ -16,6 +16,10 @@ my-novel/
 │       └── blackwood-harbor.md
 └── .threadmark/
     ├── config.json            # Portable desktop vault metadata
+    ├── templates/             # Optional Markdown sheet bodies
+    │   ├── person.md
+    │   ├── place.md
+    │   └── object.md
     ├── dictionary.txt         # Optional, explicitly staged by CLI snapshots
     └── index.sqlite           # Rebuildable SQLite read-cache
 ```
@@ -162,6 +166,16 @@ threadmark goal set my-novel --chapter 01-the-arrival.md --words 3000 --seconds 
 threadmark goal show my-novel --json
 threadmark goal clear my-novel --chapter 01-the-arrival.md
 ```
+
+### Sheet templates
+
+The desktop editor reads `.threadmark/templates/person.md`, `place.md` or
+`object.md` when creating the corresponding sheet. A missing file selects
+the built-in template. An empty file explicitly selects a blank body.
+These UTF-8 Markdown files contain only body content. The editor replaces
+each literal `{{name}}` with the canonical name and prepends generated YAML
+frontmatter. Templates are included in vault revisions and excluded from
+the Story Bible index. Changing a template never rewrites existing sheets.
 
 ### Entity Sheet
 

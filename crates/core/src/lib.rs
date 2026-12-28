@@ -250,11 +250,17 @@ pub fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
     };
 
     const PORTABLE: &[u8] = b"!/.threadmark/\n/.threadmark/*\n!/.threadmark/config.json\n";
+    const TEMPLATES: &[u8] = b"!/.threadmark/templates/\n/.threadmark/templates/*\n\
+        !/.threadmark/templates/person.md\n!/.threadmark/templates/place.md\n!/.threadmark/templates/object.md\n";
     let portable = root
         .join(".threadmark/config.json")
         .symlink_metadata()
         .is_ok_and(|m| m.is_file());
-    if existing.ends_with(PORTABLE) || (!portable && has_cache_ignore_rule(&existing)) {
+    if existing
+        .strip_suffix(TEMPLATES)
+        .is_some_and(|prefix| prefix.ends_with(PORTABLE))
+        || (!portable && (has_cache_ignore_rule(&existing) || existing.ends_with(PORTABLE)))
+    {
         return Ok(());
     }
 
@@ -266,7 +272,10 @@ pub fn ensure_cache_is_ignored(root: &std::path::Path) -> error::Result<()> {
         file.write_all(b"\n")?;
     }
     if portable {
-        file.write_all(PORTABLE)?;
+        if !existing.ends_with(PORTABLE) {
+            file.write_all(PORTABLE)?;
+        }
+        file.write_all(TEMPLATES)?;
     } else {
         file.write_all(IGNORE_RULE)?;
         file.write_all(b"\n")?;

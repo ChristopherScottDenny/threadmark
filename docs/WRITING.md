@@ -481,8 +481,8 @@ Threadmark uses your Git identity, falling back to
 `Threadmark Writer <writer@threadmark.local>` if unavailable.
 
 The desktop revision includes Markdown files directly under `Chapters/`,
-`StoryBible/Characters/`, `StoryBible/Places/`, and `StoryBible/Items/`, plus `book.yaml` and
-`.threadmark/config.json`.
+`StoryBible/Characters/`, `StoryBible/Places/`, and `StoryBible/Items/`, plus `book.yaml`,
+`.threadmark/config.json` and saved Story Bible templates.
 It excludes the cache and unrelated files. No push occurs.
 Finish staged or conflicting changes in Git before saving a revision.
 Use **Refresh** if files changed while you were writing the description.
@@ -562,6 +562,26 @@ For example, linking the alias Elena to Elena Rostova inserts
   under `StoryBible/Characters/` or `StoryBible/Places/`.
 - Undo and redo apply to the link in one step. Undo keeps a newly created
   sheet in the vault.
+
+### Customize Story Bible templates
+
+Open a vault and choose **Settings → Story Bible templates**. You can also
+choose **Edit templates** while creating a sheet. Your name and aliases
+stay in the creation dialog.
+
+1. Choose **Character**, **Place** or **Item**. Each type has a separate
+   template for this vault.
+2. Edit the Markdown body. For example, add `## Who owns {{name}}?` to
+   the item template. When you create Silver Compass, the heading becomes
+   **Who owns Silver Compass?** Threadmark supplies the title, type and
+   aliases in the YAML header.
+3. Choose **Preview** to see the result with a sample name or the name
+   you entered. Switch types to edit more than one template.
+4. Choose **Save templates**. The changes apply to new sheets only.
+   Existing sheets stay as written.
+
+Save an empty template to start with a blank body. Choose **Restore default**
+and save to bring back the built-in sections for the selected type.
 
 ### Create and link an item
 

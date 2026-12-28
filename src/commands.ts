@@ -56,6 +56,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   for (let i = 1; i <= 3; i++) format.push([String(i), 'Heading '+i, mod+alt+i])
 
   const settings: Entry[] = [['settings', 'Settings…']]
+  if (hasVault) settings.push(['templates', 'Story Bible templates…'])
   if (desktop) settings.push(['model', 'Entity model settings…'])
   const edit: Entry[] = [['undo', 'Undo', mod+'Z'], ['redo', 'Redo', mod+shift+'Z']]
   const help: Entry[] = [['guide', 'Writer’s Guide'], ['help', 'Show keyboard shortcuts']]

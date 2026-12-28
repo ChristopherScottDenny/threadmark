@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { SheetTemplates } from './SheetTemplates'
+import type { SheetKind } from './types/vault'
 import { FileIcon } from './FileIcon'
 
 const actions = [
@@ -13,8 +16,9 @@ export function SheetFields({ field, fromLink, initial, busy, linking, create }:
   initial: string
   busy: boolean
   linking: boolean
-  create: (name: string, kind: 'person' | 'place' | 'object', aliases: string[]) => void
+  create: (name: string, kind: SheetKind, aliases: string[]) => void
 }) {
+  const [editing, setEditing] = useState(false)
   const [name, setName] = useState(initial)
   const [aliases, setAliases] = useState('')
   const fixedName = fromLink && !linking && !field
@@ -35,6 +39,10 @@ export function SheetFields({ field, fromLink, initial, busy, linking, create }:
           <FileIcon kind={icon} />{label}
         </button>)}
     </div>
+    <div className="template-shortcut">
+      <button disabled={busy} onClick={() => setEditing(true)}>Edit templates…</button>
+    </div>
+    {editing && createPortal(<SheetTemplates initial={field?.only} name={title} close={() => setEditing(false)} />, document.body)}
     <p className="sheet-note">Creating a sheet saves pending edits. {field
       ? 'The link goes into the current field. Cancelling the form keeps the sheet.'
       : linking

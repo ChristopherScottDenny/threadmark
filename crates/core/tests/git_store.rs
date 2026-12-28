@@ -238,3 +238,41 @@ fn writer_revisions_are_local_scoped_and_checked() -> Result<(), Box<dyn std::er
     assert!(git.preview_revision().is_err());
     Ok(())
 }
+
+#[test]
+fn revisions_include_only_the_three_known_template_paths() {
+    let temp = TestDir::new();
+    let root = temp.path().join("vault");
+    let store = GitStore::open(&root).expect("initialize repository");
+    configure_identity(&root);
+    fs::create_dir_all(root.join(".threadmark/templates")).expect("templates");
+    fs::write(root.join(".threadmark/config.json"), "{}").expect("config");
+    threadmark_core::ensure_cache_is_ignored(&root).expect("ignore cache");
+    let templates = [
+        ".threadmark/templates/person.md",
+        ".threadmark/templates/place.md",
+        ".threadmark/templates/object.md",
+    ];
+    for path in templates {
+        fs::write(root.join(path), "# {{name}}").expect("write template");
+    }
+    fs::write(root.join(".threadmark/templates/private.md"), "skip").expect("private");
+    let preview = store.preview_revision().expect("preview");
+    for path in templates {
+        assert!(preview.files.iter().any(|file| file.path == path));
+    }
+    assert!(preview
+        .files
+        .iter()
+        .all(|file| !file.path.contains("private")));
+    let commit_id = store.snapshot("Save templates").expect("create snapshot");
+    let repository = Repository::open(&root).expect("open repository");
+    let commit = repository.find_commit(commit_id).expect("find snapshot");
+    let tree = commit.tree().expect("read snapshot tree");
+    for path in templates {
+        assert!(tree.get_path(Path::new(path)).is_ok());
+    }
+    assert!(tree
+        .get_path(Path::new(".threadmark/templates/private.md"))
+        .is_err());
+}

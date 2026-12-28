@@ -396,7 +396,7 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await page.keyboard.press('ControlOrMeta+z')
   await expect(panel.getByText('New beat')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+z')
-  await page.getByText('Story Bible').click()
+  await page.locator('#explorer').getByText('Story Bible').click()
   await page.locator('#explorer').getByText('Ada').click()
   await expect(panel.getByLabel('Aliases')).toBeVisible()
   await expect(panel.getByLabel('ID', {exact: true})).toHaveCount(0)
@@ -919,7 +919,7 @@ test('chapter status and custom properties save with their YAML types', async ({
 test('Story Bible summary and custom links keep indexed first appearance out of YAML until overridden', async ({page}) => {
   await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
   await openWithExplorer(page)
-  await page.getByText('Story Bible').click()
+  await page.locator('#explorer').getByText('Story Bible').click()
   await page.locator('#explorer').getByText('Ada').click()
   await page.locator('#toggle-properties').click()
   const panel = page.locator('#properties')

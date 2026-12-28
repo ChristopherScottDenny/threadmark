@@ -141,6 +141,67 @@ test.describe('vault tools', () => {
     await expect(page.locator('#preview .ProseMirror')).toBeFocused()
   })
 
+  test('edit templates across types, preview, save and restore defaults in a vault', async ({ page }) => {
+    await page.evaluate(() => {
+      const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+      const original = bridge.invoke
+      const saved = new Map<string, string>()
+      bridge.invoke = async (command: string, args: { kind: string, body: string, expected: string | null }) => {
+        if (!['sheet_template', 'save_sheet_template'].includes(command)) return original(command, args)
+        const { kind, body, expected } = args
+        if (command === 'save_sheet_template') {
+          if (expected !== (saved.get(kind) ?? null)) throw 'Template conflict'
+          saved.set(kind, body)
+        }
+        return { default_body: '# {{name}}\n\n## ' + kind, custom_body: saved.get(kind) ?? null }
+      }
+    })
+    const dialog = page.getByRole('dialog', { name: 'Story Bible templates' })
+    const body = dialog.getByLabel('Markdown body')
+    await page.keyboard.press('ControlOrMeta+Shift+p')
+    await page.getByLabel('Search commands').fill('templates')
+    await page.keyboard.press('Enter')
+    await expect(body).toHaveValue(/## person/)
+    await body.fill('## Friends of {{name}}')
+    await dialog.getByRole('button', { name: 'Preview' }).click()
+    await expect(dialog.getByRole('heading', { name: 'Friends of Ada Lovelace' })).toBeVisible()
+    await dialog.getByText('Edit Markdown').click()
+    await dialog.getByText('Place', { exact: true }).click()
+    await body.fill('')
+    await dialog.getByText('Item', { exact: true }).click()
+    await body.fill('## Origin')
+    await dialog.getByText('Save templates').click()
+    await expect(dialog).toBeHidden()
+    await page.keyboard.type('[[Rose')
+    await page.getByRole('option', { name: 'Create “Rose”' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Link entity' })
+    await sheet.getByLabel('Aliases (one per line)').fill('Rosie')
+    await sheet.getByText('Edit templates…').click()
+    await expect(body).toHaveValue('## Friends of {{name}}')
+    await dialog.getByText('Place', { exact: true }).click()
+    await expect(body).toHaveValue('')
+    await dialog.getByText('Item', { exact: true }).click()
+    await expect(body).toHaveValue('## Origin')
+    await dialog.getByText('Restore default').click()
+    await expect(body).toHaveValue(/## object/)
+    await page.keyboard.press('Escape')
+    await expect(dialog.getByText('Keep editing')).toBeVisible()
+    await dialog.getByText('Keep editing').click()
+    await dialog.getByText('Save templates').click()
+    await expect(sheet.getByLabel('Canonical name')).toHaveValue('Rose')
+    await expect(sheet.getByLabel('Aliases (one per line)')).toHaveValue('Rosie')
+    await sheet.getByText('Create character').click()
+    await expect(page.locator('#preview .ProseMirror')).toHaveText('[[Rose]]')
+    await page.locator('#more').click()
+    await page.locator('#settings').click()
+    await page.locator('#preferences').getByText('Story Bible templates…').click()
+    await expect(body).toHaveValue('## Friends of {{name}}')
+    await dialog.getByText('Item', { exact: true }).click()
+    await expect(body).toHaveValue(/## object/)
+    await dialog.getByText('Done').click()
+    await expect(dialog).toBeHidden()
+  })
+
   test('Quick Open switches files during a pending index rebuild', async ({ page }) => {
     await page.evaluate(() => sessionStorage.setItem('holdRebuild', '1'))
     const db = page.locator('#db-status')
