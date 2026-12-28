@@ -107,7 +107,7 @@ Click the magnifying glass beside the vault name in Explorer, choose
 chapter number, filename, path or Story Bible alias. You can skip letters,
 so `mrng` finds `Morning`. For searches of four or more characters, Quick Open
 also accepts one typo in a title, such as `Mornign` for `Morning`. Exact and
-prefix matches appear first. Filter by **Chapters**, **Characters** or **Places**
+prefix matches appear first. Filter by **Chapters**, **Characters**, **Places** or **Items**
 to narrow the list. If multiple files share a title, their relative paths appear
 below their names. Hover over any result to see its file path.
 
@@ -331,7 +331,7 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/scene` | Insert a `***` scene break with optional goal, POV and location. |
 | `/note` | Add an editorial reminder. Click it to edit. |
 | `/epigraph` | Insert a Markdown quote with optional attribution. |
-| `/character`, `/location`, `/link` | Find indexed people, places or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
+| `/character`, `/location`, `/item`, `/link` | Find indexed people, places, items or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
 | `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
 | `/export` | Preview the planned export controls. This placeholder writes no files. |
@@ -466,7 +466,7 @@ Threadmark uses your Git identity, falling back to
 `Threadmark Writer <writer@threadmark.local>` if unavailable.
 
 The desktop revision includes Markdown files directly under `Chapters/`,
-`StoryBible/Characters/`, and `StoryBible/Places/`, plus `book.yaml` and
+`StoryBible/Characters/`, `StoryBible/Places/`, and `StoryBible/Items/`, plus `book.yaml` and
 `.threadmark/config.json`.
 It excludes the cache and unrelated files. No push occurs.
 Finish staged or conflicting changes in Git before saving a revision.
@@ -547,6 +547,17 @@ For example, linking the alias Elena to Elena Rostova inserts
   under `StoryBible/Characters/` or `StoryBible/Places/`.
 - Undo and redo apply to the link in one step. Undo keeps a newly created
   sheet in the vault.
+
+### Create and link an item
+
+Type `[[Silver Compass` in the editor, choose **Create “Silver Compass”**,
+add any aliases, and choose **Create item**. For an existing unresolved
+wikilink, right-click the link and choose **Create sheet…** and **Create item**.
+Threadmark saves the sheet as `StoryBible/Items/Silver Compass.md`.
+
+Use `/item` to find a saved item by name or alias and insert its wikilink.
+The Story Bible lists items under **Items**. Only explicit wikilinks count
+as item appearances. Adding a sheet leaves automatic prose detection unchanged.
 
 ### Create a Story Bible sheet
 

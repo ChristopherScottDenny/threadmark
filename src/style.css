@@ -511,6 +511,7 @@ footer button:is(#file-status, #count):hover, .footer-panel button:hover { backg
 }
 .wiki-person { --reference-color: #9981ca }
 .wiki-place { --reference-color: #639c80 }
+.wiki-object { --reference-color: #bd904d }
 .wiki-organization { --reference-color: #6699ce }
 #root:not(:has(#focus-controls)) .wiki-reference:hover { background: #8882 }
 .milkdown .milkdown-toolbar button[data-toolbar-item^="story-"]:not(.active) { display: none }
@@ -1046,6 +1047,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .file-icon[data-kind=Chapters] { color: #336fbb }
 .file-icon[data-kind=Characters] { color: #8651b9 }
 .file-icon[data-kind=Places] { color: #247856 }
+.file-icon[data-kind=Items] { color: #96601b }
+.dark .file-icon[data-kind=Items] { color: #edc07f }
 .dark .file-icon[data-kind=Chapters] { color: #91bbf6 }
 .dark .file-icon[data-kind=Characters] { color: #c9a3f7 }
 .dark .file-icon[data-kind=Places] { color: #80d4ab }

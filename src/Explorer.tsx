@@ -63,7 +63,7 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
   const folder = (prefix: string) => sorted.filter(file => file.path.startsWith(prefix + '/'))
   const chapters = folder('Chapters')
   const bibleCount = folder('StoryBible').length
-  const groups = ['Characters', 'Places'].map(kind => ({
+  const groups = ['Characters', 'Places', 'Items'].map(kind => ({
     kind, items: folder('StoryBible/' + kind).filter(file => !search ||
       sheetNames(file).some(name => nameKey(name).includes(nameKey(search)))),
   }))
@@ -89,7 +89,7 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
         {items.map(row)}
       </details>)}
       {groups.every(group => !group.items.length) &&
-        <p className="tree-empty">{search ? 'No matching names or aliases.' : 'No characters or places yet.'}</p>}
+        <p className="tree-empty">{search ? 'No matching names or aliases.' : 'No characters, places or items yet.'}</p>}
     </details>}
   </>
 }

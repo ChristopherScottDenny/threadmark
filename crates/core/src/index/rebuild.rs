@@ -186,7 +186,9 @@ pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> 
         corrections: parse_corrections(content)?,
     };
     if input.corrections.is_empty()
-        && (path.starts_with("StoryBible/Characters/") || path.starts_with("StoryBible/Places/"))
+        && (path.starts_with("StoryBible/Characters/")
+            || path.starts_with("StoryBible/Places/")
+            || path.starts_with("StoryBible/Items/"))
     {
         let name = title.clone().unwrap_or_else(|| {
             Path::new(path)
@@ -204,7 +206,10 @@ pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> 
             .push(crate::corrections::EntityCorrection {
                 name,
                 aliases: fields.aliases.unwrap_or_default(),
-                kind: fields.entity_type,
+                kind: fields.entity_type.or_else(|| {
+                    path.starts_with("StoryBible/Items/")
+                        .then_some(crate::entity::EntityKind::Object)
+                }),
                 ..Default::default()
             });
     }

@@ -290,7 +290,9 @@ pub(super) fn catalog(files: &[VaultFile]) -> Vec<Entity> {
                 canonical_name: normalize_link(&name),
                 display_name: name,
                 kind: metadata.entity_type.unwrap_or(
-                    if file.path.starts_with("StoryBible/Places/") {
+                    if file.path.starts_with("StoryBible/Items/") {
+                        EntityKind::Object
+                    } else if file.path.starts_with("StoryBible/Places/") {
                         EntityKind::Place
                     } else {
                         EntityKind::Person
@@ -485,7 +487,10 @@ fn chapter_catalog(state: &VaultState, index: usize) -> Result<Vec<Entity>, Stri
     {
         return Err("Select a chapter first.".into());
     }
-    Ok(catalog(&vault.files))
+    Ok(catalog(&vault.files)
+        .into_iter()
+        .filter(|entity| entity.kind != EntityKind::Object)
+        .collect())
 }
 
 #[tauri::command]

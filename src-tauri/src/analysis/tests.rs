@@ -233,3 +233,20 @@ fn ner_preferences_validate_before_replacing_existing_settings(
     assert_eq!(fs::read_to_string(&file)?, "[invalid");
     Ok(())
 }
+
+#[test]
+fn item_sheets_stay_out_of_chapter_analysis() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    threadmark_core::Vault::init(root)?;
+    std::fs::write(root.join("Chapters/a.md"), "Compass")?;
+    std::fs::write(
+        root.join("StoryBible/Items/Compass.md"),
+        "---\ntype: object\n---",
+    )?;
+    let vault = crate::read_vault(root)?;
+    assert_eq!(catalog(&vault.files)[0].kind, EntityKind::Object);
+    let state = std::sync::Arc::new(std::sync::Mutex::new(Some(vault)));
+    assert!(chapter_catalog(&state, 0)?.is_empty());
+    Ok(())
+}

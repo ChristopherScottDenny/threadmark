@@ -33,7 +33,7 @@ cargo install --path crates/cli --locked
 threadmark init my-novel
 ```
 
-Creates `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, `.threadmark/` and a `.gitignore` entry for the cache. Re-running is safe and preserves existing files.
+Creates `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, `StoryBible/Items/`, `.threadmark/` and a `.gitignore` entry for the cache. Re-running is safe and preserves existing files.
 
 Add `--with-example-chapter` to create `Chapters/chapter-001.md` if missing.
 See the [writer’s guide](https://christopherscottdenny.github.io/threadmark/writing/)

@@ -5,7 +5,7 @@ export function SheetFields({ fromLink, initial, busy, linking, create }: {
   initial: string
   busy: boolean
   linking: boolean
-  create: (name: string, kind: 'person' | 'place', aliases: string[]) => void
+  create: (name: string, kind: 'person' | 'place' | 'object', aliases: string[]) => void
 }) {
   const [name, setName] = useState(initial)
   const [aliases, setAliases] = useState('')
@@ -16,12 +16,13 @@ export function SheetFields({ fromLink, initial, busy, linking, create }: {
       ? 'The link keeps your wording. Undo removes the link and keeps the sheet.'
       : fromLink ? 'The existing wikilink stays unchanged.' : 'The chapter text stays unchanged.'}</p>
     <label>Canonical name
-      <input readOnly={fromLink} disabled={busy} value={name} onChange={event => setName(event.target.value)} />
+      <input readOnly={fromLink && !linking} disabled={busy} value={name} onChange={event => setName(event.target.value)} />
     </label>
     <label>Aliases (one per line)
       <textarea disabled={busy} rows={3} value={aliases} onChange={event => setAliases(event.target.value)} />
     </label>
     <button disabled={busy || !title} onClick={() => create(title, 'person', values)}>Create character</button>
     <button disabled={busy || !title} onClick={() => create(title, 'place', values)}>Create place</button>
+    {fromLink && <button disabled={busy || !title} onClick={() => create(title, 'object', values)}>Create item</button>}
   </>
 }

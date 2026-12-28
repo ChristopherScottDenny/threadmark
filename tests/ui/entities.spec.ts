@@ -310,8 +310,8 @@ async function liveNames(page: import('@playwright/test').Page) {
     bridge.invoke = async (command: string, args: { paragraphs: string[], name: string, kind: string }) => {
       if (command === 'create_sheet') {
         Reflect.set(window, 'createdSheet', [args.name, args.kind])
-        return { path: 'StoryBible/Places/' + args.name + '.md', navigation: { title: args.name },
-          words: 0, frontmatter: 'type: place', body: '' }
+        return { path: 'StoryBible/' + (args.kind === 'object' ? 'Items/' : 'Places/') + args.name + '.md', navigation: { title: args.name },
+          words: 0, frontmatter: 'type: ' + args.kind, body: '' }
       }
       if (command !== 'analyze_paragraphs') return original(command, args)
       return { gliner: false, warning: null, paragraphs: args.paragraphs.map(text =>
@@ -599,6 +599,16 @@ test('default live analysis reports progress with the inspector closed and opens
   await status.click()
   await expect(page.locator('#entities')).toBeVisible()
   await expect(page.locator('#entities')).toContainText('Analysis up to date')
+})
+
+test('manual wikilinks can create item sheets', async ({ page }) => {
+  const editor = await liveNames(page)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Take [[Compass')
+  await page.getByRole('option', { name: 'Create “Compass”' }).click()
+  await page.getByRole('button', { name: 'Create item' }).click()
+  await expect(editor.locator('.wiki-object')).toHaveText('Compass')
+  expect(await page.evaluate(() => Reflect.get(window, 'createdSheet'))).toEqual(['Compass', 'object'])
 })
 
 test('wikilink picker creates a sheet only on confirmation and replaces the typed range', async ({ page }) => {

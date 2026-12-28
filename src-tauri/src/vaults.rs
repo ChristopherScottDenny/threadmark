@@ -22,6 +22,7 @@ pub(super) fn validate(root: &Path) -> Result<(), String> {
         "StoryBible",
         "StoryBible/Characters",
         "StoryBible/Places",
+        "StoryBible/Items",
         ".threadmark",
         ".threadmark/config.json",
         ".gitignore",
@@ -308,9 +309,14 @@ fn manage(last: &LastVault, action: Action) -> io::Result<Registry> {
     }
     for item in &mut registry.recent {
         item.unavailable = validate(&item.path).is_err()
-            || !["Chapters", "StoryBible/Characters", "StoryBible/Places"]
-                .iter()
-                .any(|dir| item.path.join(dir).is_dir());
+            || ![
+                "Chapters",
+                "StoryBible/Characters",
+                "StoryBible/Places",
+                "StoryBible/Items",
+            ]
+            .iter()
+            .any(|dir| item.path.join(dir).is_dir());
     }
     Ok(registry)
 }

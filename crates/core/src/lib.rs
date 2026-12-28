@@ -169,6 +169,7 @@ impl Vault {
             "Chapters",
             "StoryBible/Characters",
             "StoryBible/Places",
+            "StoryBible/Items",
             ".threadmark",
         ] {
             fs::create_dir_all(root.join(directory))?;

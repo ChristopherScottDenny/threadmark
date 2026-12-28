@@ -1,6 +1,11 @@
 import { parseDocument, isSeq, type Document } from 'yaml'
 import type { VaultFile } from './types/vault'
 
+export function sheetKind(file: VaultFile) {
+  if (file.path.startsWith('StoryBible/Items/')) return 'object'
+  return file.path.startsWith('StoryBible/Places/') ? 'place' : 'person'
+}
+
 export const nameKey = (name: string) => name.normalize().trim().replace(/\s+/g, ' ').toLowerCase()
 
 export function sheetNames(file: VaultFile, doc: Document = parseDocument(file.frontmatter ?? '')) {
