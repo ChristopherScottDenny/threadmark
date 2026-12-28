@@ -1,4 +1,4 @@
-import { SearchInput } from './SearchInput'
+import { SearchInput, type QueryEditor } from './SearchInput'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { TextSelection } from '@milkdown/kit/prose/state'
@@ -103,24 +103,40 @@ function Group({ file, passages, go }: { file: VaultFile, passages: Passage[], g
   const [limit, setLimit] = useState(30)
   const count = passages.reduce((total, p) => total + p.ranges.length, 0)
   if (!count) return <button className="file-match" title={file.path} onClick={() => go(file)}>{title(file)}</button>
-  let seen = 0
+  // Keep manuscript order within each tier, including across paragraphs.
+  type Hit = { passage: Passage, range: [number, number], approximate: boolean }
+  const exact: Hit[] = []
+  const fuzzy: Hit[] = []
+  for (const passage of passages) {
+    let next = 0
+    for (const [i, range] of passage.ranges.entries()) {
+      const approximate = passage.approximate[next] === i
+      if (approximate) next++
+      const bucket = approximate ? fuzzy : exact
+      if (bucket.length < limit) bucket.push({ passage, range, approximate })
+      if (exact.length === limit) break
+    }
+    if (exact.length === limit) break
+  }
+  const hits = [...exact, ...fuzzy.slice(0, limit - exact.length)]
   return <details open>
     <summary title={file.path}>{title(file)} <small>({count})</small></summary>
-    {passages.map(p => seen < limit && p.ranges.slice(0, limit - seen).map(range => {
+    {hits.map(({ passage: p, range, approximate }) => {
       const [a, b] = range
-      seen++
       return <button key={[p.ordinal, a, b].join('-')} className="passage"
         onClick={() => go(file, { path: file.path, passage: p, range })}>
+        {approximate && <small>Approximate · </small>}
         {a > 36 && '…'}{p.text.slice(Math.max(0, a - 36), a)}<mark>{p.text.slice(a, b)}</mark>
         {p.text.slice(b, b + 42)}{b + 42 < p.text.length && '…'}
       </button>
-    }))}
+    })}
     {count > limit && <button onClick={() => setLimit(limit + 30)}>Show more matches</button>}
   </details>
 }
 
 export function Search({ files, left, right, launch, go, refresh }: Props) {
   const input = useRef<HTMLInputElement>(null)
+  const editor = useRef<QueryEditor>(null)
   const results = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState('')
@@ -133,12 +149,12 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
     if (!launch) return
     if (launch.seed !== undefined) setQuery(launch.seed)
     input.current?.focus()
-    input.current?.select()
+    if (query) editor.current?.select()
   }, [launch])
   const live = useEffectEvent(() => [...draft(left), ...draft(right)])
   const active = !!launch
   useEffect(() => {
-    if (!query.trim()) return
+    if (!active || !query.trim()) return
     let stale = false
     setData(undefined)
     setError(undefined)
@@ -153,7 +169,7 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
       }
     }, 180)
     return () => { stale = true; clearTimeout(timer) }
-  }, [query, scope, whole, caseSensitive, fuzzy, files, refresh, left.editVersion, right.editVersion,
+  }, [active, query, scope, whole, caseSensitive, fuzzy, files, refresh, left.editVersion, right.editVersion,
     left.dirty, right.dirty, left.metadata, right.metadata])
   const index = useMemo(() => active ? suggestionIndex(files, [left, right]) : new Map(),
     [files, active, left.metadata, right.metadata])
@@ -181,7 +197,7 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
       if (i === 0 && e.key === 'ArrowUp') return input.current?.focus()
       hits[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + hits.length) % hits.length].focus()
     }}>
-    <SearchInput input={input} index={index} query={query} change={setQuery} />
+    <SearchInput editor={editor} input={input} index={index} query={query} change={setQuery} />
     <div className="search-options">
       <select value={scope} aria-label="Search scope" onChange={e => setScope(e.target.value)}>
         <option value="">Entire vault</option><option value="Chapters/">Manuscript</option>
@@ -202,11 +218,11 @@ export function Search({ files, left, right, launch, go, refresh }: Props) {
         </svg>
       </button>
     </div>
-    {!query.trim() ? <p>Search prose or combine filters, like <code>tag:Car AND “door slammed”</code>.</p>
+    {!query.trim() ? <p>Combine filters with AND, OR, NOT and parentheses. Try <code>tag:Car AND “door slammed”</code> or <code>pov:Rosa OR slamed~</code>.</p>
       : error ? <div role="alert">{error.message}
         {error.offset != null && <button onClick={() => {
           input.current?.focus()
-          input.current?.setSelectionRange(error.offset!, error.offset!)
+          editor.current?.select(error.offset!, error.offset!)
         }}>Go to error at position {error.offset + 1}</button>}
       </div> : <>
         <p role="status">{!data ? 'Searching…' : !groups.length ? 'No matches' :

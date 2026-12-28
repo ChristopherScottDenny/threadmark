@@ -984,7 +984,7 @@ fn search_ipc_filters_saved_and_live_chapters() -> Result<(), Box<dyn std::error
     let rows = search(json!([]))?;
     assert_eq!(
         rows,
-        json!([{"path":path,"passages":[{"ordinal":0,"text":"The door slammed.","ranges":[[4,16]]}]}])
+        json!([{"path":path,"passages":[{"ordinal":0,"text":"The door slammed.","ranges":[[4,16]],"approximate":[]}]}])
     );
     assert_eq!(
         search(json!([{"path":path,"body":"Quiet","frontmatter":"tags: [Car]"}]))?,

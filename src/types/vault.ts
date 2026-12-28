@@ -164,6 +164,7 @@ export interface Passage {
   ordinal: number
   text: string
   ranges: [number, number][]
+  approximate: number[]
 }
 
 export interface SearchFile {
