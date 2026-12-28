@@ -104,8 +104,11 @@ The full dependency reports are included in packaged desktop releases.
 Click the magnifying glass beside the vault name in Explorer, choose
 **File → Quick Open**, or press **Cmd/Ctrl+P**. Type part of a title,
 chapter number, filename, path or Story Bible alias. You can skip letters,
-so `mrng` finds `Morning`. Filter by **Chapters**, **Characters** or **Places**
-to narrow the list. Hover over a result to see its file path.
+so `mrng` finds `Morning`. For searches of four or more characters, Quick Open
+also accepts one typo in a title, such as `Mornign` for `Morning`. Exact and
+prefix matches appear first. Filter by **Chapters**, **Characters** or **Places**
+to narrow the list. If multiple files share a title, their relative paths appear
+below their names. Hover over any result to see its file path.
 
 Use ← and → to cycle through file types without clearing your search.
 Use ↑ and ↓ to highlight a file, Enter to open it, or Esc to cancel.
