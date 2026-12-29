@@ -6932,7 +6932,7 @@ dependencies = [
 
 [[package]]
 name = "threadmark-core"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "git2",
  "gline-rs",
@@ -6952,7 +6952,7 @@ dependencies = [
 
 [[package]]
 name = "threadmark-desktop"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "harper-core",
  "notify",
