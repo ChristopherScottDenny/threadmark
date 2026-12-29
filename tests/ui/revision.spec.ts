@@ -20,6 +20,7 @@ test.beforeEach(async ({ page }) => {
           saved = true
           return 2
         }
+        if (command === 'revision_status') return saved && !committed ? [{ path: 'Chapters/a.md', change: 'Edited' }] : []
         if (command === 'preview_revision') {
           if (args.initialize) initialized = true
           if (!initialized) return null
@@ -48,6 +49,9 @@ test.beforeEach(async ({ page }) => {
 
 test('save a local revision with a note, refresh stale changes and see clean history', async ({page}) => {
   await page.keyboard.type('New opening')
+  const marker = page.locator('#explorer [aria-label="Modified since last revision"]')
+  await expect(marker).toHaveCount(1)
+  await expect(page.locator('#file-status')).toHaveText('Saved')
   await page.locator('#more').click()
   await page.locator('#revision').click()
   const dialog = page.locator('#revision-dialog')
@@ -66,6 +70,7 @@ test('save a local revision with a note, refresh stale changes and see clean his
   await expect(dialog).toContainText('Revision saved')
   await expect(dialog).toContainText('123abcd')
   await dialog.getByText('Done').click()
+  await expect(marker).toHaveCount(0)
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.keyboard.type('commit')

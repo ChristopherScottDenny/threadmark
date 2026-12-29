@@ -6,7 +6,7 @@ import { mod } from './commands'
 import { nameKey, sheetNames } from './storySheets'
 import { refreshProofing } from './proofing'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import type { SheetKind, VaultFile, VaultSnapshot } from './types/vault'
+import type { RevisionFile, SheetKind, VaultFile, VaultSnapshot } from './types/vault'
 
 export function manuscriptWords(files: VaultFile[]) {
   return files.reduce((sum, file) => file.path.startsWith('Chapters/') ? sum + file.words : sum, 0)
@@ -40,6 +40,7 @@ function savedTitles(file: VaultFile) {
 }
 
 interface Props {
+  changes?: RevisionFile[]
   manuscript: {
     manage: (request: ManuscriptAction) => void
     open: (file: VaultFile, scene: number) => void
@@ -69,17 +70,20 @@ interface Props {
   select: (file: VaultFile) => void
 }
 
-function Tree({ manuscript, sheets, folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'manuscript' | 'sheets' | 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
+function Tree({ changes, manuscript, sheets, folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'changes' | 'manuscript' | 'sheets' | 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
   const [menu, setMenu] = useState<{ file: VaultFile, x: number, y: number, scene?: number, label?: string }>()
   const [expanded, setExpanded] = useState<string[]>([])
   const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
 
   function row(file: VaultFile) {
+    const change = changes?.find(item => item.path === file.path)?.change
+    const label = change === 'New' ? 'New since last revision' : 'Modified since last revision'
     return <button className="file-row" key={file.path} title={file.path} aria-current={active === file ? 'page' : undefined}
       onClick={() => select(file)}>
       <FileIcon kind={fileKind(file)} />
       <span>{title(file)}</span>
+      {change && <b className="revision-marker" data-change={change} role="img" aria-label={label} title={label}>{change === 'New' ? '+' : '●'}</b>}
       <small title={words(file.words)}>{file.words.toLocaleString()}</small>
     </button>
   }
@@ -198,7 +202,7 @@ function Tree({ manuscript, sheets, folder: section, vault, active, select, scen
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ manuscript, sheets, folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ changes, manuscript, sheets, folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const panelOpen = mode !== 'explorer'
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
@@ -247,7 +251,7 @@ export const Explorer = memo(function Explorer({ manuscript, sheets, folder, pan
     </div>
     {panel}
     <nav aria-label="Vault files" hidden={panelOpen}>
-      <Tree manuscript={manuscript} sheets={sheets} key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+      <Tree changes={changes} manuscript={manuscript} sheets={sheets} key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing
       <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
         localStorage.setItem('proofing', event.target.value)

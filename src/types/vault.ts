@@ -217,3 +217,10 @@ export type ManuscriptChange =
   | { action: 'delete_chapter', index: number }
   | { action: 'delete_scene', index: number, scene: number, title: string, fragment: string, remaining: string }
   | { action: 'restore', id: string, body: string | null }
+
+export interface TimelineEntry extends Revision {
+  note: string
+  time: number
+  tags: string[]
+  files: RevisionFile[]
+}

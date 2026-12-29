@@ -107,6 +107,10 @@ for (const view of ['hero', 'writing', 'story-bible', 'entities', 'history', 'da
                 { path: files[0].path, change: 'Edited' },
               ] }
               case 'revision_body': return files[0].body.replace('black bridge', 'black path')
+              case 'revision_timeline': return [
+                { id: 'cd824b1', summary: 'Tighten the dialogue', time: 1700000000, tags: [], files: [{ path: files[0].path, change: 'Edited' }] },
+                { id: '5a8c9f2', summary: 'Introduce Elias', time: 1699900000, tags: ['First draft'], files: [{ path: files[0].path, change: 'New' }] },
+              ]
               case 'file_history': return [
                 { id: 'cd824b1', summary: 'Tighten the dialogue' },
                 { id: '5a8c9f2', summary: 'Introduce Elias' },
