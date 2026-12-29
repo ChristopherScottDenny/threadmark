@@ -160,7 +160,41 @@ pub(super) async fn export_docx(
     state: tauri::State<'_, VaultState>,
     request: ExportRequest,
 ) -> Result<Option<String>, String> {
-    let name = vault_io(&state, |state| {
+    save(
+        &state,
+        request,
+        async |name| {
+            AsyncFileDialog::new()
+                .set_title("Export manuscript")
+                .add_filter("Word document", &["docx"])
+                .set_file_name(name)
+                .save_file()
+                .await
+                .map(|handle| handle.path().to_owned())
+        },
+        async |path| {
+            AsyncMessageDialog::new()
+                .set_title("Replace Word document?")
+                .set_description(format!(
+                    "Replace {}? The existing document will be overwritten.",
+                    path.display()
+                ))
+                .set_buttons(MessageButtons::YesNo)
+                .show()
+                .await
+                == MessageDialogResult::Yes
+        },
+    )
+    .await
+}
+
+async fn save(
+    state: &VaultState,
+    request: ExportRequest,
+    choose: impl AsyncFnOnce(String) -> Option<PathBuf>,
+    confirm: impl AsyncFnOnce(&Path) -> bool,
+) -> Result<Option<String>, String> {
+    let name = vault_io(state, |state| {
         let guard = state.lock().map_err(|_| "Vault unavailable")?;
         let vault = guard.as_ref().ok_or("Open a vault first.")?;
         vaults::validate(&vault.root)?;
@@ -174,32 +208,19 @@ pub(super) async fn export_docx(
         Ok(title.replace(|c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c), "_"))
     })
     .await?;
-    let Some(handle) = AsyncFileDialog::new()
-        .set_title("Export manuscript")
-        .add_filter("Word document", &["docx"])
-        .set_file_name(format!("{name}.docx"))
-        .save_file()
-        .await
-    else {
+    let Some(selected) = choose(format!("{name}.docx")).await else {
         return Ok(None);
     };
-    let path = destination(handle.path().to_owned())?;
-    let replace = path.try_exists().map_err(|e| e.to_string())?;
-    if replace
-        && AsyncMessageDialog::new()
-            .set_title("Replace Word document?")
-            .set_description(format!(
-                "Replace {}? The existing document will be overwritten.",
-                path.display()
-            ))
-            .set_buttons(MessageButtons::YesNo)
-            .show()
-            .await
-            != MessageDialogResult::Yes
-    {
+    let (path, replace) = vault_io(state, move |_| {
+        let path = destination(selected)?;
+        let replace = path.try_exists().map_err(|e| e.to_string())?;
+        Ok((path, replace))
+    })
+    .await?;
+    if replace && !confirm(&path).await {
         return Ok(None);
     }
-    vault_io(&state, move |state| {
+    vault_io(state, move |state| {
         let bytes = render(state, request)?;
         write(&path, &bytes, replace).map_err(|e| {
             format!(
@@ -277,6 +298,61 @@ mod tests {
             std::os::unix::fs::symlink(source, &link)?;
             assert!(destination(link).is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn save_dialog_decisions_and_retry() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        fs::create_dir(root.join("Chapters"))?;
+        let chapter = root.join("Chapters/one.md");
+        fs::write(&chapter, "Original")?;
+        fs::write(root.join("book.yaml"), "title: 'North / South'")?;
+        let state = VaultState::default();
+        *state.lock().expect("vault") = Some(crate::read_vault(root)?);
+        let request = || ExportRequest {
+            chapters: vec![Chapter {
+                path: "Chapters/one.md".into(),
+                body: Some("Live edit".into()),
+                frontmatter: None,
+            }],
+            entire: true,
+            preset: Preset::StandardManuscript,
+            title_page: false,
+            scene_separator: None,
+        };
+        let output = root.join("Novel.docx");
+        let run = |selected: Option<PathBuf>, decision: Option<bool>| {
+            tauri::async_runtime::block_on(save(
+                &state,
+                request(),
+                async |suggestion| {
+                    assert_eq!(suggestion, "North _ South.docx");
+                    selected
+                },
+                async |file| {
+                    assert_eq!(file, output);
+                    decision.expect("only confirm existing documents")
+                },
+            ))
+        };
+        assert_eq!(run(None, None)?, None);
+        assert!(!output.exists());
+        assert!(run(Some(root.join("missing/Novel")), None)
+            .unwrap_err()
+            .contains("writable"));
+        assert_eq!(
+            run(Some(root.join("Novel")), None)?,
+            Some(output.display().to_string())
+        );
+        assert!(fs::read(&output)?.starts_with(b"PK"));
+        fs::write(&output, "Previous")?;
+        assert_eq!(run(Some(output.clone()), Some(false))?, None);
+        assert_eq!(fs::read_to_string(&output)?, "Previous");
+        assert!(run(Some(output.clone()), Some(true))?.is_some());
+        assert!(fs::read(&output)?.starts_with(b"PK"));
+        assert_eq!(fs::read_to_string(chapter)?, "Original");
         Ok(())
     }
 }
