@@ -1349,3 +1349,26 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #export-dialog button[type=submit] { background: #246253; color: white }
 #export-dialog [role=alert] { margin: 0; border-left: 3px solid #c67244; padding-left: 10px }
 #export-dialog button:disabled { opacity: .5; cursor: default }
+
+#explorer .history-scope { display: flex; background: #8881; padding: 3px; border-radius: 9px; margin: 8px 0 }
+#explorer .history-scope button { flex: 1; text-align: center; border-radius: 7px }
+#explorer .history-scope [aria-pressed=true] { background: #58948833; font-weight: 600 }
+.file-history label { display: flex; align-items: center; gap: 6px; margin: 8px 0 }
+.timeline-row { position: relative; border-left: 1px solid #8885; padding-left: 10px; margin-left: 6px }
+.timeline-row::before { content: ""; position: absolute; left: -4px; top: 14px; width: 7px; height: 7px; border-radius: 50%; background: #888 }
+.timeline-row[data-tagged=true]::before { border-radius: 1px; transform: rotate(45deg); background: #388575 }
+.timeline-row small { display: block; margin-top: 4px; opacity: .76 }
+.timeline-row > button:first-child { max-width: calc(100% - 25px); overflow-wrap: anywhere }
+#explorer .timeline-row > button:nth-child(2) { width: 26px; position: absolute; right: 0; top: 0 }
+#explorer button .milestone { white-space: normal; display: inline-block; border-radius: 5px; background: #5894882b; margin: 5px 4px 0 0; padding: 2px 6px; font-size: 12px }
+.revision-details { border-radius: 6px; background: #8881; padding: 8px; overflow-wrap: anywhere }
+.revision-details p { white-space: pre-wrap }
+.revision-marker { color: #b37315; font-size: 11px }
+.revision-marker[data-change=New] { color: #398975; font-size: 16px }
+.revision-patch { width: min(85vw, 900px); overflow-wrap: anywhere }
+#explorer .revision-patch button, #explorer #revision-dialog button { display: inline-block; width: auto; padding: 8px 12px; background: #8882 }
+.revision-patch button { float: right }
+.revision-patch pre { white-space: pre-wrap; max-height: 65vh; overflow: auto; line-height: 1.65 }
+.revision-patch pre span { display: block }
+.revision-patch [data-prefix="+"] { background: #48997730 }
+.revision-patch [data-prefix="-"] { background: #ca57482b }

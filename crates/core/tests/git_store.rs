@@ -170,14 +170,14 @@ fn file_history_skips_unrelated_snapshots_and_reads_exact_versions(
     fs::write(root.join(path), "First")?;
     let first = git.snapshot("First")?;
     fs::write(root.join(path), "Second")?;
-    git.snapshot("Second")?;
+    let second = git.snapshot("Second")?;
     fs::write(root.join("other.md"), "Changed")?;
     let latest = git.snapshot("Latest")?;
     let store = GitStore::open_existing(root)?;
     assert_eq!(
         store.file_history(path)?,
         vec![
-            (latest.to_string(), "Latest".into()),
+            (second.to_string(), "Second".into()),
             (first.to_string(), "First".into())
         ]
     );
@@ -275,4 +275,83 @@ fn revisions_include_only_the_three_known_template_paths() {
     assert!(tree
         .get_path(Path::new(".threadmark/templates/private.md"))
         .is_err());
+}
+
+#[test]
+fn timeline_tags_and_patches_leave_work_in_place() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TestDir::new();
+    let root = tmp.path();
+    let git = GitStore::open(root)?;
+    configure_identity(root);
+    assert!(git.timeline(None, None, false)?.is_empty());
+    fs::create_dir(root.join("Chapters"))?;
+    let path = "Chapters/one.md";
+    fs::write(root.join(path), "Before\n")?;
+    fs::write(root.join("other.txt"), "Private")?;
+    let status = git.revision_status()?;
+    assert_eq!(status.len(), 1);
+    assert_eq!(status[0].change, "New");
+    let first = git.save_revision(&git.preview_revision()?.token, "Start\n\nDraft note")?;
+    assert!(git.revision_status()?.is_empty());
+    fs::write(root.join(path), "After\n")?;
+    assert_eq!(git.revision_status()?[0].change, "Edited");
+    let second = git.save_revision(&git.preview_revision()?.token, "Edit")?;
+    fs::remove_file(root.join(path))?;
+    assert_eq!(git.revision_status()?[0].change, "Removed");
+    let last = git.save_revision(&git.preview_revision()?.token, "Remove")?;
+    fs::write(root.join(path), "Uncommitted")?;
+    let repo = Repository::open(root)?;
+    repo.tag_lightweight("external", repo.find_commit(first)?.as_object(), false)?;
+    git.mark_milestone(&first.to_string(), "Beta Copy")?;
+    assert!(git.mark_milestone(&last.to_string(), "Beta Copy").is_err());
+    assert!(git.mark_milestone(&last.to_string(), "Beta-Copy").is_err());
+    let git = GitStore::open_existing(root)?;
+    let tags = git.timeline(None, None, true)?;
+    assert_eq!(tags.len(), 1);
+    assert_eq!(tags[0].note, "Draft note");
+    assert!(tags[0].tags.contains(&"Beta Copy".into()));
+    assert!(tags[0].tags.contains(&"external".into()));
+    assert_eq!(
+        git.timeline(None, None, false)?[0].files[0].change,
+        "Removed"
+    );
+    assert_eq!(
+        git.timeline(None, Some(path), false)?[0].id,
+        second.to_string()
+    );
+    assert_eq!(
+        git.timeline(Some(&second.to_string()), None, false)?.len(),
+        1
+    );
+    for (id, change) in [(first, "+Before"), (second, "+After"), (last, "-After")] {
+        assert!(git.revision_patch(&id.to_string(), path)?.contains(change));
+    }
+    assert!(git.revision_patch(&first.to_string(), "other.txt").is_err());
+    assert_eq!(repo.head()?.target(), Some(last));
+    assert_eq!(fs::read_to_string(root.join(path))?, "Uncommitted");
+    Ok(())
+}
+
+#[test]
+fn timeline_pages_and_finds_milestones_beyond_the_first_page(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = TestDir::new();
+    let git = GitStore::open(tmp.path())?;
+    configure_identity(tmp.path());
+    fs::create_dir(tmp.path().join("Chapters"))?;
+    for i in 0..32 {
+        fs::write(tmp.path().join("Chapters/scene.md"), i.to_string())?;
+        let id = git.save_revision(&git.preview_revision()?.token, &format!("Draft {i}"))?;
+        if i == 0 {
+            git.mark_milestone(&id.to_string(), "Early draft")?;
+        }
+    }
+    let page = git.timeline(None, None, false)?;
+    assert_eq!(page.len(), 30);
+    assert_eq!(page[0].summary, "Draft 31");
+    let next = git.timeline(Some(&page[29].id), None, false)?;
+    assert_eq!(next.len(), 2);
+    assert_eq!(next[0].summary, "Draft 1");
+    assert_eq!(git.timeline(None, None, true)?[0].summary, "Draft 0");
+    Ok(())
 }

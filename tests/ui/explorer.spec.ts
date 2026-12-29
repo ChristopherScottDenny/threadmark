@@ -94,6 +94,17 @@ test.beforeEach(async ({ page }) => {
             || yaml.includes('beats:')) throw 'Invalid properties'
           return { ...files[3], body: args.body, frontmatter: yaml, navigation: { title: 'Sunrise', position: 2 } }
         }
+        if (command === 'revision_status') return sessionStorage.getItem('changes') ? [
+          { path: files[3].path, change: 'Edited' }, { path: files[0].path, change: 'New' }, { path: 'Chapters/old.md', change: 'Removed' },
+        ] : []
+        if (command === 'revision_timeline') {
+          const name = sessionStorage.getItem('milestone')
+          if (Reflect.get(args, 'tagged') && !name) return []
+          return [{ id: 'abc1236', summary: 'Full scene', note: 'Revised ending', time: 1700000000, tags: name ? [name] : [],
+            files: [{ path: files[3].path, change: 'Edited' }] }]
+        }
+        if (command === 'mark_milestone' && args.revision === 'abc1236') return sessionStorage.setItem('milestone', Reflect.get(args, 'name'))
+        if (command === 'revision_patch' && args.revision === 'abc1236') return '-Before\n+After'
         if (command === 'file_history') return args.index === 3
           ? [{ id: 'abc1234', summary: 'First light' }, { id: 'abc1235', summary: 'Earlier' }, { id: 'abc1236', summary: 'Full scene' }] : []
         if (command === 'revision_body') {
@@ -1174,4 +1185,30 @@ test('slash export supports keyboard selection, native cancellation and retry', 
   await page.evaluate(() => sessionStorage.setItem('exportOutcome','/Books/Novel.docx'))
   await dialog.getByText('Retry…').click()
   await expect(dialog.getByRole('status')).toContainText('/Books/Novel.docx')
+})
+
+test('whole vault shows pending changes, previews revisions and filters milestones without an open file', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('changes', 'yes'))
+  await openWithExplorer(page)
+  const sidebar = page.locator('#explorer')
+  await expect(sidebar.getByLabel('Modified since last revision')).toBeVisible()
+  await expect(sidebar.getByLabel('New since last revision')).toBeVisible()
+  await sidebar.getByRole('button', { name: 'History', exact: true }).click()
+  await sidebar.getByText('Whole vault').click()
+  await expect(sidebar).toContainText('3 changes since last revision')
+  const filter = sidebar.getByLabel('Milestones only')
+  await filter.check()
+  await expect(sidebar).toContainText('No milestones here')
+  await filter.uncheck()
+  await sidebar.getByText('Full scene').click()
+  await expect(sidebar).toContainText('Revised ending')
+  await sidebar.getByText('Edited · Chapters/d.md').click()
+  const patch = page.getByRole('dialog', { name: 'Revision comparison' })
+  await expect(patch).toContainText('+After')
+  await patch.getByText('Done').click()
+  await sidebar.getByText('Mark as milestone').click()
+  await page.getByLabel('Milestone name').fill('Beta Copy')
+  await page.getByText('Create milestone').click()
+  await filter.check()
+  await expect(sidebar).toContainText('Beta Copy')
 })
