@@ -200,3 +200,20 @@ export interface TrashedSheet {
   path: string
   name: string
 }
+
+export interface RemovedManuscript {
+  id: string
+  path: string
+  title: string
+  chapter_id: string | null
+  scene: number | null
+  after: string | null
+  deleted_at: number
+  fragment: string | null
+}
+
+export type ManuscriptChange =
+  | { action: 'insert', frontmatter: string, body: string, positions: { index: number, frontmatter: string }[] }
+  | { action: 'delete_chapter', index: number }
+  | { action: 'delete_scene', index: number, scene: number, title: string, fragment: string, remaining: string }
+  | { action: 'restore', id: string, body: string | null }

@@ -18,6 +18,7 @@ interface HeaderProps {
   jumpToScene: (index: number) => void
   scene: number
   sceneCount: number
+  sceneTitles: string[]
   files: VaultFile[]
   select: (file: VaultFile) => void
   explorer: boolean
@@ -79,7 +80,7 @@ function SidebarIcon({ right = false }) {
   </svg>
 }
 
-export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, explorer, properties, dark, busy, run }: HeaderProps) {
+export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, sceneTitles, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
   const actions = {
@@ -125,11 +126,11 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
             choose: () => item.path === file.path ? jumpToScene(0) : select(item),
           }))} /> :
         <strong id="document-title" title={file?.path}>{file ? title(file) : desktop ? 'Select a file' : 'Local draft'}</strong>}
-      {sceneCount > 1 && <>
+      {(sceneCount > 1 || sceneTitles[0]) && <>
         <span aria-hidden="true">›</span>
-        <Breadcrumb id="scene-title" label="Scenes" current={`Scene ${scene}`} busy={busy}
+        <Breadcrumb id="scene-title" label="Scenes" current={sceneTitles[scene - 1] || `Scene ${scene}`} busy={busy}
           options={() => Array.from({ length: sceneCount }, (_, i) => ({
-            key: String(i), label: `Scene ${i + 1}`, current: scene === i + 1, choose: () => jumpToScene(i),
+            key: String(i), label: sceneTitles[i] || `Scene ${i + 1}`, current: scene === i + 1, choose: () => jumpToScene(i),
           }))} />
       </>}
     </div>

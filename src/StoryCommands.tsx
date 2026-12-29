@@ -1,3 +1,4 @@
+import { readScene, sceneFields } from './scenes'
 import { useState } from 'react'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { TextSelection } from '@milkdown/kit/prose/state'
@@ -75,19 +76,6 @@ function Picker({ command, view, entities, close }: Props) {
   </Modal>
 }
 
-const sceneFields = ['Scene goal', 'POV', 'Location']
-
-function readScene(value: string) {
-  const parts = ['', '', '']
-  for (const section of value.split(/ \| (?=(?:Scene goal|POV|Location): )/)) {
-    const index = sceneFields.findIndex(field => section.startsWith(field + ': '))
-    // Preserve free-form scene comments written outside Threadmark.
-    if (index < 0 || parts[index]) return [value, '', '']
-    parts[index] = section.slice(sceneFields[index].length + 2)
-  }
-  return parts
-}
-
 export function StoryDialog(props: Props) {
   const { command, view, close, breakPos } = props
   if (command === 'link' || pickerKinds[command]) return <Picker {...props} />
@@ -138,7 +126,7 @@ export function StoryDialog(props: Props) {
         <button type="button" onClick={close}>Close</button>
       </> : <>
         {fields.map((field, i) => <label key={field}>{field}
-          <input name={field} data-story-links={scene ? (field === 'POV' ? 'person' : field === 'Location' ? 'place' : 'all') : undefined}
+          <input name={field} data-story-links={scene && field !== 'Title' ? (field === 'POV' ? 'person' : field === 'Location' ? 'place' : 'all') : undefined}
             defaultValue={scene ? initial[i] : undefined} autoFocus={!i} required={!scene && !i}
             pattern={scene ? '(?!.*--).*' : i === 0 ? '.*\\S.*' : undefined} title={scene ? 'Avoid double hyphens in scene details' : undefined} />
         </label>)}

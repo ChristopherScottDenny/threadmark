@@ -331,7 +331,7 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | Command | Result |
 | --- | --- |
 | `/beat` | Add a draggable beat with an optional note. |
-| `/scene` | Insert a `***` scene break with optional goal, POV and location. |
+| `/scene` | Insert a `***` scene break with optional title, goal, POV and location. |
 | `/note` | Add an editorial reminder. Click it to edit. |
 | `/epigraph` | Insert a Markdown quote with optional attribution. |
 | `/character`, `/location`, `/item`, `/link` | Find indexed people, places, items or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
@@ -381,6 +381,27 @@ last successful sync and any errors. **Rebuild Index** reads the saved
 Markdown files and replaces the disposable index. Save pending edits first
 if you want them included. Fix any reported invalid files before rebuilding.
 
+## Manage chapters and scenes
+
+Choose **+ New** beside **Chapters** to create a chapter. Expand a chapter
+to see its scenes or choose **+ Add scene** to append one. Right-click a
+chapter or scene, or select **•••** beside its name, to insert above or
+below, duplicate, rename or delete it. Choose **Edit scene details** to
+name a scene, including the opening scene. Unnamed scenes show their number.
+
+New chapters start as drafts. Duplicating a chapter copies its prose and
+properties into a new file with a separate ID. Renaming changes the title
+in its frontmatter and keeps the filename. Inserting a chapter updates
+positions as needed. Scene copies include their beats and editorial notes.
+
+Threadmark saves pending edits before a browser operation. **Delete…**
+shows word and annotation counts. Choose **Move to Trash** to confirm.
+Use **Chapters → Manuscript Trash → Restore** to recover a chapter or scene.
+Restore the chapter first if both were removed. If you edited the chapter
+after deleting a scene, the scene returns at its former number or at the
+end if there are fewer scenes. Otherwise the original chapter body returns.
+Trash and recovery copies stay in this vault and are excluded from Git revisions.
+
 ## Navigate scenes
 
 Each chapter holds its prose beneath optional YAML frontmatter. Press Enter
@@ -390,13 +411,13 @@ scenes under the open chapter. Selecting a scene moves the caret without
 saving or opening another file. Beat markers appear inline and do not add to the word count.
 
 1. Click the three stars at a scene break to edit the scene that follows.
-2. Fill in the **Scene goal**, **POV** (point of view), or **Location**.
+2. Fill in **Title**, **Scene goal**, **POV** (point of view), or **Location**.
    For example, give Mara a deadline for reaching the church.
 
    ![Scene details showing Mara Vale’s goal of reaching the church before the tide turns in Greyhaven](./screenshots/scene-details.webp)
 
 3. Choose **Save scene** to keep the details hidden behind the stars.
-   To remove the details without deleting the break, clear all three fields
+   To remove the details without deleting the break, clear all four fields
    and save. Press Escape to cancel.
 
 ## Book properties

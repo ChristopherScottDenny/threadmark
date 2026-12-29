@@ -1,3 +1,5 @@
+import type { ManuscriptAction } from './ManuscriptDialog'
+import { splitScenes } from './scenes'
 import { Modal } from './Modal'
 import { FileIcon, fileKind } from './FileIcon'
 import { mod } from './commands'
@@ -27,7 +29,22 @@ export function orderedFiles(files: VaultFile[]) {
     || a.path.localeCompare(b.path, undefined, { numeric: true }))
 }
 
+const outlines = new WeakMap<VaultFile, string[]>()
+function savedTitles(file: VaultFile) {
+  let labels = outlines.get(file)
+  if (!labels) {
+    labels = splitScenes(file.body).map(scene => scene.name)
+    outlines.set(file, labels)
+  }
+  return labels
+}
+
 interface Props {
+  manuscript: {
+    manage: (request: ManuscriptAction) => void
+    open: (file: VaultFile, scene: number) => void
+    titles: string[]
+  }
   sheets: {
     create: (kind?: SheetKind) => void
     beside: (file: VaultFile) => void
@@ -52,8 +69,9 @@ interface Props {
   select: (file: VaultFile) => void
 }
 
-function Tree({ sheets, folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'sheets' | 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
-  const [menu, setMenu] = useState<{ file: VaultFile, x: number, y: number }>()
+function Tree({ manuscript, sheets, folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'manuscript' | 'sheets' | 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
+  const [menu, setMenu] = useState<{ file: VaultFile, x: number, y: number, scene?: number, label?: string }>()
+  const [expanded, setExpanded] = useState<string[]>([])
   const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
 
@@ -66,18 +84,26 @@ function Tree({ sheets, folder: section, vault, active, select, scene, sceneCoun
     </button>
   }
 
-  function sheetRow(file: VaultFile) {
-    return <div className="sheet-row" key={file.path} onContextMenu={event => {
+  function actions(file: VaultFile, content: React.ReactNode, label = title(file), number?: number) {
+    return <div className="sheet-row" key={number ?? file.path} onContextMenu={event => {
       event.preventDefault()
-      setMenu({ file, x: event.clientX, y: event.clientY })
+      setMenu({ file, x: event.clientX, y: event.clientY, scene: number, label })
     }}>
-      {row(file)}
-      <button className="sheet-more" aria-label={`Actions for ${title(file)}`} onClick={event => {
+      {content}
+      <button className="sheet-more" aria-label={`Actions for ${label}`} onClick={event => {
+        event.preventDefault()
         const rect = event.currentTarget.getBoundingClientRect()
-        setMenu({ file, x: rect.left, y: rect.bottom })
+        setMenu({ file, x: rect.left, y: rect.bottom, scene: number, label })
       }}>•••</button>
     </div>
   }
+  function manage(operation: ManuscriptAction['operation']) {
+    setMenu(undefined)
+    manuscript.manage({ operation, path: menu?.file.path, scene: menu?.scene })
+  }
+  const isScene = menu?.scene !== undefined
+  const isChapter = menu?.file.path.startsWith('Chapters/')
+  const kind = isScene ? 'scene' : 'chapter'
   const sorted = orderedFiles(vault.files)
   const folder = (prefix: string) => sorted.filter(file => file.path.startsWith(prefix + '/'))
   const chapters = folder('Chapters')
@@ -88,18 +114,35 @@ function Tree({ sheets, folder: section, vault, active, select, scene, sceneCoun
       sheetNames(file).some(name => nameKey(name).includes(nameKey(search)))),
   }))
   return <>
-    {!!chapters.length && <details open={section !== 'bible'}>
-      <summary>Chapters<small>{chapters.length}</small></summary>
+    <details className="chapter-tree" open={section !== 'bible'}>
+      <summary>Chapters<small>{chapters.length}</small>
+        <button className="new-sheet" aria-label="New manuscript chapter" onClick={event => {
+          event.preventDefault()
+          event.currentTarget.closest('details')?.setAttribute('open', '')
+          manage('new')
+        }}>+ New</button>
+      </summary>
       {chapters.map(chapter => {
-        const inline = chapter === active && sceneCount > 1 ? sceneCount : 0
-        return inline ? <details className="scene-tree" key={chapter.path} open>
-          <summary aria-label={'Toggle ' + title(chapter)}>{row(chapter)}</summary>
-          {Array.from({ length: inline }, (_, i) =>
-            <button className="scene-row" key={i} aria-current={scene === i + 1 ? 'location' : undefined}
-              onClick={() => jumpToScene(i)}>Scene {i + 1}</button>)}
-        </details> : row(chapter)
+        const selected = chapter === active
+        const opened = expanded.includes(chapter.path)
+        const titles = selected ? manuscript.titles : opened ? savedTitles(chapter) : []
+        return <details className="scene-tree" key={chapter.path} open={selected || opened}
+          onToggle={event => {
+            const open = event.currentTarget.open
+            if (!selected && opened !== open) setExpanded(previous => open
+              ? [...previous, chapter.path] : previous.filter(path => path !== chapter.path))
+          }}>
+          <summary aria-label={'Toggle ' + title(chapter)}>{actions(chapter, row(chapter))}</summary>
+          {titles.map((value, i) => {
+            const label = value || 'Scene ' + (i + 1)
+            return actions(chapter, <button className="scene-row" aria-current={selected && sceneCount > 1 && scene === i + 1 ? 'location' : undefined}
+              onClick={() => selected ? jumpToScene(i) : manuscript.open(chapter, i)}><span>{label}</span></button>, label, i)
+          })}
+          <button className="append-scene" onClick={() => manuscript.manage({ operation: 'add', path: chapter.path })}>+ Add scene</button>
+        </details>
       })}
-    </details>}
+      <button className="open-trash" onClick={() => manage('trash')}>Manuscript Trash</button>
+    </details>
     <details className="bible-tree" open={section === 'bible' || !chapters.length}>
       <summary>Story Bible<small>{bibleCount}</small>
         <button className="new-sheet" aria-label="New Story Bible entry" onClick={event => {
@@ -121,27 +164,41 @@ function Tree({ sheets, folder: section, vault, active, select, scene, sceneCoun
               sheets.create(types[kind])
             }}>+</button>
         </summary>
-        {items.map(sheetRow)}
+        {items.map(file => actions(file, row(file)))}
       </details>)}
       {groups.every(group => !group.items.length) &&
         <p className="tree-empty">{search ? 'No matching names or aliases.' : 'No characters, places or items yet.'}</p>}
       <button className="open-trash" onClick={() => { setSearch(''); sheets.trash() }}>Trash</button>
     </details>
-    {menu && <Modal id="sheet-menu" aria-label={`Actions for ${title(menu.file)}`}
-      style={{ left: Math.max(4, Math.min(menu.x, innerWidth - 210)), top: Math.max(4, Math.min(menu.y, innerHeight - 156)) }}
+    {menu && <Modal id="sheet-menu" aria-label={`Actions for ${menu.label}`}
+      style={{ left: Math.max(4, Math.min(menu.x, innerWidth - 210)), top: Math.max(4, Math.min(menu.y, innerHeight - (isChapter ? 328 : 156))) }}
       onCancel={() => setMenu(undefined)} onClick={event => {
         if (event.target === event.currentTarget) setMenu(undefined)
       }}>
-      <strong>{title(menu.file)}</strong>
-      <button onClick={() => { setMenu(undefined); select(menu.file) }}>Open</button>
-      <button disabled={!active || active === menu.file} onClick={() => { setMenu(undefined); sheets.beside(menu.file) }}>Open in split view</button>
-      <button className="danger" onClick={() => { setMenu(undefined); sheets.remove(menu.file) }}>Delete…</button>
+      <strong>{menu.label}</strong>
+      <button onClick={() => {
+        setMenu(undefined)
+        if (menu.scene !== undefined) manuscript.open(menu.file, menu.scene)
+        else select(menu.file)
+      }}>Open</button>
+      {!isScene && <button disabled={!active || active === menu.file} onClick={() => { setMenu(undefined); sheets.beside(menu.file) }}>Open in split view</button>}
+      {isChapter && <>
+        <button onClick={() => manage('above')}>New {kind} above</button>
+        <button onClick={() => manage('below')}>New {kind} below</button>
+        {!isScene && <button onClick={() => manage('add')}>Add scene</button>}
+        <button onClick={() => manage('rename')}>{isScene ? 'Edit scene details' : 'Rename chapter'}</button>
+        <button onClick={() => manage('duplicate')}>Duplicate {kind}</button>
+      </>}
+      <button className="danger" onClick={() => {
+        if (isChapter) manage('delete')
+        else { setMenu(undefined); sheets.remove(menu.file) }
+      }}>Delete…</button>
     </Modal>}
   </>
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ sheets, folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ manuscript, sheets, folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const panelOpen = mode !== 'explorer'
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
@@ -190,7 +247,7 @@ export const Explorer = memo(function Explorer({ sheets, folder, panel, mode, hi
     </div>
     {panel}
     <nav aria-label="Vault files" hidden={panelOpen}>
-      <Tree sheets={sheets} key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+      <Tree manuscript={manuscript} sheets={sheets} key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing
       <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
         localStorage.setItem('proofing', event.target.value)

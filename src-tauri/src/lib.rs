@@ -1,6 +1,7 @@
 mod about;
 mod analysis;
 mod database;
+mod manuscript;
 mod proofing;
 mod sheets;
 mod templates;
@@ -194,6 +195,7 @@ fn append_chapter(vault: &mut VaultSnapshot) -> Result<VaultFile, String> {
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     // Include chapters added outside the editor without changing open file indices.
     let disk = read_vault(&vault.root)?;
+    let reserved = manuscript::reserved(vault)?;
     let files = disk.files.iter().chain(&vault.files);
     let mut number = files
         .clone()
@@ -211,6 +213,9 @@ fn append_chapter(vault: &mut VaultSnapshot) -> Result<VaultFile, String> {
         if files
             .clone()
             .any(|f| f.path == path || f.navigation.id.as_deref() == Some(&id))
+            || reserved
+                .iter()
+                .any(|(p, key)| p == &path || key.as_ref() == Some(&id))
         {
             continue;
         }
@@ -822,6 +827,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             startup_theme,
             restore_vault,
             create_chapter,
+            manuscript::manage_manuscript,
+            manuscript::manuscript_trash,
             sheets::create_sheet,
             trash::sheet_references,
             trash::trash_sheet,

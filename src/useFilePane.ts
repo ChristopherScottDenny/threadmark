@@ -1,3 +1,4 @@
+import { liveTitles } from './scenes'
 import { chapterLinks, type chapterCatalog } from './chapterLinks'
 import { useFrontmatter } from './WritingGoal'
 import type { Node } from '@milkdown/kit/prose/model'
@@ -17,6 +18,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   const [metadata, setMetadata] = useState<Document | null>(null)
   const yaml = useFrontmatter(current?.frontmatter, metadata)
   const [chapterDoc, setChapterDoc] = useState<Node>()
+  const sceneTitles = useMemo(() => liveTitles(chapterDoc), [chapterDoc])
   const linked = useMemo(() => chapterLinks(chapterDoc, yaml, catalog), [chapterDoc, yaml, catalog])
   const [dirty, setDirty] = useState(false)
   const [editVersion, setEditVersion] = useState(0)
@@ -73,6 +75,6 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
     setDirty(pending)
   }, [current, index, metadata, replace, yaml, catalog])
 
-  return { index, setIndex, current, file, scroll, analysis, linked, metadata, setMetadata, dirty, editVersion,
+  return { index, setIndex, sceneTitles, current, file, scroll, analysis, linked, metadata, setMetadata, dirty, editVersion,
     reloadVersion, scene, setScene, sceneCount, fileWords, annotations, setAnnotations, open, updateFile, save }
 }
