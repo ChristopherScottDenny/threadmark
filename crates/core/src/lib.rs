@@ -68,6 +68,9 @@ pub mod error {
         /// Markdown or YAML parsing error
         #[error("Parse error: {0}")]
         Parse(String),
+        /// Manuscript cannot be rendered or packaged.
+        #[error("Export error: {0}")]
+        Export(String),
         /// Invalid vault search expression.
         #[error("Search syntax at offset {offset}: {message}")]
         SearchSyntax {
