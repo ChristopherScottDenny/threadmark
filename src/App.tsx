@@ -1,3 +1,5 @@
+import { DeleteSheet, SheetTrash } from './SheetTrash'
+import type { SheetKind, SheetReferences } from './types/vault'
 import { chapterCatalog } from './chapterLinks'
 import { isMap, isSeq, parseDocument } from 'yaml'
 import { FindBar } from './FindBar'
@@ -43,7 +45,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -97,6 +99,8 @@ export function App() {
     right.open(null)
     setRightActive(false)
   }
+  const [newKind, setNewKind] = useState<SheetKind | 'all'>('all')
+  const [deletion, setDeletion] = useState<{ path: string, counts?: SheetReferences }>()
   const [removal, setRemoval] = useState<{ path: string, alias: string }>()
   const removeAlias = useCallback((sheet: VaultFile, alias: string) => {
     setRemoval({ path: sheet.path, alias })
@@ -593,6 +597,50 @@ export function App() {
     setReviewRevision('')
     setModal(null)
   }
+  function openAddedSheet(sheet: VaultFile) {
+    if (!vault) return
+    setVault(previous => previous && { ...previous, files: [...previous.files, sheet] })
+    pane.open(vault.files.length, sheet)
+    setLive({ delay: readDelay() })
+    close()
+    if (matchMedia('(max-width: 680px)').matches) setVisible(false)
+  }
+  function previewDeletion(entry: VaultFile) {
+    if (busy) return
+    const path = entry.path
+    setError('')
+    setDeletion({ path })
+    setModal('delete-sheet')
+    void transition(async () => {
+      const counts = await invoke<SheetReferences>('sheet_references', { path })
+      setDeletion({ path, counts })
+    })
+  }
+  function moveToTrash() {
+    if (!vault || !deletion?.counts || busy) return
+    const removed = vault.files.findIndex(entry => entry.path === deletion.path)
+    if (removed < 0) return
+    void transition(async () => {
+      await invoke('trash_sheet', { path: deletion.path })
+      // Rust removes the same slot. Keep surviving editors mounted at their new indices.
+      const shift = (i: number) => i > removed ? i - 1 : i
+      for (const target of [left, right]) {
+        if (target.index === removed) target.open(null)
+        else if (target.index !== null) target.setIndex(shift(target.index))
+      }
+      if (index === removed) setRightActive(other.index !== null && !rightActive)
+      setNavigation(({ entries, cursor }) => ({
+        entries: entries.filter(i => i !== removed).map(shift),
+        cursor: entries.slice(0, cursor + 1).filter(i => i !== removed).length - 1,
+      }))
+      setRecentFiles(files => files.filter(path => path !== deletion.path))
+      setVault(previous => previous && { ...previous, resume_index: null,
+        files: previous.files.filter(entry => entry.path !== deletion.path) })
+      setVaultSession(id => id + 1)
+      setLive({ delay: readDelay() })
+      close()
+    })
+  }
   function link(name: string, kind?: 'person' | 'place' | 'object', aliases: string[] = []) {
     if (busy) return
     const apply = () => {
@@ -607,6 +655,7 @@ export function App() {
       }
       if (fieldTarget && name.includes('--')) throw new Error('Avoid double hyphens in beat and scene names.')
       const created = await invoke<VaultFile>('create_sheet', { name, kind, aliases })
+      if (modal === 'new-sheet') return openAddedSheet(created)
       setVault(previous => previous && { ...previous, files: [...previous.files, created] })
       fieldTarget?.insert(name)
       apply()
@@ -678,6 +727,12 @@ export function App() {
   }
   return <>
     {macTitlebar && (focused || welcome || modal === 'diff') && <div id="mac-titlebar" data-tauri-drag-region="" />}
+    {modal === 'delete-sheet' && deletion && <DeleteSheet busy={busy} close={close} error={error}
+      name={vault?.files.find(entry => entry.path === deletion.path)?.navigation.title || deletion.path.split('/').pop()!.replace(/\.md$/i, '')}
+      counts={deletion.counts} remove={moveToTrash} />}
+    {modal === 'trash' && <SheetTrash busy={busy} close={close} error={error} restore={id => {
+      void transition(async () => openAddedSheet(await invoke<VaultFile>('restore_sheet', { id })))
+    }} />}
     {modal === 'match' && vault && <MatchDiscovery files={vault.files} name={discovery} mentions={mentions}
       initial={entityTarget && mentions.length ? mentions.findIndex(hit => hit.from === entityTarget.from) : 0}
       busy={busy} error={error} close={close} apply={applyMatch} />}
@@ -689,10 +744,11 @@ export function App() {
       <button disabled={locked} onClick={close}>Cancel</button>
       <button disabled={busy} onClick={confirmRemoval}>Remove alias</button>
     </Modal>}
-    {(modal === 'entity' || modal === 'wiki-sheet') && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
+    {(modal === 'entity' || modal === 'wiki-sheet' || modal === 'new-sheet') && <Modal id="entity-picker" aria-label={entityTarget ? 'Link entity' : 'Create sheet'}
       onCancel={event => { event.preventDefault(); if (!locked) close() }}>
       <div className="sheet-kicker">Story Bible</div>
-      <h2>{entityTarget ? 'Link' : 'Create sheet for'} “{discovery}”</h2>
+      <h2>{modal === 'new-sheet' ? 'New ' + ({ person: 'character', place: 'place', object: 'item', all: 'Story Bible entry' })[newKind]
+        : (entityTarget ? 'Link' : 'Create sheet for') + ' “' + discovery + '”'}</h2>
       {error && <p role="alert">{error}</p>}
       {entityTarget?.hit.candidates?.length ? <>
         <p>Choose a Story Bible entry.</p>
@@ -701,7 +757,7 @@ export function App() {
       </> : <>
         {modal === 'entity' && entityTarget && vault?.files.some(sheet => sheet.path.startsWith('StoryBible/')) &&
           <button disabled={busy} onClick={() => match(discovery, entityTarget)}>Match to existing sheet…</button>}
-        <SheetFields field={fieldTarget} fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
+        <SheetFields browser={modal === 'new-sheet' ? newKind : undefined} field={fieldTarget} fromLink={modal === 'wiki-sheet'} initial={discovery} busy={busy} linking={!!entityTarget} create={link} />
       </>}
       <div className="sheet-footer">
         {entityTarget && !entityTarget.hit.candidates?.length &&
@@ -774,7 +830,19 @@ export function App() {
         History: vault ? showHistory : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} mode={historyOpen ? 'history' : leftPanel ? 'search' : 'explorer'} history={showHistory} browse={() => setLeftPanel(null)} search={() => run('search')}
+      {desktop && <Explorer sheets={{
+        create: kind => {
+          setError('')
+          setEntityTarget(undefined)
+          setFieldTarget(undefined)
+          setDiscovery('')
+          setNewKind(kind ?? 'all')
+          setModal('new-sheet')
+        },
+        beside: entry => select(entry, undefined, undefined, true),
+        remove: previewDeletion,
+        trash: () => { setError(''); setModal('trash') },
+      }} editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} mode={historyOpen ? 'history' : leftPanel ? 'search' : 'explorer'} history={showHistory} browse={() => setLeftPanel(null)} search={() => run('search')}
         panel={vault && <><Search key={vaultSession} left={left} right={right} files={vault.files}
           refresh={catalog.snapshot} launch={historyOpen ? null : leftPanel} go={select} />
           {historyOpen && visible && <section className="file-history" aria-label="Git history">

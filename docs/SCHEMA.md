@@ -20,9 +20,15 @@ my-novel/
     │   ├── person.md
     │   ├── place.md
     │   └── object.md
+    ├── trash/                 # Local only, excluded from revisions and indexing
     ├── dictionary.txt         # Optional, explicitly staged by CLI snapshots
     └── index.sqlite           # Rebuildable SQLite read-cache
 ```
+
+Moving a Story Bible sheet to Trash preserves its original Markdown bytes
+under `.threadmark/trash/<uuid>/<folder>/<filename>.md`, where the folder is
+`Characters`, `Places` or `Items`. Each move uses a new UUID. Restore returns
+the file to its original path under `StoryBible/` without overwriting a file.
 
 The desktop app creates `.threadmark/config.json` on first open. It stores
 `schema_version` (currently 1), `id` (a generated UUID), and `name` (initially

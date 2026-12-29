@@ -73,6 +73,6 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
     setDirty(pending)
   }, [current, index, metadata, replace, yaml, catalog])
 
-  return { index, current, file, scroll, analysis, linked, metadata, setMetadata, dirty, editVersion,
+  return { index, setIndex, current, file, scroll, analysis, linked, metadata, setMetadata, dirty, editVersion,
     reloadVersion, scene, setScene, sceneCount, fileWords, annotations, setAnnotations, open, updateFile, save }
 }

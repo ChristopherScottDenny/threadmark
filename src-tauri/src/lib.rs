@@ -4,6 +4,7 @@ mod database;
 mod proofing;
 mod sheets;
 mod templates;
+mod trash;
 mod vaults;
 use notify::{RecursiveMode, Watcher};
 use std::{
@@ -822,6 +823,11 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             restore_vault,
             create_chapter,
             sheets::create_sheet,
+            trash::sheet_references,
+            trash::trash_sheet,
+            trash::list_sheet_trash,
+            trash::restore_sheet,
+            trash::purge_sheet,
             templates::sheet_template,
             templates::save_sheet_template,
             save_file,

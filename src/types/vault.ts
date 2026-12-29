@@ -184,3 +184,19 @@ export interface SheetTemplate {
   default_body: string
   custom_body: string | null
 }
+
+export interface SheetReferences {
+  prose: number
+  chapters: number
+  properties: number
+  beats: number
+  scenes: number
+  sheets: number
+}
+
+export interface TrashedSheet {
+  deleted_at: number
+  id: string
+  path: string
+  name: string
+}

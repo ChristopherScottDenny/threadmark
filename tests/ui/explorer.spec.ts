@@ -1013,3 +1013,88 @@ test('chapter annotations filter, navigate, update status, and open linked sheet
   await panel.getByRole('button', { name: 'Countess', exact: true }).click()
   await expect(page.locator('#document-title')).toHaveText('Ada')
 })
+
+test('Story Bible browser creates from a section and opens the template without a chapter', async ({page}) => {
+  await page.evaluate(() => {
+    sessionStorage.setItem('empty', '1')
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    bridge.invoke = (command: string, args: { kind: string, name: string }) => {
+      if (command !== 'create_sheet') return original(command, args)
+      Reflect.set(window, 'created', args)
+      return { path: 'StoryBible/Items/Beacon.md', navigation: { title: args.name },
+        frontmatter: 'type: object', words: 1, body: '## Origins' }
+    }
+  })
+  await page.keyboard.press('ControlOrMeta+o')
+  const tree = page.locator('#explorer')
+  await tree.getByLabel('New Story Bible entry').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: /^Create / })).toHaveCount(3)
+  await page.keyboard.press('Escape')
+  await tree.getByLabel('New item', { exact: true }).click()
+  await expect(dialog.getByRole('button', { name: /^Create / })).toHaveCount(1)
+  await dialog.getByLabel('Canonical name').fill('Beacon')
+  await dialog.getByLabel('Aliases').fill('The Light')
+  await dialog.getByRole('button', { name: 'Create item' }).click()
+  await expect(page.locator('#preview .ProseMirror')).toContainText('Origins')
+  await expect(tree.locator('[aria-current=page]')).toContainText('Beacon')
+  expect(await page.evaluate(() => Reflect.get(window, 'created'))).toEqual({ kind: 'object', name: 'Beacon', aliases: ['The Light'] })
+})
+
+test('Story Bible deletion preserves the other editor and supports restore and confirmed purge', async ({page}) => {
+  await openWithExplorer(page)
+  await page.evaluate(() => {
+    const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+    const original = bridge.invoke
+    const path = 'StoryBible/Characters/ada.md'
+    let trashed = false
+    bridge.invoke = async (command: string, args: { index: number, path: string, id: string }) => {
+      if (command === 'sheet_references' && args.path === path) return { chapters: 2, prose: 7, beats: 3, scenes: 1, properties: 2, sheets: 0 }
+      if (command === 'trash_sheet' && args.path === path) { trashed = true; return }
+      if (command === 'list_sheet_trash') return trashed ? [{ id: 'slot', path, name: 'Ada', deleted_at: 1700000000 }] : []
+      if (command === 'restore_sheet' && args.id === 'slot') {
+        trashed = false
+        return { path, navigation: { title: 'Ada' }, words: 2, body: 'A character', frontmatter: 'title: Ada' }
+      }
+      if (command === 'purge_sheet' && args.id === 'slot') { trashed = false; return }
+      if (command === 'save_file') { Reflect.set(window, 'savedIndex', args.index); return 2 }
+      return original(command, args)
+    }
+  })
+  const tree = page.locator('#explorer')
+  await tree.getByText('Story Bible').click()
+  await tree.getByText('harbor', { exact: true }).click()
+  await tree.getByText('Ada', { exact: true }).click({ button: 'right' })
+  await page.getByText('Open in split view', { exact: true }).click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('A character')
+  const dialog = page.getByRole('dialog')
+  async function preview() {
+    await tree.getByLabel('Actions for Ada').click()
+    await dialog.getByText('Delete…').click()
+    await expect(dialog).toContainText('References in 2 chapters')
+    await expect(dialog.locator('dd')).toHaveText(['7','2','3','1','0'])
+  }
+  await preview()
+  await dialog.getByText('Cancel').click()
+  await preview()
+  await dialog.getByText('Move to Trash', { exact: true }).click()
+  await expect(tree.getByText('Ada', { exact: true })).toHaveCount(0)
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toHaveText('Port')
+  await editor.focus()
+  await page.keyboard.type('More')
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'savedIndex'))).toBe(5)
+  await tree.getByText('Trash', { exact: true }).click()
+  await dialog.getByText('Restore').click()
+  await expect(editor).toHaveText('A character')
+  await preview()
+  await dialog.getByText('Move to Trash', { exact: true }).click()
+  await tree.getByText('Trash', { exact: true }).click()
+  await dialog.getByText('Delete…').click()
+  await dialog.getByText('Cancel').click()
+  await dialog.getByText('Delete…').click()
+  await dialog.getByRole('button', { name: 'Delete permanently' }).click()
+  await expect(dialog).toContainText('Trash is empty.')
+})
