@@ -1333,3 +1333,19 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .manuscript-dialog label { display: grid; gap: 4px; margin: 12px 0; font-weight: 550 }
 .manuscript-dialog input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #8886; border-radius: 8px; background: #8881; color: inherit; font: 400 14px/1.5 system-ui }
 .ProseMirror > [data-scene]:first-child { display: none }
+
+#export-dialog { width: min(460px, 80vw); font: 14px/1.5 "Inter Variable", system-ui, sans-serif }
+#export-dialog form { float: none; margin: 16px 0 0; display: grid; gap: 14px }
+#export-dialog fieldset { display: grid; gap: 12px; min-width: 0; padding: 0; border: 0; margin: 0 }
+#export-dialog label { display: flex; gap: 8px; align-items: center }
+#export-dialog fieldset > label:has(select, input:not([type])) { justify-content: space-between; font-weight: 550 }
+#export-dialog :is(select, input:not([type])) { width: 60%; box-sizing: border-box; padding: 8px; border-radius: 7px; border: 1px solid #8886; background: #8881; color: inherit; font: 400 14px system-ui }
+#export-dialog ol { margin: 0; padding: 6px 12px 6px 40px; max-height: min(23vh, 190px); overflow: auto; border: 1px solid #8885; border-radius: 8px }
+#export-dialog li { padding: 4px 0; font-variant-numeric: tabular-nums }
+#export-dialog li::marker { color: #888 }
+#export-dialog small { opacity: .78; font-size: 12px }
+#export-dialog .export-actions { display: flex; justify-content: flex-end; gap: 8px }
+#export-dialog button { margin: 0; padding: 8px 16px; border-radius: 7px; background: #8882 }
+#export-dialog button[type=submit] { background: #246253; color: white }
+#export-dialog [role=alert] { margin: 0; border-left: 3px solid #c67244; padding-left: 10px }
+#export-dialog button:disabled { opacity: .5; cursor: default }

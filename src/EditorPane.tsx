@@ -87,7 +87,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
                 const view = ctx.get(editorViewCtx)
                 if (!consumeQuery(view)) return
                 if (id === 'beat' || id === 'note') insertBeat(view, id)
-                else if (id === 'snapshot' || id === 'goal') action(id)
+                else if (id === 'export' || id === 'snapshot' || id === 'goal') action(id)
                 else setDialog({ command: id })
               },
             })
