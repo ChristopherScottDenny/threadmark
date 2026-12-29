@@ -1,4 +1,5 @@
 //! Compile live vault snapshots into an ordered manuscript without touching disk.
+pub mod docx;
 
 use crate::{
     error::{Result, ThreadmarkError},
