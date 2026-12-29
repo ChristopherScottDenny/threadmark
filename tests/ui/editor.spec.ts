@@ -320,3 +320,26 @@ test('Find from the palette scrolls through a long draft without changing the te
   await expect(editor).toBeFocused()
   expect(await editor.textContent()).toBe(original)
 })
+
+test('editor headings follow the writing font, scale and spacing', async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem('threadmark.draft',
+    Array.from({ length: 6 }, (_, i) => '#'.repeat(i + 1) + ' Heading\n\nBody').join('\n\n') + '\n\n# Another title'))
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  const headings = editor.getByRole('heading')
+  await expect(headings).toHaveCount(7)
+  for (const size of [16, 24]) {
+    await editor.evaluate((element, px) => element.style.setProperty('--threadmark-font-size', px + 'px'), size)
+    const font = await editor.evaluate(element => getComputedStyle(element).fontFamily)
+    const scales = [2, 1.6, 1.35, 1.15, 1.05, 1, 2]
+    for (const [i, scale] of scales.entries()) {
+      const heading = headings.nth(i)
+      await expect(heading).toHaveCSS('text-align', 'left')
+      await expect(heading).toHaveCSS('font-family', font)
+      await expect(heading).toHaveCSS('font-size', Number((size * scale).toFixed(2)) + 'px')
+      await expect(heading).toHaveCSS('font-weight', scale === 2 ? '700' : '600')
+      await expect(heading).toHaveCSS('margin-top', (i ? size * 1.5 : 0) + 'px')
+      await expect(heading).toHaveCSS('margin-bottom', size * .5 + 'px')
+    }
+  }
+})
