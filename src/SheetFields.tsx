@@ -10,7 +10,8 @@ const actions = [
   ['object', 'Items', 'Create item'],
 ] as const
 
-export function SheetFields({ field, fromLink, initial, busy, linking, create }: {
+export function SheetFields({ browser, field, fromLink, initial, busy, linking, create }: {
+  browser?: SheetKind | 'all'
   field?: { only?: 'person' | 'place' }
   fromLink?: boolean
   initial: string
@@ -21,6 +22,7 @@ export function SheetFields({ field, fromLink, initial, busy, linking, create }:
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(initial)
   const [aliases, setAliases] = useState('')
+  const only = browser && browser !== 'all' ? browser : field?.only
   const fixedName = fromLink && !linking && !field
   const title = name.trim()
   const values = aliases.split('\n').map(value => value.trim()).filter(Boolean)
@@ -34,7 +36,7 @@ export function SheetFields({ field, fromLink, initial, busy, linking, create }:
         value={aliases} onChange={event => setAliases(event.target.value)} />
     </label>
     <div className="sheet-actions" role="group" aria-label="Create a Story Bible sheet">
-      {actions.map(([kind, icon, label]) => (field?.only ? kind === field.only : fromLink || kind !== 'object') &&
+      {actions.map(([kind, icon, label]) => (only ? kind === only : browser || fromLink || kind !== 'object') &&
         <button key={kind} disabled={busy || !title} onClick={() => create(title, kind, values)}>
           <FileIcon kind={icon} />{label}
         </button>)}
@@ -42,8 +44,8 @@ export function SheetFields({ field, fromLink, initial, busy, linking, create }:
     <div className="template-shortcut">
       <button disabled={busy} onClick={() => setEditing(true)}>Edit templates…</button>
     </div>
-    {editing && createPortal(<SheetTemplates initial={field?.only} name={title} close={() => setEditing(false)} />, document.body)}
-    <p className="sheet-note">Creating a sheet saves pending edits. {field
+    {editing && createPortal(<SheetTemplates initial={only} name={title} close={() => setEditing(false)} />, document.body)}
+    <p className="sheet-note">Creating a sheet saves pending edits. {browser ? 'The new sheet opens for editing.' : field
       ? 'The link goes into the current field. Cancelling the form keeps the sheet.'
       : linking
       ? 'The link keeps your wording. Undo removes the link and keeps the sheet.'

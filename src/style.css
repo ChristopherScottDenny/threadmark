@@ -1281,3 +1281,35 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #entity-picker .match-alias { display: flex; align-items: center }
 #entity-picker .match-alias input { width: auto; accent-color: #34816a }
 #entity-picker select { min-width: 0; width: 100%; padding: 8px; border-radius: 8px; font: inherit }
+
+/* Story Bible browser */
+#explorer .bible-tree > summary { font-size: 12px; font-weight: 600; gap: 5px; padding-inline: 5px }
+#explorer .bible-tree summary { padding-block: 4px }
+#explorer .bible-tree .new-sheet {
+  flex: none; align-items: center; justify-content: center; width: auto; min-width: 24px;
+  min-height: 24px; padding: 3px 5px; font-size: 16px; font-weight: 550;
+}
+#explorer .bible-tree > summary .new-sheet { font-size: 12px; background: #58948824 }
+#explorer .sheet-row { display: flex; align-items: center; gap: 2px }
+#explorer .sheet-row .file-row { min-width: 0; flex: 1 }
+#explorer .sheet-more { flex: none; width: auto; padding: 6px 4px; font-size: 11px; opacity: .72 }
+@media (hover: hover) {
+  #explorer .sheet-row:not(:hover, :focus-within) .sheet-more { opacity: 0 }
+}
+#explorer .open-trash { margin-top: 10px; border-top: 1px solid #8884; font-size: 13px }
+#sheet-menu { position: fixed; inset: auto; margin: 0; width: min(188px, 88vw); padding: 6px; border-radius: 10px }
+#sheet-menu::backdrop { background: transparent }
+#sheet-menu strong { display: block; margin: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#sheet-menu button:last-child { border-top: 1px solid #8883 }
+.sheet-trash { box-sizing: border-box; width: min(490px, 94vw); max-height: 90dvh; overflow: auto; font: 14px/1.5 "Inter Variable", system-ui, sans-serif }
+.sheet-trash h2 { margin: 6px 0 16px }
+.sheet-trash h3 { font-size: 14px }
+.sheet-trash dl { display: grid; grid-template-columns: 1fr auto; gap: 6px; background: #8881; padding: 14px; border-radius: 10px }
+.sheet-trash dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums }
+.sheet-trash button { padding: 8px 12px; border: 1px solid #8885; border-radius: 8px; font: inherit }
+.sheet-trash button:hover { background: #8882 }
+#explorer #sheet-menu .danger, .sheet-trash .danger { color: light-dark(#ae342c, #ffada2) }
+.sheet-trash .sheet-footer .danger { background: #ad362d; color: white }
+.trashed-entry { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid #8884 }
+.trashed-entry div { flex: 1 1 140px; min-width: 0 }
+.trashed-entry small { display: block; opacity: .75 }

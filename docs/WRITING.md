@@ -606,6 +606,26 @@ Use `/item` to find a saved item by name or alias and insert its wikilink.
 The Story Bible lists items under **Items**. Only explicit wikilinks count
 as item appearances. Adding a sheet leaves automatic prose detection unchanged.
 
+### Manage sheets in the Story Bible browser
+
+Open **Story Bible** in the explorer and choose **+ New** to create a
+character, place or item. The **+** beside each group selects that type
+for you. Enter the name and optional aliases. The new sheet opens with
+your vault’s template, even if you have no chapters.
+
+Right-click a sheet or choose **•••** to open it, open it beside the
+current document or choose **Delete…**. Threadmark saves pending edits
+and counts wikilinks using the name or aliases in chapter prose,
+properties, beats, scene breaks and other sheets. A shared alias can
+match more than one sheet. Plain mentions are excluded.
+
+**Move to Trash** leaves your manuscript and wikilinks unchanged. The sheet
+leaves search and suggestions. Links can become unresolved until you restore
+it. Open **Story Bible → Trash** to restore a sheet to its original path.
+If its filename, name or alias has been reused, resolve the conflict first.
+Trash is local to the vault and excluded from revisions. **Delete permanently**
+requires a separate confirmation and cannot be undone from Trash.
+
 ### Create a Story Bible sheet
 
 In **Entities → Discoveries**, choose **Create sheet** to add a character

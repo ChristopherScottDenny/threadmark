@@ -1,9 +1,10 @@
+import { Modal } from './Modal'
 import { FileIcon, fileKind } from './FileIcon'
 import { mod } from './commands'
 import { nameKey, sheetNames } from './storySheets'
 import { refreshProofing } from './proofing'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import type { VaultFile, VaultSnapshot } from './types/vault'
+import type { SheetKind, VaultFile, VaultSnapshot } from './types/vault'
 
 export function manuscriptWords(files: VaultFile[]) {
   return files.reduce((sum, file) => file.path.startsWith('Chapters/') ? sum + file.words : sum, 0)
@@ -27,6 +28,12 @@ export function orderedFiles(files: VaultFile[]) {
 }
 
 interface Props {
+  sheets: {
+    create: (kind?: SheetKind) => void
+    beside: (file: VaultFile) => void
+    remove: (file: VaultFile) => void
+    trash: () => void
+  }
   panel: React.ReactNode
   mode: 'explorer' | 'search' | 'history'
   history: () => void
@@ -45,10 +52,10 @@ interface Props {
   select: (file: VaultFile) => void
 }
 
-function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
+function Tree({ sheets, folder: section, vault, active, select, scene, sceneCount, jumpToScene }: Pick<Props, 'sheets' | 'folder' | 'vault' | 'active' | 'select' | 'scene' | 'sceneCount' | 'jumpToScene'>) {
+  const [menu, setMenu] = useState<{ file: VaultFile, x: number, y: number }>()
   const [search, setSearch] = useState('')
   if (!vault) return <>Open a vault to browse files.</>
-  if (!vault.files.length) return <>No Markdown files found.</>
 
   function row(file: VaultFile) {
     return <button className="file-row" key={file.path} title={file.path} aria-current={active === file ? 'page' : undefined}
@@ -59,11 +66,24 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
     </button>
   }
 
+  function sheetRow(file: VaultFile) {
+    return <div className="sheet-row" key={file.path} onContextMenu={event => {
+      event.preventDefault()
+      setMenu({ file, x: event.clientX, y: event.clientY })
+    }}>
+      {row(file)}
+      <button className="sheet-more" aria-label={`Actions for ${title(file)}`} onClick={event => {
+        const rect = event.currentTarget.getBoundingClientRect()
+        setMenu({ file, x: rect.left, y: rect.bottom })
+      }}>•••</button>
+    </div>
+  }
   const sorted = orderedFiles(vault.files)
   const folder = (prefix: string) => sorted.filter(file => file.path.startsWith(prefix + '/'))
   const chapters = folder('Chapters')
   const bibleCount = folder('StoryBible').length
-  const groups = ['Characters', 'Places', 'Items'].map(kind => ({
+  const types = { Characters: 'person', Places: 'place', Items: 'object' } as const
+  const groups = (Object.keys(types) as (keyof typeof types)[]).map(kind => ({
     kind, items: folder('StoryBible/' + kind).filter(file => !search ||
       sheetNames(file).some(name => nameKey(name).includes(nameKey(search)))),
   }))
@@ -80,22 +100,48 @@ function Tree({ folder: section, vault, active, select, scene, sceneCount, jumpT
         </details> : row(chapter)
       })}
     </details>}
-    {(section === 'bible' || bibleCount > 0) && <details open={section === 'bible'}>
-      <summary>Story Bible<small>{bibleCount}</small></summary>
-      <input type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
-        onChange={event => setSearch(event.target.value)} />
-      {groups.map(({ kind, items }) => items.length > 0 && <details key={kind} open>
-        <summary>{kind}<small>{items.length}</small></summary>
-        {items.map(row)}
+    <details className="bible-tree" open={section === 'bible' || !chapters.length}>
+      <summary>Story Bible<small>{bibleCount}</small>
+        <button className="new-sheet" aria-label="New Story Bible entry" onClick={event => {
+          event.preventDefault()
+          event.currentTarget.closest('details')?.setAttribute('open', '')
+          setSearch('')
+          sheets.create()
+        }}>+ New</button>
+      </summary>
+      {(bibleCount > 0 || search) && <input type="search" autoCapitalize="off" autoCorrect="off" aria-label="Search Story Bible" placeholder="Name or alias" value={search}
+        onChange={event => setSearch(event.target.value)} />}
+      {groups.map(({ kind, items }) => (!search || items.length > 0) && <details key={kind} open>
+        <summary>{kind}<small>{items.length}</small>
+          <button className="new-sheet" aria-label={`New ${kind === 'Characters' ? 'character' : kind === 'Places' ? 'place' : 'item'}`}
+            onClick={event => {
+              event.preventDefault()
+              event.currentTarget.closest('details')?.setAttribute('open', '')
+              setSearch('')
+              sheets.create(types[kind])
+            }}>+</button>
+        </summary>
+        {items.map(sheetRow)}
       </details>)}
       {groups.every(group => !group.items.length) &&
         <p className="tree-empty">{search ? 'No matching names or aliases.' : 'No characters, places or items yet.'}</p>}
-    </details>}
+      <button className="open-trash" onClick={() => { setSearch(''); sheets.trash() }}>Trash</button>
+    </details>
+    {menu && <Modal id="sheet-menu" aria-label={`Actions for ${title(menu.file)}`}
+      style={{ left: Math.max(4, Math.min(menu.x, innerWidth - 210)), top: Math.max(4, Math.min(menu.y, innerHeight - 156)) }}
+      onCancel={() => setMenu(undefined)} onClick={event => {
+        if (event.target === event.currentTarget) setMenu(undefined)
+      }}>
+      <strong>{title(menu.file)}</strong>
+      <button onClick={() => { setMenu(undefined); select(menu.file) }}>Open</button>
+      <button disabled={!active || active === menu.file} onClick={() => { setMenu(undefined); sheets.beside(menu.file) }}>Open in split view</button>
+      <button className="danger" onClick={() => { setMenu(undefined); sheets.remove(menu.file) }}>Delete…</button>
+    </Modal>}
   </>
 }
 
 const widthKey = 'threadmark.explorer.width'
-export const Explorer = memo(function Explorer({ folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
+export const Explorer = memo(function Explorer({ sheets, folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const panelOpen = mode !== 'explorer'
   const pane = useRef<HTMLElement>(null)
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
@@ -144,7 +190,7 @@ export const Explorer = memo(function Explorer({ folder, panel, mode, history, b
     </div>
     {panel}
     <nav aria-label="Vault files" hidden={panelOpen}>
-      <Tree key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
+      <Tree sheets={sheets} key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
     <label className="sidebar-proofing">Proofing
       <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
         localStorage.setItem('proofing', event.target.value)

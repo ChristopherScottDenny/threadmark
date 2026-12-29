@@ -933,6 +933,34 @@ pub fn extract_wikilinks(body: &str) -> Vec<String> {
         .collect()
 }
 
+/// Return beat and scene comments in prose, including multiline markers but
+/// excluding examples inside code. Each pair contains the kind and payload.
+pub fn story_markers(body: &str) -> Vec<(&str, &str)> {
+    let mut markers = Vec::new();
+    let mut start = None;
+    for (event, range) in Parser::new(body).into_offset_iter() {
+        if !matches!(event, Event::Html(_) | Event::InlineHtml(_)) {
+            start = None;
+            continue;
+        }
+        let text = &body[range.clone()];
+        if text.trim_start().starts_with("<!--") {
+            start = Some(range.start);
+        }
+        if let Some(offset) = start {
+            if let Some(comment) = body[offset..range.end].trim().strip_suffix("-->") {
+                start = None;
+                if let Some((kind @ ("beat" | "scene"), value)) =
+                    comment.trim_start_matches("<!--").trim().split_once(':')
+                {
+                    markers.push((kind, value));
+                }
+            }
+        }
+    }
+    markers
+}
+
 /// Where an extracted link was found.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LinkOrigin {
