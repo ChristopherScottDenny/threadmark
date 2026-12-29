@@ -1,6 +1,6 @@
 # Threadmark release notes
 
-## v0.1.0 (unreleased)
+## v0.4.0 (unreleased)
 
 This first preview includes the desktop writing studio and the command-line
 tools. Start with a copy of your project. File formats and editing behavior
