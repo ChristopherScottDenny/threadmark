@@ -337,7 +337,37 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/character`, `/location`, `/item`, `/link` | Find indexed people, places, items or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
 | `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
-| `/export` | Preview the planned export controls. This placeholder writes no files. |
+| `/export` | Export all or selected chapters as an editable Word document. |
+
+### Export a Word manuscript
+
+In the desktop app, choose **Export manuscript** in the command palette or
+type `/export` on a blank line. Check the chapter order, then choose the
+entire manuscript or select individual chapters. Export includes pending
+edits from both panes and chapter properties. Story Bible sheets, frontmatter,
+beats, scene notes and editorial comments stay out of the document.
+
+| Preset | Body font | Line spacing | Margins | First-line indent | Scene break |
+|---|---|---|---|---|---|
+| Standard Manuscript (default) | Times New Roman, 12 pt | Double | 1 inch | ½ inch | `#` |
+| Reading Copy | Georgia, 11 pt | 1.5 | ¾ inch | ¼ inch | `* * *` |
+
+Leave the separator empty for the preset default or type a custom mark.
+Each chapter starts on a new page. The optional title page uses the title,
+subtitle and author from Book Properties. A missing title falls back to the
+vault name. Running headers and page numbers start on the first chapter.
+
+Word paragraphs, headings, emphasis, lists, quotes and web or email links
+remain editable. Wikilinks become their caption or target. Local links and
+images contribute their visible text or alt text only. Raw HTML is omitted.
+If the reader lacks a preset font, their application may substitute another
+font and change line breaks and pagination. Review the exported copy before
+sharing it, especially if your manuscript uses custom Markdown or HTML.
+
+Choose **Export** and select where to save the `.docx` file. Cancel the
+file picker to return to your selections. If a chapter changed on disk,
+copy any unsaved edits before reopening the vault to review the changes.
+Export works offline and requires no installed word processor.
 
 ### Link Story Bible entries in beats and scenes
 
