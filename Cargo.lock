@@ -1703,6 +1703,7 @@ dependencies = [
 name = "threadmark-cli"
 version = "0.4.0"
 dependencies = [
+ "git2",
  "serde_json",
  "threadmark-core",
  "tracing",

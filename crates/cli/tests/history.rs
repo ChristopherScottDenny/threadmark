@@ -23,6 +23,13 @@ fn snapshot_resets_status_and_word_diff() {
     let file = vault.0.join("chapter.md");
     fs::write(&file, "First draft\n").unwrap();
     assert!(history(&vault, &["status", "--vault", "."], 0).contains("Added\tchapter.md"));
+    // The first status command initializes the vault repository.
+    let repo = git2::Repository::open(&vault.0).unwrap();
+    let mut config = repo.config().unwrap();
+    config.set_str("user.name", "Threadmark Tests").unwrap();
+    config
+        .set_str("user.email", "tests@example.invalid")
+        .unwrap();
     assert!(
         history(&vault, &["snapshot", "-m", "Initial draft"], 0).starts_with("Created snapshot ")
     );

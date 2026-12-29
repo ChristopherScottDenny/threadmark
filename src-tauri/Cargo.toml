@@ -25,7 +25,8 @@ rfd = "0.15"
 tempfile = "3"
 toml_edit = "0.25"
 notify = "8"
-harper-core = { version = "3.2", default-features = false, features = ["concurrent"] }
+# Pin upstream's zip 9 fix until it reaches crates.io.
+harper-core = { git = "https://github.com/Automattic/harper", rev = "4814e421be2165b1704c7fc77445247496aaeb53", default-features = false, features = ["concurrent"] }
 
 # AppKit menu creation must run on the process main thread.
 [[test]]

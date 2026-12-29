@@ -5,7 +5,7 @@
 //! never affects the result; documents are processed in relative-path order.
 //!
 //! Rules:
-//! - Every link creates an entity keyed by its normalized [`LinkKey`](crate::normalize::LinkKey) unless the
+//! - Every link creates an entity keyed by its normalized [`LinkKey`] unless the
 //!   key is a valid alias of a corrected entity.
 //! - Corrections override discovered data. Conflicting corrections for the same
 //!   field are reported and neither is applied.

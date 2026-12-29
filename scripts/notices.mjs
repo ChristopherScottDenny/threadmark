@@ -58,15 +58,21 @@ function collect(dir, refs, prefix = '') {
   }
 }
 
+// Only the reviewed Harper workspace revision is allowed outside crates.io.
+const harperRepo = 'https://github.com/Automattic/harper'
+const harperRev = '4814e421be2165b1704c7fc77445247496aaeb53'
 for (const pkg of metadata.packages) {
   if (!included.delete(pkg.name + ' v' + pkg.version)) continue
   if (!pkg.source && pkg.name.startsWith('threadmark-')) continue
-  if (pkg.source !== 'registry+https://github.com/rust-lang/crates.io-index') {
+  const harper = ['harper-core', 'harper-brill', 'harper-pos-utils'].includes(pkg.name)
+    && pkg.source === 'git+' + harperRepo + '?rev=' + harperRev + '#' + harperRev
+  if (!harper && pkg.source !== 'registry+https://github.com/rust-lang/crates.io-index') {
     throw Error('Review source and notices for ' + pkg.id)
   }
   const key = pkg.name + '-' + pkg.version
   const refs = []
   collect(dirname(pkg.manifest_path), refs)
+  if (harper) refs.push('LICENSE [' + add(read(join(dirname(pkg.manifest_path), '..', 'LICENSE'))) + ']')
   if (supplements.has(key)) refs.push('upstream [' + add(read('licenses/' + supplements.get(key) + '.txt')) + ']')
   if (/^(Apache-2.0|MIT OR Apache-2.0|Apache-2.0 OR MIT|Zlib OR Apache-2.0 OR MIT)$/.test(pkg.license)) {
     refs.push('Apache-2.0 [' + add(read('licenses/Apache-2.0.txt')) + ']')
@@ -77,8 +83,9 @@ for (const pkg of metadata.packages) {
     refs.push('Microsoft WebView2 SDK 1.0.3800.47 [' + add(read('licenses/WebView2-1.0.3800.47.txt')) + ']')
   }
   if (!refs.some(ref => !/^(authors|notice)/i.test(ref)) || !pkg.license) throw Error('Review missing license for ' + key)
-  index.push('', key + ' (' + pkg.license + ')', 'https://crates.io/api/v1/crates/' +
-    pkg.name + '/' + pkg.version + '/download', ...refs)
+  const archive = harper ? harperRepo + '/archive/' + harperRev + '.tar.gz'
+    : 'https://crates.io/api/v1/crates/' + pkg.name + '/' + pkg.version + '/download'
+  index.push('', key + ' (' + pkg.license + ')', archive, ...refs)
 }
 if (included.size) throw Error('Missing Cargo metadata for ' + [...included].join(', '))
 index.push('', 'Native components', 'SQLite (public domain): https://sqlite.org/copyright.html',
