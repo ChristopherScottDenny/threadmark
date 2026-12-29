@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Threadmark</title>
+    <script>
+      window.addEventListener('error', event => {
+        if (event.target !== window && !(event.target instanceof HTMLScriptElement)) return
+        const message = document.querySelector('#startup p')
+        if (message) message.textContent = 'Threadmark could not start. Try reloading the window.'
+      }, true)
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="startup" role="status">
+      <p>Opening Threadmark…</p>
+      <a href="./">Reload Threadmark</a>
+    </div>
+    <style>
+      #root:not(:empty) + #startup { display: none }
+      #root:empty { display: none }
+      #startup { margin: 20vh auto; text-align: center; font: 16px system-ui, sans-serif }
+    </style>
+  </body>
+</html>

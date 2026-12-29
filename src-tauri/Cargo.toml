@@ -1,0 +1,37 @@
+[workspace]
+
+[package]
+name = "threadmark-desktop"
+version = "0.4.0"
+edition = "2021"
+authors = ["Christopher Denny"]
+description = "A local-first Markdown writing studio"
+license = "AGPL-3.0-only"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+threadmark-core = { path = "../crates/core", features = ["gline-ner"] }
+ort = { version = "=2.0.0-rc.9", default-features = false, features = ["load-dynamic"] }
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+rfd = "0.15"
+tempfile = "3"
+toml_edit = "0.25"
+notify = "8"
+# Pin upstream's zip 9 fix until it reaches crates.io.
+harper-core = { git = "https://github.com/Automattic/harper", rev = "4814e421be2165b1704c7fc77445247496aaeb53", default-features = false, features = ["concurrent"] }
+
+# AppKit menu creation must run on the process main thread.
+[[test]]
+name = "macos_menu"
+harness = false
+
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }

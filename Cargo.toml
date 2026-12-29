@@ -6,18 +6,24 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.4.0"
 edition = "2021"
-license = "MIT"
-authors = ["Threadmark Contributors"]
+license = "AGPL-3.0-only"
+authors = ["Christopher Denny"]
+repository = "https://github.com/ChristopherScottDenny/threadmark"
 
 [workspace.dependencies]
-anyhow = "1.0"
 thiserror = "2.0"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-gray_matter = "0.2"
-rusqlite = { version = "0.32", features = ["bundled"] }
-git2 = "0.19"
-walkdir = "2.5"
-pulldown-cmark = "0.12"
+rusqlite = { version = "0.44", features = ["bundled"] }
+git2 = "0.22"
+walkdir = "3.1"
+pulldown-cmark = "0.13.6"
+yaml-rust2 = "0.13"
+gline-rs = { version = "1.1", features = ["load-dynamic"] }
+orp = "1.0.0"
+toml = "1.2.1"

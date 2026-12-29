@@ -1,0 +1,796 @@
+---
+title: Writing in Threadmark
+description: Open a vault, write scenes, edit chapter properties, save revisions, and analyze characters and places.
+---
+
+<a class="download-button" href="https://github.com/ChristopherScottDenny/threadmark/releases">Download Threadmark on GitHub</a>
+
+Use the [download guide](https://christopherscottdenny.github.io/threadmark/#download-threadmark) to choose the right file for your computer.
+
+## Open a project
+
+A **vault** is a folder containing your chapters and Story Bible. In the
+desktop app, choose **Create vault**, enter a name, then choose a parent folder.
+Threadmark creates a new subfolder and opens a blank chapter. Existing
+folders are never overwritten. Choose **Open vault** for a folder that already contains
+`Chapters/` or `StoryBible/`. While writing, use **File** or
+**More actions** (…) to choose **New vault** or **Open vault**.
+
+For a blank chapter in one click, choose **Quick Start**. Threadmark creates
+a vault named **Untitled Project** in the Threadmark folder inside Documents.
+If that name is taken, the next project becomes **Untitled Project 2**, and
+so on. Change the parent folder under **Settings → Quick Start**. This
+setting only affects future projects.
+
+Every desktop writing session uses a vault. If you open an empty vault,
+choose **New chapter** to start. If you close the file picker without
+selecting a file, choose **Quick Open** or pick a file in the explorer.
+
+Choose **Switch vault** from **File**, **More actions**, or the command
+palette, or press Cmd+Shift+O (Ctrl+Shift+O on Windows and Linux).
+The Vault Manager shows pinned vaults and up to 20 recent vaults. Search by
+name or path, use the arrow keys and press Enter to open a result.
+Use **…** beside a vault to pin, unpin, rename or remove it.
+**File → Close Vault** returns to the manager and clears the last startup
+target while keeping the vault in the list. Threadmark saves both panes before switching. If saving
+fails, the current vault stays open. **Rename** changes the display name on
+this device. **Show in folder** opens the folder in your file manager.
+If a folder has moved, choose **Locate…** to select its new location.
+**Remove from list** leaves all files on disk.
+
+Clear **Reopen last vault at startup** in the switcher or on the welcome
+screen to start at the picker. By default, Threadmark reopens the last
+vault and its most recently modified chapter
+or Story Bible file. Edits outside Threadmark count too.
+
+To try a sample project, [install the CLI](https://christopherscottdenny.github.io/threadmark/cli/#installation)
+and run the following command in a terminal.
+
+```bash
+threadmark init ./my-novel --with-example-chapter
+```
+
+Open `my-novel` in the desktop app. The sample chapter has two scenes,
+inline story beats, and goals of 3,000 words and 15 minutes of reading
+time. The command preserves existing files.
+
+## Find a command
+
+The sidebars start as icon strips. Click a tool to expand its panel.
+The explorer remembers your last layout.
+
+- **Help → Writer’s Guide** opens this guide offline. You can also choose
+  **Writer’s Guide** in **More actions** or search for `documentation` in the
+  command palette. Search the guide by keyword and select a topic to read it.
+- **More actions** (…) in the header gives quick access to file commands,
+  revisions, settings, focus mode, and the light/dark switch.
+- **View → Command Palette** lets you search by name. Try `goal` in a chapter,
+  `diff` in a vault file, or `settings` anywhere. Use ↑ and ↓ to select a
+  result, Enter to run it, or Esc to close. Available commands depend on
+  the open document.
+- In the **desktop menu**, use **File** for vaults, files, revisions, and
+  settings, **Edit** for undo and redo, **Writing** for scene breaks, goals,
+  and chapter analysis, **Format** for text styles, and **View** for panels
+  and writing modes. **Help → Keyboard Shortcuts** lists shortcuts for the
+  current document.
+
+Use Cmd on macOS and Ctrl on Windows and Linux.
+
+| Action | Shortcut |
+| --- | --- |
+| Search commands | Cmd/Ctrl+Shift+P |
+| Open a vault | Cmd/Ctrl+O |
+| Quick Open | Cmd/Ctrl+P |
+| Toggle the file explorer | Cmd/Ctrl+&#92; |
+| Save | Cmd/Ctrl+S |
+| Find in document | Cmd/Ctrl+F |
+| Search entire vault | Cmd/Ctrl+Shift+F |
+| Toggle the Properties tab | Cmd/Ctrl+Shift+&#92; |
+| Toggle the Entities tab | Cmd/Ctrl+Shift+E |
+| Toggle focus mode | Cmd/Ctrl+Shift+J |
+| Toggle typewriter scrolling | Cmd/Ctrl+Shift+T |
+| Switch between light and dark | Cmd/Ctrl+Shift+D |
+
+## About Threadmark
+
+Choose **Threadmark → About Threadmark** on macOS or **Help → About Threadmark**
+on Windows and Linux. You can also search for `version` in the command palette.
+
+Use **Copy build details** when reporting a problem. This includes the version,
+UTC build date, build profile, platform, core version and revision, and Tauri
+version. It excludes your manuscript and vault path.
+
+Under **Licenses and notices**, select a component to read its license offline.
+The full dependency reports are included in packaged desktop releases.
+
+## Quick Open
+
+Click the magnifying glass beside the vault name in Explorer, choose
+**File → Quick Open**, or press **Cmd/Ctrl+P**. Type part of a title,
+chapter number, filename, path or Story Bible alias. You can skip letters,
+so `mrng` finds `Morning`. For searches of four or more characters, Quick Open
+also accepts one typo in a title, such as `Mornign` for `Morning`. Exact and
+prefix matches appear first. Filter by **Chapters**, **Characters**, **Places** or **Items**
+to narrow the list. If multiple files share a title, their relative paths appear
+below their names. Hover over any result to see its file path.
+
+Use ← and → to cycle through file types without clearing your search.
+Use ↑ and ↓ to highlight a file, Enter to open it, or Esc to cancel.
+With a file open, press Shift+Enter on a different file to open it beside
+the active one. If the window is already split, this uses the other pane.
+
+Clear the search and choose **All** to see up to five recent files from
+this vault session. The active file is marked **Current** in the main list.
+
+## Find in the active document
+
+Press **Cmd/Ctrl+F** or choose **Find in document** from the File menu or
+command palette. Select prose first to fill the box with that text. Find
+uses the active pane’s current text, including unsaved edits. It searches
+across inline formatting and reads the displayed label of a wikilink.
+Expressions such as `tag:Car AND` and `word~` are ordinary text here.
+
+The counter shows the current match and total. **Enter** moves forward,
+**Shift+Enter** moves backward, and both wrap around. **Escape** clears
+the highlights and returns focus to the editor. Switching panes closes Find.
+
+Choose **Aa** for case-sensitive matching, **Whole** for whole words, or
+**Fuzzy** to include nearby spellings. You can combine these options.
+Fuzzy allows one edit for 4–9 characters and two for 10–80, keeping
+phrase words adjacent and in order. Other lengths use literal matching.
+
+## Search a vault
+
+Open **Search** beside **Explorer** or press **Cmd/Ctrl+Shift+F**. To look
+up selected prose, choose **Search for selected text** in the command palette.
+Threadmark quotes the selection so words like AND are treated literally.
+
+| Query | What it finds |
+| --- | --- |
+| `door slammed` | Both terms anywhere in the same file |
+| `"door slammed"` | The phrase within one paragraph, even across emphasis |
+| `tag: Car AND “door slammed”` | That phrase in a file tagged Car |
+| `(tag:Car OR tag:Truck) NOT status:draft` | Files with either tag, excluding drafts |
+| `pov:"Elena Voss"` | A matching top-level YAML value or list item |
+| `path:StoryBible/Characters/` | Files under the specified path |
+| `"door slamed"~` | The phrase with a small spelling difference |
+
+Use uppercase operators. NOT takes precedence over AND, then OR. Parentheses
+override that order. A space between terms implies AND. In quotes, use
+`\"` for a literal double quote and `\\` for a backslash. Quote operator words
+to search for them literally, as in `"AND"` or
+`status:"OR"`. Straight quotes and paired curly quotes both work. If a
+query is incomplete, choose **Go to error** to place the cursor at the
+problem. Clear the search box to stop searching.
+
+Property names are case-sensitive. Use `"scene mood":"Quiet night"` for
+keys with spaces or punctuation. A dot in a key is literal. Search reads
+top-level fields only. The following names have special meanings.
+
+- `tag:` and `tags:` match whole entries in the YAML `tags` list. For example,
+  `tag:Car` excludes `Carpet`.
+- `character:` searches `characters` and `place:` searches `places`. If a file
+  has a custom singular field of the same name, the singular filter searches
+  that field. Use the plural filter to search the list directly.
+- `path:` matches a vault-relative path prefix, ignoring case. Use a trailing
+  slash to restrict matches to a folder.
+- `title:` matches the YAML title. A missing title has no filename fallback.
+
+Values match the entire scalar or any one scalar list item, ignoring case.
+A file appears once even if several items match. Booleans use `true` and
+`false`. Numbers use their JSON spelling, so `count:12` also finds the
+string `"12"`, while `count:012` does not match the number 12. Missing
+fields, nulls and mappings never match a positive filter. Use `pov:""`
+to match an empty string. Consequently
+`NOT status:draft` includes files without a status. The fuzzy toggle
+applies only to prose.
+
+Type the beginning of a property name to see suggestions. Choose a property
+to see values from the active vault, or choose **Search for** to treat the
+text as a literal phrase. Use ↑ and ↓ to highlight an option and Enter to
+accept it. Tab accepts the highlighted option or the first suggestion.
+Escape dismisses the list. Names with spaces are quoted automatically.
+
+Completed filters appear as bordered chips. Click a chip to edit its value
+or click × to remove it. Immediately after a chip, press Backspace once
+to select it and again to remove it. Press Cmd/Ctrl+A in the search box
+to select the full plain-text query, such as `character:"Ada Lee" AND tag:Car`,
+for copying or replacement.
+
+Choose **Manuscript** or **Story Bible** to narrow the scope. **Match case**,
+**Whole words** and **Fuzzy** apply to prose. Fuzzy matching allows one or
+two edits for words or phrases of 4–80 characters. Shorter and longer terms
+use literal matching. Within each file, exact matches appear first. Results
+labeled **Approximate** highlight the spelling in the manuscript. Search
+includes unsaved edits from both panes.
+The local index stores saved prose and can be rebuilt from the Markdown files.
+
+Use the arrow keys to move through matches and Enter to open one. Enter in
+the search box opens the first visible result. Select a file heading to
+collapse its matches. Filters alone show matching files. Switch back to
+Explorer and return to Search to resume the same query in this vault.
+
+## Start a chapter
+
+With a vault open, choose **+ New** beside **Chapters** or **New chapter** in the
+command palette. At the end of a paragraph in a chapter, press Enter twice
+for a scene break. Press Enter a third time immediately to replace that
+break with a new chapter file.
+
+## Edit two files at once
+
+To keep a character’s notes beside your draft, open a chapter in a vault
+that already has a character sheet.
+
+1. Press **Cmd/Ctrl+P** to open **Quick Open**. Choose **Characters** and type
+   part of the name. In this example, typing `Mara` finds Mara Vale.
+
+   ![Quick Open filtered to Characters with Mara Vale highlighted](./screenshots/quick-open.webp)
+
+2. Highlight the sheet with ↑ or ↓ and press **Shift+Enter**. The chapter
+   stays open beside the character sheet. Pressing Enter alone replaces
+   the active file.
+
+   ![The chapter on the left and Mara Vale’s notes on the right](./screenshots/split.webp)
+
+You can also choose **Split view** in the toolbar or command palette, or
+**View → Toggle Split View**, then pick a second file from the same vault.
+The editors scroll independently and stack vertically in narrow windows.
+Use the arrows on either pane title to swap sides or the × to close that pane.
+
+Use Back and Forward beside the explorer button to revisit files in this vault
+session. The shortcuts are Cmd+[ and Cmd+] on macOS, Ctrl+[ and Ctrl+] elsewhere.
+Click the chapter title beside those buttons to choose a chapter in manuscript
+order. In a chapter with multiple scenes, click the scene number to choose a
+scene. A checkmark shows your current location. Select the checked item to
+jump to its start.
+
+Click in either pane to make it active. The explorer, properties, word count,
+and revision history follow that pane. Opening a third file replaces the
+active file. Choosing a file already on screen focuses its pane.
+
+Autosave and **Save file** cover both files. To return to one editor, click in
+the file you want to keep open and choose **Close other pane**.
+
+## Write and save
+
+Vault files and property changes save automatically after one second without
+edits. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
+Switching files also saves pending edits. Check the footer for save errors;
+automatic saving stops after an error until you save successfully.
+
+Use **Toggle file explorer** to hide the chapter list while you write.
+Select it again to bring the list back.
+
+![A chapter with the file explorer tucked away](./screenshots/writing.webp)
+
+### Recover from a save error
+
+If another app changes a file, Threadmark reloads it automatically when
+you have no pending edits. If your edits conflict with the disk version,
+Threadmark keeps your edits open and reports the conflict in the footer.
+
+1. Copy any unsaved prose and record pending property changes somewhere
+   safe. **In split view, do this for both panes.**
+2. For a temporary problem such as a disconnected drive, restore access
+   and try Cmd/Ctrl+S again.
+3. To use the version on disk, choose **Discard edits** in the footer and
+   confirm. This drops unsaved changes in **both panes** and closes
+   the files. Reopen the file and merge in any edits you kept.
+
+Reopen the vault to discover files added or renamed outside Threadmark.
+
+### Check history and progress
+
+Choose **History** beside **Explorer** and **Search** in the left sidebar to
+see Git revisions for the active file. The clock icon opens History when the
+sidebar is collapsed. **Save Revision** opens the vault-wide revision dialog.
+You can also click **Saved** in the footer to see the file’s revisions.
+Choose a revision to compare it with the current text. Autosaving a file
+does not create a Git revision.
+
+Click the centered word count for estimated reading time and percentage
+complete for the chapter goal. In the same popup, choose words or seconds
+and enter a target. Clear the target to remove it. Switching units converts
+the current goal. Estimated reading time rounds up to whole minutes.
+Reading speed comes from `writing_goals.wpm` in `book.yaml`, defaulting to 240 words per minute.
+The header and footer fade as you type. Move the pointer to reveal them.
+
+## Format your manuscript
+
+Select text to show **Bold**, **Italic**, **Strikethrough**, and **Link**.
+Type `/` in a blank paragraph for headings 1–3, quotes, lists, and scene
+breaks. Existing deeper headings remain readable. Alt is Option on macOS.
+
+| Action | Markdown | Shortcut |
+| --- | --- | --- |
+| Italic | `*text*` | Cmd/Ctrl+I |
+| Bold | `**text**` | Cmd/Ctrl+B |
+| Strikethrough | `~~text~~` | Cmd/Ctrl+Shift+X |
+| Inline code | `` `text` `` | Cmd/Ctrl+E |
+| Paragraph | Plain text | Cmd/Ctrl+Alt+0 |
+| Blockquote | `> text` | Cmd/Ctrl+Shift+. |
+| Headings | `# `, `## `, `### ` | Cmd/Ctrl+Alt+1–3 |
+| Scene break | `---` on a new line | Enter twice |
+
+Choose **Aa** in the header to adjust the font family, size (14–24 px),
+line height (1.5–2), and maximum width (60–80 ch). These preferences
+apply to vault files on this device. They never enter your
+Markdown or Git history. **Reset typography** restores the defaults.
+
+The bundled fonts are **Literata** (default), **Lora**, **Inter**, and
+**JetBrains Mono**. They work offline. Inter also appears in the interface.
+The app ships the SIL Open Font License and copyright notices for all four
+in `THIRD_PARTY_LICENSES/`.
+
+## Story & Vault commands
+
+Type `/` at the start of a blank paragraph. Filter by typing a command,
+move with the arrow keys, press Enter to choose, or Escape to dismiss.
+
+| Command | Result |
+| --- | --- |
+| `/beat` | Add a draggable beat with an optional note. |
+| `/scene` | Insert a `***` scene break with optional title, goal, POV and location. |
+| `/note` | Add an editorial reminder. Click it to edit. |
+| `/epigraph` | Insert a Markdown quote with optional attribution. |
+| `/character`, `/location`, `/item`, `/link` | Find indexed people, places, items or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
+| `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
+| `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
+| `/export` | Preview the planned export controls. This placeholder writes no files. |
+
+### Link Story Bible entries in beats and scenes
+
+In a vault, type `[[` or `@` in a story beat or scene break to search by name
+or alias. Use ↑ and ↓ to select a result and Enter to insert the wikilink.
+As in the manuscript, `@` offers matching aliases and `[[` defaults to the
+canonical name. Escape dismisses suggestions without closing the form.
+
+**Characters** and **POV** suggest characters. **Location** suggests places.
+**Label**, **Details** and **Scene goal** search all Story Bible entries.
+For a new name, choose **Create** and confirm the sheet type. The new sheet
+stays in the vault even if you cancel the beat or scene.
+
+### Track beats and notes
+
+Use `/beat` to plan a story event or `/note` to leave an editorial reminder.
+Add details across multiple lines and separate tags with commas. Beats can
+include characters and a location. Notes can have a priority. Use a wikilink
+such as `[[Elena]]` to reference a Story Bible sheet.
+
+Open **Annotations** in the chapter’s right sidebar. Search by text or tag,
+filter by type or status, and select a title to jump to its place in the
+manuscript. Select a matching sheet name to open it. Use the pencil to edit,
+× to remove, or the status menu to update progress. Written and revised
+beats count toward completion. Dropped beats are excluded. Open and
+in-progress notes count as unresolved.
+
+Click an expanded marker’s text to edit it. The arrow on a structured
+annotation hides its details first. Click again to move it to the margin.
+Simple entries go straight to the margin. Select the diamond (beat) or
+pencil (note) to expand it again. This changes only the current view.
+
+Beat, note and scene details stay in the Markdown file as comments.
+Focus mode and printing hide them, and they do not add to the word count.
+
+## Check the local index
+
+With a vault open, select **DB Ready**, **Indexing…** or **DB Error** in
+the footer. The panel shows the SQLite file size, chapter and entity counts,
+last successful sync and any errors. **Rebuild Index** reads the saved
+Markdown files and replaces the disposable index. Save pending edits first
+if you want them included. Fix any reported invalid files before rebuilding.
+
+## Manage chapters and scenes
+
+Choose **+ New** beside **Chapters** to create a chapter. Expand a chapter
+to see its scenes or choose **+ Add scene** to append one. Right-click a
+chapter or scene, or select **•••** beside its name, to insert above or
+below, duplicate, rename or delete it. Choose **Edit scene details** to
+name a scene, including the opening scene. Unnamed scenes show their number.
+
+New chapters start as drafts. Duplicating a chapter copies its prose and
+properties into a new file with a separate ID. Renaming changes the title
+in its frontmatter and keeps the filename. Inserting a chapter updates
+positions as needed. Scene copies include their beats and editorial notes.
+
+Threadmark saves pending edits before a browser operation. **Delete…**
+shows word and annotation counts. Choose **Move to Trash** to confirm.
+Use **Chapters → Manuscript Trash → Restore** to recover a chapter or scene.
+Restore the chapter first if both were removed. If you edited the chapter
+after deleting a scene, the scene returns at its former number or at the
+end if there are fewer scenes. Otherwise the original chapter body returns.
+Trash and recovery copies stay in this vault and are excluded from Git revisions.
+
+## Navigate scenes
+
+Each chapter holds its prose beneath optional YAML frontmatter. Press Enter
+twice or use **Insert scene break** to start the next scene. Threadmark
+writes a standalone `---` surrounded by blank lines. The explorer lists
+scenes under the open chapter. Selecting a scene moves the caret without
+saving or opening another file. Beat markers appear inline and do not add to the word count.
+
+1. Click the three stars at a scene break to edit the scene that follows.
+2. Fill in **Title**, **Scene goal**, **POV** (point of view), or **Location**.
+   For example, give Mara a deadline for reaching the church.
+
+   ![Scene details showing Mara Vale’s goal of reaching the church before the tide turns in Greyhaven](./screenshots/scene-details.webp)
+
+3. Choose **Save scene** to keep the details hidden behind the stars.
+   To remove the details without deleting the break, clear all four fields
+   and save. Press Escape to cancel.
+
+## Book properties
+
+Open a vault and choose **File → Book Properties…**, click the sliders beside
+the vault name, or search for **Book Properties** in the command palette.
+
+- **General** holds the title, subtitle, author, language, genre, series,
+  book number and synopsis. The vault name and system language appear as
+  hints when those fields are blank. Changing the title leaves the folder
+  and vault name alone.
+- **Writing Goals** shows the chapter word total and estimated reading time.
+  Set a target word count, a reading duration, or both. Clear all three time
+  fields to remove the duration. Leave reading speed blank to use 240 words
+  per minute across the vault.
+
+**Save** writes both tabs to `book.yaml` in the vault root, creating it if
+needed. Custom fields are retained, though YAML formatting can change.
+**Cancel** or Escape discards pending edits. If another editor changes the
+file, copy any pending edits before closing and reopening Book Properties.
+Files with explicit YAML tags must be edited externally.
+
+## Document properties
+
+Open a chapter or Story Bible sheet and choose the right sidebar icon
+or **View → Toggle Document Properties**. Edit chapter details, writing
+goals and tags in the right sidebar. Choose a word or reading time target. Switching units converts the goal
+using the vault reading speed. Press Enter or type a comma to add a character,
+place or tag. Use `\,` for a comma inside a name. Click the name on a pill
+to choose its color or click × to remove that item from this file. Colors
+follow the theme and are remembered on this device across vaults. Aliases
+still take one entry per line.
+
+Under **Story details**, confirmed Story Bible links automatically fill
+**Characters** and **Places**. For example, `[[Ada Lovelace|Ada]]` adds
+`[[Ada Lovelace]]` once, even if you link Ada several times. Plain mentions
+and unresolved suggestions do not add entries. **Location** stays available
+for your choice of main setting.
+
+A lock replaces × while a link exists in the prose, a beat, a scene break,
+POV, Location or Summary. Remove the last link to make a saved entry removable.
+You can still add and remove other names by hand. Existing chapters show
+linked entries when opened and write them to YAML on the next edit and
+autosave or when you press **Cmd/Ctrl+S**.
+
+New chapters start in **draft**. Choose outline, draft, revising, edited or
+final under **Status**, or type a stage of your own. Search for
+`status:revising` to find chapters in that stage. Clear the field to remove it.
+
+Both chapters and Story Bible sheets have a **Summary**. On a sheet,
+**First appearance** shows the earliest indexed chapter in manuscript order
+when available. Type a chapter link to override it or clear the field to
+return to the suggestion.
+
+Open **Custom properties → Add property** to add a named value. Choose
+Text, Number, Boolean, Date, Wikilink or List (one item per line).
+**Select** suggests existing text values for that name across the vault.
+Select values and dates reopen as plain text. Choose **Apply** to include
+the change in the next document save. Use **Edit → Remove** to delete a
+custom property. Edit nested mappings, mixed lists and anchored values
+in the Markdown file.
+
+Open **Beats** for a numbered list in manuscript order. Click a title to
+jump to the marker, the pencil to edit it, or × to remove it.
+**Add beat** inserts at the current paragraph, or just after it if it contains prose.
+You can also type `/beat` on a blank line. Drag markers to reorder them.
+These edits belong to the manuscript and support Undo. Older YAML beats are preserved in the file.
+
+**Reset properties** drops pending metadata edits and keeps your prose edits.
+Closing the sidebar retains changes. Autosave, Cmd+S or Ctrl+S, or switching files
+saves prose and properties together. Editing properties may reformat YAML. Prose-only edits
+keep the original frontmatter formatting.
+
+## Save a revision
+
+1. Press **Cmd/Ctrl+Shift+P**, type `revision`, and choose **Save revision**.
+   You can also use **More actions → Save revision** or **File → Save Revision**.
+
+   ![Command palette with Save revision selected after searching for revision](./screenshots/command-palette.webp)
+
+2. Threadmark saves pending file and property edits. If the vault has no Git
+   repository, choose **Start local history** to initialize one. Review the
+   list of new, edited, and removed files.
+3. Enter a **Revision name** you’ll recognize later. Use **What changed?**
+   to record why you made the edit.
+
+   ![An edited chapter with the revision name Revise the opening and a note about the ink on the chart](./screenshots/save-revision.webp)
+
+4. Choose **Save revision** to create one local Git commit on the current
+   branch. The name becomes its subject and the description becomes its
+   message body.
+
+Threadmark uses your Git identity, falling back to
+`Threadmark Writer <writer@threadmark.local>` if unavailable.
+
+The desktop revision includes Markdown files directly under `Chapters/`,
+`StoryBible/Characters/`, `StoryBible/Places/`, and `StoryBible/Items/`, plus `book.yaml`,
+`.threadmark/config.json` and saved Story Bible templates.
+It excludes the cache and unrelated files. No push occurs.
+Finish staged or conflicting changes in Git before saving a revision.
+Use **Refresh** if files changed while you were writing the description.
+
+## Review a manuscript against Git
+
+1. Open a chapter and choose **History** in the left sidebar.
+
+   ![The History tab listing three saved revisions of the open chapter](./screenshots/history.webp)
+
+2. Select a revision to compare it with your current text, including unsaved
+   edits. In this example, the old word *path* appears in red strikethrough
+   and its replacement *bridge* appears in green.
+
+   ![Review changes showing path replaced by bridge and the Keep and Revert buttons](./screenshots/compare.webp)
+
+You can also choose **More actions → Review changes** or search for **diff**
+in the command palette. The list follows first-parent history at the current
+path and collapses consecutive identical file versions.
+
+Use **Previous** and **Next** to inspect each change. **Keep** leaves
+the working text intact. **Revert** marks a change for restoration from Git.
+Apply the selected reverts as one undoable edit, or press Escape to cancel.
+Unmarked changes stay as written. The usual save behavior preserves the
+current YAML header. Review never checks out, stages or commits files.
+
+## Check characters and places
+
+By default, Threadmark analyzes the open chapter after one second of idle time.
+The NER indicator in the status bar follows the active chapter even with
+the sidebar hidden. **Pending** means Threadmark is waiting for a pause,
+**Analyzing…** means a scan is running, and **Ready** means results are current.
+Hover for the last scan’s engine or error details. Click the indicator to open
+**Entities**.
+
+![The Entities panel showing character and place mentions beside the chapter](./screenshots/entities.webp)
+
+To scan immediately, choose **Refresh** in Entities, **Analyze chapter** in
+manual mode, or **Writing → Analyze Chapter**. This manual scan uses the current editor prose, including unsaved
+changes, without sending YAML or Markdown formatting to the extractor.
+Results group known names and aliases from the Story Bible and list new
+discoveries with mention counts. Editing marks the previous results as
+outdated. Analysis leaves the manuscript and links unchanged.
+
+To change the delay, open **Settings → Entity recognition (NER)**
+and set **Live chapter analysis** to 0.5, 1 or 2 seconds of idle time.
+Threadmark scans chapter paragraphs locally, reuses unchanged results and
+keeps each split pane independent. This preference applies on this device.
+Choose **Manual only** to turn off background analysis.
+
+The dictionary is always available. Choose **Entities → ⚙ → Download GLiNER** to add local inference. This downloads the
+[quantized GLiNER Small v2.1 model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
+(about 192 MB) into the application's local data folder under `models/`.
+Both files are verified against pinned SHA-256 hashes. No manuscript data is
+sent. In manual mode, run **Analyze chapter** again after installation. If the model fails,
+the dictionary remains available and settings offer reinstallation.
+
+See the [vault schema](https://christopherscottdenny.github.io/threadmark/schema/)
+for chapter and Story Bible examples.
+
+### Link a recognized name
+
+With **Live chapter analysis** on, solid purple and green underlines identify
+characters and places. A dashed gold line marks a discovery or a name with
+multiple matches. Existing wikilinks have dotted underlines. Hover over a
+name to see its match and available action. Focus mode hides the underlines.
+
+Place the caret in an underlined name or select it and press **Cmd+.** on
+macOS or **Ctrl+.** on Windows and Linux. The shortcut keeps your wording.
+For example, linking the alias Elena to Elena Rostova inserts
+`[[Elena Rostova|Elena]]`.
+
+- For a shared alias, choose the matching Story Bible entry. Use Tab and
+  Enter to choose from the keyboard, or Esc to cancel.
+- For a discovery, choose **Match to existing sheet**, **Link only**, **Create character**, or **Create
+  place**. Creating a sheet saves pending edits and adds a Markdown file
+  under `StoryBible/Characters/` or `StoryBible/Places/`.
+- Undo and redo apply to the link in one step. Undo keeps a newly created
+  sheet in the vault.
+
+### Customize Story Bible templates
+
+Open a vault and choose **Settings → Story Bible templates**. You can also
+choose **Edit templates** while creating a sheet. Your name and aliases
+stay in the creation dialog.
+
+1. Choose **Character**, **Place** or **Item**. Each type has a separate
+   template for this vault.
+2. Edit the Markdown body. For example, add `## Who owns {{name}}?` to
+   the item template. When you create Silver Compass, the heading becomes
+   **Who owns Silver Compass?** Threadmark supplies the title, type and
+   aliases in the YAML header.
+3. Choose **Preview** to see the result with a sample name or the name
+   you entered. Switch types to edit more than one template.
+4. Choose **Save templates**. The changes apply to new sheets only.
+   Existing sheets stay as written.
+
+Save an empty template to start with a blank body. Choose **Restore default**
+and save to bring back the built-in sections for the selected type.
+
+### Create and link an item
+
+Type `[[Silver Compass` in the editor, choose **Create “Silver Compass”**,
+add any aliases, and choose **Create item**. For an existing unresolved
+wikilink, right-click the link and choose **Create sheet…** and **Create item**.
+Threadmark saves the sheet as `StoryBible/Items/Silver Compass.md`.
+
+Use `/item` to find a saved item by name or alias and insert its wikilink.
+The Story Bible lists items under **Items**. Only explicit wikilinks count
+as item appearances. Adding a sheet leaves automatic prose detection unchanged.
+
+### Manage sheets in the Story Bible browser
+
+Open **Story Bible** in the explorer and choose **+ New** to create a
+character, place or item. The **+** beside each group selects that type
+for you. Enter the name and optional aliases. The new sheet opens with
+your vault’s template, even if you have no chapters.
+
+Right-click a sheet or choose **•••** to open it, open it beside the
+current document or choose **Delete…**. Threadmark saves pending edits
+and counts wikilinks using the name or aliases in chapter prose,
+properties, beats, scene breaks and other sheets. A shared alias can
+match more than one sheet. Plain mentions are excluded.
+
+**Move to Trash** leaves your manuscript and wikilinks unchanged. The sheet
+leaves search and suggestions. Links can become unresolved until you restore
+it. Open **Story Bible → Trash** to restore a sheet to its original path.
+If its filename, name or alias has been reused, resolve the conflict first.
+Trash is local to the vault and excluded from revisions. **Delete permanently**
+requires a separate confirmation and cannot be undone from Trash.
+
+### Create a Story Bible sheet
+
+In **Entities → Discoveries**, choose **Create sheet** to add a character
+or place without inserting a link. If the results are outdated, analyze the
+chapter again. You can also use the keyboard shortcut above to create and
+link in one step.
+
+Review the canonical name and enter optional aliases, one per line. For
+example, use **Isle of Avalon** as the name and **Avalon** as an alias.
+Choose **Create place** to save `StoryBible/Places/Isle of Avalon.md`.
+The shortcut preserves the original wording as `[[Isle of Avalon|Avalon]]`.
+The sidebar leaves the prose unchanged. Both actions save pending edits first.
+Names and aliases must be distinct across sheets. An existing file is never
+overwritten.
+
+Open **Story Bible** in the file explorer and select a character to edit
+their sheet. You can use headings to organize goals and relationships.
+
+![Mara Vale’s Story Bible sheet with her goals and relationships](./screenshots/story-bible.webp)
+
+### Wikilinks and backlinks
+
+In a vault document, type `@` or `[[` and part of a name or alias.
+Use ↑ and ↓ to highlight a result and Enter to insert it.
+
+- Type `@Liz` to choose **Liz**, **Lizzie**, or **Elizabeth Montgomery**.
+  Choosing **Liz** inserts `[[Elizabeth Montgomery|Liz]]` and displays **Liz**.
+  If two characters share an alias, check the full name under each result.
+- Type `[[Liz` to find **Elizabeth Montgomery** and insert
+  `[[Elizabeth Montgomery]]` by default.
+- Highlight a canonical name and press Tab or →, or click **›**, to browse
+  all its aliases. Press ← to return to the search results.
+
+To read an entry without replacing what you typed, click the open icon
+beside the match or press Cmd+Enter (Ctrl+Enter on Windows and Linux).
+Use Back to return.
+
+If the name is new, choose **Create “Mira”** and select **Create character**,
+**Create place**, or **Create item**. Threadmark saves pending edits, creates the Story Bible
+sheet and inserts the link. Undo removes the link and keeps the sheet.
+Choose **Link only** to skip sheet creation. With `@Mira`, the first
+suggestion for an unknown name inserts just the link. Use `[[` for names
+containing spaces. Escape dismisses suggestions without changing the text.
+
+Open **Entities** in a chapter to see characters, places and other entries.
+**This chapter** combines saved references with the latest chapter analysis.
+Use **Entire vault** for saved occurrences across files. Filter by name or
+alias, then expand a name to open its sheet or jump to a passage. A link
+also listed as an appearance counts once. Properties links open the metadata
+panel. If indexing fails, you can still edit and analyze the chapter.
+
+Use **Link** beside a detected passage in the current chapter to link that
+mention. In **Discoveries**, use **Ignore** to hide a suggestion for this
+panel session. **Restore ignored** brings hidden suggestions back.
+
+### Match a discovery to an existing sheet
+
+Choose **Match to existing sheet** and search by name or alias. Select the
+sheet, then pick a passage or all exact matches in this chapter. The panel
+starts with the first unlinked mention. The keyboard shortcut starts with
+the mention under the caret. Existing links and code are skipped.
+
+For example, matching The Captain to Jonathan Blackwood inserts
+`[[Jonathan Blackwood|The Captain]]`. Check **Save “The Captain” as an alias**
+to recognize that wording in future scans throughout the vault. Undo reverses
+the chapter links together. To remove a saved alias, edit the sheet properties.
+
+The editor hides the brackets around complete wikilinks. A link such as
+`[[Ada Lovelace#notes|Ada]]` displays as **Ada**. Place the caret inside the
+name to reveal the source. Move it outside to hide the brackets again.
+Dotted underlines distinguish characters, places, and organizations.
+Focus Mode hides the underlines.
+
+Hover over a reference to preview a matching Story Bible sheet. Use
+Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Click or
+right-click a reference for icons beside **Bold** and **Italic**. Hover over
+an icon to see its action. **Remove link** keeps the visible text.
+
+Click an underlined name to link it or open its Story Bible sheet. For a
+recognized alias, **Remove alias** asks for confirmation before removing it
+from the sheet throughout the vault. The manuscript text stays unchanged.
+
+If a reference has no sheet, choose **Create sheet…**, then **Create character**
+or **Create place**. For example, `[[London#History|the city]]` creates a sheet
+named London and keeps the original link intact.
+
+## Writing preferences
+
+Choose **View → Toggle Focus Mode** to hide the surrounding controls and
+concentrate on the active pane. Beats, notes, scene labels, proofing marks
+and the formatting toolbar stay hidden while you write. Press Esc to leave focus mode.
+
+Open **More actions → Settings** to change the focus highlight, choose a
+theme, adjust typography, or enable **Typewriter scrolling**. Press
+**Cmd/Ctrl + Shift + T** to toggle this preference. Centering only runs in
+Focus mode. You can scroll
+away to review earlier paragraphs until you type or move the cursor again.
+
+In the desktop app, open the left file explorer and choose an English
+dialect under **Proofing**. Select **Off** to hide the underlines. Click an
+underlined word to review suggestions. **Cmd/Ctrl + .** also opens suggestions
+when the cursor is outside a recognized entity.
+With a vault open, you can add unfamiliar words to its dictionary.
+
+Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, **Nord**, or **Nord Dark**.
+The light/dark shortcut switches within the selected palette.
+**Default** follows the desktop startup theme in `settings.toml` when configured,
+or your last default light/dark preference otherwise.
+
+![The chapter editor and file explorer in Nord Dark](./screenshots/dark.webp)
+
+## Configure entity recognition
+
+In the desktop app, open **More actions → Settings → Entity recognition (NER)**.
+Choose **Dictionary only** for Story Bible names, aliases and capitalized
+phrases, or **GLiNER + dictionary** for additional offline model predictions.
+Download the managed model once or provide your own compatible ONNX model
+and tokenizer under **Model and runtime paths**. Use only trusted native
+runtime libraries and restart after changing the library path.
+
+Enter comma-separated labels and a minimum confidence from 0 to 1.
+**Save NER settings** updates the user-level `settings.toml` shared with the
+CLI. Run chapter analysis again to see the effects. Until you configure
+entity extraction, the desktop app uses the managed model when installed.
+
+### Manage Story Bible names
+
+Expand **Story Bible** in the explorer and search by name or alias. Open a
+sheet and edit **Title** and **Aliases** in Properties. Enter one alias per
+line. A warning identifies other sheets that use the same name. Shared
+aliases are allowed but may require disambiguation. When changing a title,
+keep the previous title as an alias to preserve references. Saving updates
+recognition without renaming the Markdown file or rewriting chapters.
+
+### Navigate saved appearances
+
+Open **Entities → Entire vault** in a chapter. Search by name or alias
+and expand an entry to see mentions grouped by chapter and scene. Select
+an excerpt to jump to the passage, or choose **Open sheet** for a matching
+Story Bible entry.
+
+**Linked** marks an explicit wikilink. **Detected** marks a dictionary match
+in saved prose. The scene list excludes metadata, code and ordinary Markdown links.
+It updates after saving. Chapter analysis can include unsaved mentions.
+The saved dictionary checks individual Markdown text runs. A name split
+across formatting, such as `Éva **Stone**`, can be missed. Use an explicit
+wikilink when you need a reference to count reliably.

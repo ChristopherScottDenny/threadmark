@@ -1,16 +1,103 @@
-# Threadmark
+<h1>
+  <img src="src-tauri/icons/32x32.png" alt="Threadmark Icon" width="32" align="center" />
+  Threadmark
+</h1>
 
-> Local-first Markdown writing studio with offline Named Entity Recognition (NER) for automatic character & place linking, optional BYOK AI, and built-in Git version control.
+> [!WARNING]
+> **Active Development:** This project is currently in active early development. Features, file formats, and APIs are subject to breaking changes without notice. Please back up your files regularly before using it with important work.
 
-## Why Threadmark?
-- **100% Plain-Text Portability:** Your chapters and Story Bible live as standard `.md` files with YAML frontmatter—readable in Obsidian, VS Code, or any editor forever.
-- **Offline Entity Detection:** Automatically spots characters and places as you draft, resolving nicknames via YAML `aliases` and building a linked Story Bible without sending unpublished manuscripts to the cloud.
-- **Writer-Friendly Git:** Invisible draft snapshots, word-count prose diffs, and one-click "Alternate Scene" branches powered by embedded `libgit2`.
-- **Optional BYOK AI:** Connect OpenAI, Anthropic, OpenRouter, or local Ollama models using your own key (stored in your OS Keychain) for deep coreference resolution and character sheet summaries.
+Threadmark is a local-first writing studio for novels. Keep your chapters,
+characters, places, and items together in a folder of Markdown files you can open
+in any editor.
 
-## Development Status
-Currently in **v0.1 (Rust Core Engine)**. See [`docs/ROADMAP.md`](docs/ROADMAP.md) and [`AGENTS.md`](AGENTS.md) for architecture details.
+[Writer’s guide](docs/WRITING.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
 
-```bash
-cargo test --workspace
-```
+![The chapter editor with the chapter list and Story Bible open on the left](docs/screenshots/hero.webp)
+
+## Get started
+
+The desktop editor is in development. Check [GitHub Releases](https://github.com/ChristopherScottDenny/threadmark/releases)
+for available builds or [run Threadmark from source](docs/DEVELOPMENT.md#run-locally).
+
+1. Choose **Quick Start** for an untitled project, or **Create vault**
+   to choose a name and parent folder.
+2. A new vault opens with a blank chapter. Write a paragraph, then press
+   Enter twice to start a new scene. Choose **+ New** beside **Chapters** when you’re ready for the next chapter.
+3. Open the [command palette](docs/WRITING.md#find-a-command) with
+   **Cmd+Shift+P** on macOS or **Ctrl+Shift+P** on Windows and Linux.
+
+Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#open-a-project).
+
+## Writing with Threadmark
+
+| Task | What you can do |
+| --- | --- |
+| [Organize a draft](docs/WRITING.md#manage-chapters-and-scenes) | Insert or duplicate chapters and scenes, and recover deleted drafts from Manuscript Trash. |
+| [Build a Story Bible](docs/WRITING.md#manage-sheets-in-the-story-bible-browser) | Create characters, places, and items from editable templates. Link them by name or alias with `@` or `[[`. |
+| [Search a vault](docs/WRITING.md#search-a-vault) | Search across chapters and notes, then narrow results by tag or property. |
+| [Keep notes in view](docs/WRITING.md#edit-two-files-at-once) | Open a Story Bible sheet beside your chapter or compare two chapters. |
+| [Track progress](docs/WRITING.md#document-properties) | Set word-count and reading-time goals for each chapter in YAML frontmatter. |
+| [Check characters and places](docs/WRITING.md#check-characters-and-places) | Find names and aliases on your computer without uploading your manuscript. |
+| [Review revisions](docs/WRITING.md#save-a-revision) | Save named local Git revisions, compare drafts, and restore individual edits. |
+
+<details>
+<summary>View five more screenshots</summary>
+
+**Writing with the explorer hidden**
+
+![A chapter with the file explorer tucked away](docs/screenshots/writing.webp)
+
+**Story Bible**
+
+![Mara Vale’s Story Bible sheet with her goals and relationships](docs/screenshots/story-bible.webp)
+
+**Characters and places**
+
+![The Entities panel showing character and place mentions beside the chapter](docs/screenshots/entities.webp)
+
+**Revision history**
+
+![The History tab listing three saved revisions of the open chapter](docs/screenshots/history.webp)
+
+**Nord Dark**
+
+![The chapter editor and file explorer in Nord Dark](docs/screenshots/dark.webp)
+
+</details>
+
+For command-line workflows, see the [CLI guide](docs/CLI.md). The
+[vault schema](docs/SCHEMA.md) explains the folder layout, YAML fields, and
+links between files.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to report a bug, suggest a feature,
+or submit a change. The [developer guide](docs/DEVELOPMENT.md) covers setup
+and testing.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a
+vulnerability privately, follow the [security policy](SECURITY.md).
+
+## License
+
+Threadmark is licensed under the **GNU Affero General Public License,
+version 3 only** (`AGPL-3.0-only`). The [LICENSE](LICENSE) file contains the
+full terms. See [third-party notices](THIRD_PARTY_NOTICES.md) for additional
+licensing information about optional dependencies.
+
+### Why we use a Contributor License Agreement
+
+We’d like to keep the option of offering Threadmark through the Apple App
+Store someday. A future App Store build may need different distribution
+terms. The [Contributor License Agreement (CLA)](CLA.md) gives the maintainer
+permission to distribute contributions under the AGPL or other license terms,
+so we can explore that option without asking every contributor for permission
+again.
+
+You keep ownership of your contributions. The CLA does not change the
+AGPL license for the code in this repository. If you submit a pull request,
+follow the CLA bot’s instructions to sign.
+
+## Support Threadmark
+
+If Threadmark helps you write, you can [support development on Ko-fi](https://ko-fi.com/christopherdenny).

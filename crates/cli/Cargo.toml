@@ -1,13 +1,29 @@
 [package]
 name = "threadmark-cli"
 version.workspace = true
+authors.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Local-first Markdown writing studio CLI"
+repository.workspace = true
+readme = "README.md"
+keywords = ["markdown", "writing", "novel", "story", "cli"]
+categories = ["command-line-utilities", "text-editors"]
 
 [[bin]]
 name = "threadmark"
 path = "src/main.rs"
 
 [dependencies]
-anyhow.workspace = true
-threadmark-core = { path = "../core" }
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+serde_json.workspace = true
+threadmark-core = { version = "0.4.0", path = "../core" }
+
+[dev-dependencies]
+git2.workspace = true
+
+[features]
+default = []
+gline-ner = ["threadmark-core/gline-ner"]

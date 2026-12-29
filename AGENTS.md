@@ -17,6 +17,18 @@
 - Frontend type-check *(v0.2+)*: `pnpm tsc --noEmit`
 - Desktop dev app *(v0.2+)*: `pnpm tauri dev`
 
+## Git Workflow
+Follow the branch types, naming, and pull request targets in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Keep issue work on a dedicated feature branch and do not commit feature work directly to `main` or `develop`.
+
+- Before creating a feature branch, fetch the latest remote `develop` and create the branch from `origin/develop` (not a possibly stale local `develop`):
+  ```bash
+  git fetch origin develop
+  git switch --create feature/<short-description> origin/develop
+  ```
+- Before opening a pull request, fetch the target branch and run `scripts/pr-checklist.sh --base-ref origin/develop` for feature work or `scripts/pr-checklist.sh --base-ref origin/main` for a hotfix. Resolve failures and install any required checklist tools before creating the PR; do not skip the script.
+
+Releases ship by PR from `develop` into `main` (merge commit) followed by a `vX.Y.Z` tag on `main`; there are no `release/*` branches.
+
 ## Strict Coding & Data Rules
 1. **Plain-Text Portability:** All manuscript chapters and Story Bible sheets must remain valid Markdown with standard YAML frontmatter. Never invent proprietary binary formats for user prose.
 2. **Git & Cache Hygiene:** Never write high-frequency caches (`.threadmark/index.sqlite`) or API keys into Git-tracked files. BYOK keys must use the OS keychain via the `keyring` crate.

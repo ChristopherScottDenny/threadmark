@@ -1,0 +1,11 @@
+packages:
+  - website
+
+allowBuilds:
+  esbuild: true
+
+# Upstream ranges still select versions below the security fixes.
+overrides:
+  "micromark-extension-math@3.1.0>katex": "0.19.1"
+  "svgo@4.1.0>css-select": "7.0.0"
+  "svgo@4.1.0>css-what": "8.1.0"
