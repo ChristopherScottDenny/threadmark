@@ -212,7 +212,7 @@ Explorer and return to Search to resume the same query in this vault.
 
 ## Start a chapter
 
-With a vault open, choose **File → New Chapter** or **New chapter** in the
+With a vault open, choose **+ New** beside **Chapters** or **New chapter** in the
 command palette. At the end of a paragraph in a chapter, press Enter twice
 for a scene break. Press Enter a third time immediately to replace that
 break with a new chapter file.
