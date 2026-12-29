@@ -13,6 +13,8 @@ build = "build.rs"
 
 [dependencies]
 regex = "1"
+zip = { version = "9.10.1", default-features = false }
+quick-xml = "0.41"
 thiserror.workspace = true
 tracing.workspace = true
 serde.workspace = true

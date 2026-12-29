@@ -6922,6 +6922,7 @@ dependencies = [
  "gline-rs",
  "orp",
  "pulldown-cmark",
+ "quick-xml 0.41.0",
  "regex",
  "rusqlite",
  "serde",
@@ -6932,6 +6933,7 @@ dependencies = [
  "unicode-normalization",
  "walkdir 3.1.1",
  "yaml-rust2",
+ "zip 9.10.1",
 ]
 
 [[package]]
