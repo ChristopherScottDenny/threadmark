@@ -43,6 +43,37 @@ pnpm exec playwright install chromium
 pnpm test:ui
 ```
 
+### DOCX rendering
+
+Linux CI also runs the export fixture through headless LibreOffice. To run
+it locally, put LibreOffice Writer's `soffice` on PATH and use a Python 3
+virtual environment with `pypdf` installed.
+
+```bash
+python3 -m pip install 'pypdf>=5,<7'
+cargo test --locked -p threadmark-core --lib libreoffice_renders_docx -- --ignored
+```
+
+The test renders Standard Manuscript without a title page and Reading Copy
+with one. It checks running headers, page numbers, chapter pagination,
+numbered and nested lists, scene separators, Unicode and the external link. It uses a
+temporary LibreOffice profile and leaves the vault untouched. The default
+Rust suite checks the DOCX package directly without these dependencies.
+
+For manual checks, copy [the export fixture](../crates/core/tests/fixtures/export)
+to a temporary folder before opening it as a vault. Save outside the copy.
+On each platform, cancel once, save both presets and decline an overwrite.
+Compare the Markdown and book.yaml with the originals. Open each export in
+Word and LibreOffice, record the version and any repair prompts, and verify
+the following results for [#169](https://github.com/ChristopherScottDenny/threadmark/issues/169).
+
+- Standard Manuscript has two pages with a centered `#`. Reading Copy with
+  the title page enabled has three pages and a centered `* * *`.
+- The title page has no header. The first chapter starts at page 1 and the
+  second at page 2. The list begins at 3 and has a nested bullet.
+- Edit a paragraph, check the accented dialogue and confirm that no
+  `private` markers appear in any part of the unzipped package.
+
 ## Pull request checks
 
 Run the local CI checklist before opening or updating a pull request:
