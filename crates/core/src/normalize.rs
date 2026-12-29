@@ -1,9 +1,9 @@
 //! Deterministic link normalization.
 //!
-//! A [`LinkKey`](crate::normalize::LinkKey) is the canonical lookup key for a link target. Display text is
+//! A [`LinkKey`] is the canonical lookup key for a link target. Display text is
 //! never derived from the key; callers keep the original text separately.
 //!
-//! Algorithm (version [`NORMALIZATION_VERSION`](crate::normalize::NORMALIZATION_VERSION)):
+//! Algorithm (version [`NORMALIZATION_VERSION`]):
 //! 1. Unicode NFC normalization.
 //! 2. Full Unicode lowercase mapping (`str::to_lowercase`).
 //! 3. NFC again, since case mapping can produce non-normalized sequences.

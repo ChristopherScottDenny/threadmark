@@ -21,6 +21,9 @@ tracing-subscriber.workspace = true
 serde_json.workspace = true
 threadmark-core = { version = "0.4.0", path = "../core" }
 
+[dev-dependencies]
+git2.workspace = true
+
 [features]
 default = []
 gline-ner = ["threadmark-core/gline-ner"]
