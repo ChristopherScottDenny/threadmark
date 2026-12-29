@@ -37,12 +37,22 @@ Threadmark because Apple can’t verify the developer or check the app for malwa
 If you trust the copy you downloaded from Threadmark’s GitHub releases, you
 can approve it on this Mac.
 
-1. Dismiss the warning and open **Apple menu → System Settings → Privacy & Security**.
-2. Scroll down to **Security** and click **Open Anyway** next to Threadmark.
-3. Authenticate if prompted, then click **Open** to confirm.
-
 If macOS says the app is damaged or will harm your Mac, stop and follow
 [Apple’s guidance on security alerts](https://support.apple.com/en-us/102445).
+
+1. If you see **“Threadmark.app” Not Opened**, click **Done**.
+
+   ![macOS could not verify Threadmark. Done is below Move to Trash.](./screenshots/macos-blocked.webp)
+
+2. Open **Apple menu → System Settings → Privacy & Security**. Scroll down to
+   **Security** and click **Open Anyway** next to Threadmark.
+
+   ![The blocked Threadmark message with Open Anyway on the right.](./screenshots/macos-security.webp)
+
+3. When macOS asks **Open “Threadmark.app”?**, click **Open Anyway** again.
+   Authenticate if prompted.
+
+   ![The confirmation dialog shows Open Anyway between Move to Trash and Done.](./screenshots/macos-confirm.webp)
 
 ### Install Threadmark on Windows
 

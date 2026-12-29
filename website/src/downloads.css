@@ -113,3 +113,13 @@ main:has(.studio) li a {
 }
 main:has(.studio) li a::after { content: "→"; }
 main:has(.studio) li a:hover { text-decoration: underline; }
+
+/* Display Retina captures at their original logical size. */
+main:has(.studio) .sl-markdown-content ol img[src*="macos-"] {
+  width: min(100%, 270px);
+  height: auto;
+}
+main:has(.studio) .sl-markdown-content ol img[src*="macos-security"] {
+  width: min(100%, 478px);
+  border-radius: .65rem;
+}
