@@ -130,6 +130,9 @@ jobs:
             unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
           fi
           if [[ "$RUNNER_OS" == Windows && -f signing.json ]]; then set -- --config signing.json; fi
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            export PATH="$GITHUB_WORKSPACE/.github/scripts/macos:$PATH"
+          fi
           pnpm build:desktop --target "$TARGET" --bundles "$BUNDLES" "$@"
           if [[ -n "${APPLE_ID:-}" ]]; then
             xcrun stapler validate "src-tauri/target/$TARGET/release/bundle/macos/Threadmark.app"

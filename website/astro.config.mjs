@@ -9,6 +9,7 @@ export default defineConfig({
     starlight({
       title: 'Threadmark Documentation',
       description: 'Guides and references for writing with Threadmark.',
+      components: { Hero: './src/Hero.astro', ThemeProvider: './src/ThemeProvider.astro' },
       customCss: ['./src/downloads.css'],
       social: [
         {
@@ -21,7 +22,7 @@ export default defineConfig({
         { label: 'Home', link: '/' },
         {
           label: 'Guides',
-          items: ['writing', 'cli'],
+          items: ['writing', 'cli', 'uninstall'],
         },
         {
           label: 'Reference',

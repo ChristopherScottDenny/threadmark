@@ -1,0 +1,22 @@
+#!/bin/bash
+# Tauri's DMG script tries detach three times with short waits. Give macOS
+# another ten seconds per attempt to release the temporary image on busy runners.
+set -eu
+
+if [[ ${1:-} != detach ]]; then
+    exec /usr/bin/hdiutil "$@"
+fi
+
+if /usr/bin/hdiutil "$@"; then
+    exit 0
+else
+    status=$?
+fi
+# EBUSY is 16 on macOS. Preserve all other failures and never force an eject.
+if [[ $status != 16 ]]; then
+    exit "$status"
+fi
+
+echo "DMG is busy. Retrying detach in 10 seconds." >&2
+sleep 10
+exec /usr/bin/hdiutil "$@"
