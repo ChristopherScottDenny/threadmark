@@ -78,7 +78,7 @@ test('four local variable fonts keep the document and caret intact', async ({ pa
   for (const family of ['Literata', 'Inter', 'JetBrains Mono', 'Lora']) {
     await page.getByLabel('Font family').selectOption({ label: family })
     await expect(editor).toHaveCSS('font-family', new RegExp(family))
-    await expect(editor.locator('h1')).toHaveCSS('font-weight', '650')
+    await expect(editor.locator('h1')).toHaveCSS('font-weight', '700')
     await expect(editor.locator('p').last()).toHaveCSS('line-height', '33px')
     await expect(editor.locator('p').last()).toHaveCSS('text-indent', '32px')
     expect(await page.evaluate(async name => (await document.fonts.load('20px "' + name + ' Variable"')).length, family)).toBeGreaterThan(0)

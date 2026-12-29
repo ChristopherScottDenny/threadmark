@@ -66,11 +66,21 @@ main .milkdown .ProseMirror > p {
   padding: 0;
 }
 main .milkdown .ProseMirror > p + p { text-indent: 1.6em }
-main .milkdown .ProseMirror > h1 {
-  text-align: center;
-  font: 1.4em var(--editor-font-family);
-  margin: 2em 0;
+main .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  text-align: left;
+  font-family: var(--editor-font-family);
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 0;
+  margin: calc(1.5 * var(--threadmark-font-size)) 0 calc(.5 * var(--threadmark-font-size));
 }
+main .milkdown .ProseMirror > :is(h1, h2, h3, h4, h5, h6):first-child { margin-top: 0 }
+main .milkdown .ProseMirror h1 { font-size: 2em; font-weight: 700 }
+main .milkdown .ProseMirror h2 { font-size: 1.6em }
+main .milkdown .ProseMirror h3 { font-size: 1.35em }
+main .milkdown .ProseMirror h4 { font-size: 1.15em }
+main .milkdown .ProseMirror h5 { font-size: 1.05em }
+main .milkdown .ProseMirror h6 { font-size: 1em }
 main .milkdown .ProseMirror hr {
   border: none;
   background: none;
@@ -586,7 +596,6 @@ dialog .beat-form { display: grid; gap: 1em; margin: 0; float: none }
 #db-info button { font: inherit; padding: 6px 10px }
 #db-info [role=alert] { color: #b03b29 }
 .dark #db-info [role=alert] { color: #ff9988 }
-main .milkdown .ProseMirror > :is(h1, h2, h3) { font-family: var(--editor-font-family); font-weight: 650 }
 
 .ProseMirror :is([data-note], [data-scene]) {
   font: 14px/1.5 "Inter Variable", sans-serif; margin: 1em 0; padding: .45em 1em;
