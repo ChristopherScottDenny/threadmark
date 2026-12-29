@@ -120,18 +120,12 @@ export function StoryDialog(props: Props) {
       close()
     }}>
       <h2>{heading}</h2>
-      {command === 'export' ? <>
-        <p>Manuscript export is planned. No files will be written.</p>
-        <label><input type="checkbox" checked disabled /> Exclude beats and editorial notes</label>
-        <button type="button" onClick={close}>Close</button>
-      </> : <>
         {fields.map((field, i) => <label key={field}>{field}
           <input name={field} data-story-links={scene && field !== 'Title' ? (field === 'POV' ? 'person' : field === 'Location' ? 'place' : 'all') : undefined}
             defaultValue={scene ? initial[i] : undefined} autoFocus={!i} required={!scene && !i}
             pattern={scene ? '(?!.*--).*' : i === 0 ? '.*\\S.*' : undefined} title={scene ? 'Avoid double hyphens in scene details' : undefined} />
         </label>)}
         <button>{breakPos !== undefined ? 'Save scene' : scene ? 'Insert scene break' : 'Insert epigraph'}</button>
-      </>}
     </form>
   </Modal>
 }

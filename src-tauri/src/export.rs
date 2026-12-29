@@ -1,0 +1,282 @@
+//! Desktop-only file selection and atomic delivery of compiled manuscripts.
+use crate::{externally_changed, vault_io, vaults, VaultState};
+use rfd::{AsyncFileDialog, AsyncMessageDialog, MessageButtons, MessageDialogResult};
+use serde::Deserialize;
+use std::{
+    collections::HashMap,
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+use threadmark_core::{
+    export::{compile, docx, Source},
+    goals::book,
+};
+
+#[derive(Deserialize)]
+pub(super) struct ExportRequest {
+    chapters: Vec<Chapter>,
+    entire: bool,
+    preset: Preset,
+    title_page: bool,
+    scene_separator: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Chapter {
+    path: String,
+    body: Option<String>,
+    frontmatter: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Preset {
+    StandardManuscript,
+    ReadingCopy,
+}
+
+fn manuscript(
+    state: &VaultState,
+    request: &ExportRequest,
+) -> Result<threadmark_core::export::Manuscript, String> {
+    let (name, root, files) = {
+        let guard = state.lock().map_err(|_| "Vault unavailable")?;
+        let vault = guard.as_ref().ok_or("Open a vault first.")?;
+        let files = vault
+            .files
+            .iter()
+            .filter(|f| f.path.starts_with("Chapters/"))
+            .map(|f| (f.path.clone(), f.clone()))
+            .collect::<HashMap<_, _>>();
+        (vault.name.clone(), vault.root.clone(), files)
+    };
+    vaults::validate(&root)?;
+    let changed = "Chapters changed on disk. Reopen the vault before exporting.";
+    if request.entire {
+        let mut count = 0;
+        for item in fs::read_dir(root.join("Chapters")).map_err(|e| e.to_string())? {
+            let entry = item.map_err(|e| e.to_string())?;
+            if entry.file_type().map_err(|e| e.to_string())?.is_file()
+                && entry
+                    .path()
+                    .extension()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("md"))
+            {
+                count += 1;
+                if !files.contains_key(&format!("Chapters/{}", entry.file_name().to_string_lossy()))
+                {
+                    return Err(changed.into());
+                }
+            }
+        }
+        if count != request.chapters.len() {
+            return Err(changed.into());
+        }
+    }
+    let mut texts = Vec::new();
+    for draft in &request.chapters {
+        let file = files.get(&draft.path).ok_or(changed)?;
+        if externally_changed(file)? {
+            return Err(format!(
+                "{} changed on disk. Copy unsaved edits before reopening.",
+                draft.path
+            ));
+        }
+        let body = draft.body.as_deref().unwrap_or(&file.body);
+        let text = if let Some(yaml) = &draft.frontmatter {
+            format!("---\n{}\n---\n{body}", yaml.trim_end_matches('\n'))
+        } else {
+            // Preserve the original YAML boundary, including empty frontmatter.
+            let header = &file.original[..file.original.len() - file.body.len()];
+            format!("{}{body}", header.trim_start_matches('\u{feff}'))
+        };
+        texts.push(text);
+    }
+    let sources = request
+        .chapters
+        .iter()
+        .zip(&texts)
+        .map(|(c, text)| Source {
+            path: &c.path,
+            markdown: text,
+        })
+        .collect::<Vec<_>>();
+    let book = book::load(&root).map_err(|e| e.to_string())?;
+    compile(&name, Some(&book), &sources, None).map_err(|e| e.to_string())
+}
+
+fn render(state: &VaultState, request: ExportRequest) -> Result<Vec<u8>, String> {
+    let manuscript = manuscript(state, &request)?;
+    docx::render_with_options(
+        &manuscript,
+        &docx::Options {
+            preset: match request.preset {
+                Preset::StandardManuscript => docx::Preset::StandardManuscript,
+                Preset::ReadingCopy => docx::Preset::ReadingCopy,
+            },
+            title_page: request.title_page,
+            scene_separator: request.scene_separator,
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+fn destination(mut path: PathBuf) -> Result<PathBuf, String> {
+    if !path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"))
+    {
+        let mut name = path.file_name().ok_or("Choose a filename.")?.to_owned();
+        name.push(".docx");
+        path.set_file_name(name);
+    }
+    if path.is_symlink() || path.try_exists().map_err(|e| e.to_string())? && !path.is_file() {
+        return Err("Choose a regular .docx file, outside any linked destination.".into());
+    }
+    Ok(path)
+}
+
+fn write(path: &Path, bytes: &[u8], replace: bool) -> std::io::Result<()> {
+    if replace
+        && fs::symlink_metadata(path).is_ok_and(|m| !m.is_file() || m.permissions().readonly())
+    {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    let mut temp =
+        tempfile::NamedTempFile::new_in(path.parent().ok_or(std::io::ErrorKind::InvalidInput)?)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    if replace {
+        temp.persist(path)?;
+    } else {
+        temp.persist_noclobber(path)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub(super) async fn export_docx(
+    state: tauri::State<'_, VaultState>,
+    request: ExportRequest,
+) -> Result<Option<String>, String> {
+    let name = vault_io(&state, |state| {
+        let guard = state.lock().map_err(|_| "Vault unavailable")?;
+        let vault = guard.as_ref().ok_or("Open a vault first.")?;
+        vaults::validate(&vault.root)?;
+        let book = book::load(&vault.root).map_err(|e| e.to_string())?;
+        let title = book
+            .title
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(&vault.name);
+        Ok(title.replace(|c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c), "_"))
+    })
+    .await?;
+    let Some(handle) = AsyncFileDialog::new()
+        .set_title("Export manuscript")
+        .add_filter("Word document", &["docx"])
+        .set_file_name(format!("{name}.docx"))
+        .save_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let path = destination(handle.path().to_owned())?;
+    let replace = path.try_exists().map_err(|e| e.to_string())?;
+    if replace
+        && AsyncMessageDialog::new()
+            .set_title("Replace Word document?")
+            .set_description(format!(
+                "Replace {}? The existing document will be overwritten.",
+                path.display()
+            ))
+            .set_buttons(MessageButtons::YesNo)
+            .show()
+            .await
+            != MessageDialogResult::Yes
+    {
+        return Ok(None);
+    }
+    vault_io(&state, move |state| {
+        let bytes = render(state, request)?;
+        write(&path, &bytes, replace).map_err(|e| {
+            format!(
+                "Could not save {}. Choose a writable location and retry. {e}",
+                path.display()
+            )
+        })?;
+        Ok(Some(path.display().to_string()))
+    })
+    .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn export_uses_live_inputs_without_saving_and_rejects_stale_files(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        fs::create_dir(root.join("Chapters"))?;
+        let path = root.join("Chapters/one.md");
+        fs::write(&path, "Original")?;
+        fs::write(root.join("book.yaml"), "title: Test novel")?;
+        let state = VaultState::default();
+        *state.lock().expect("vault") = Some(crate::read_vault(root)?);
+        let mut request: ExportRequest = serde_json::from_value(serde_json::json!({
+            "chapters":[{"path":"Chapters/one.md","body":"Edited prose","frontmatter":"title: Unsaved"}],
+            "entire":true,"preset":"reading_copy","title_page":true,"scene_separator":"***"
+        }))?;
+        let book = manuscript(&state, &request)?;
+        assert_eq!(book.title, "Test novel");
+        assert_eq!(book.chapters[0].title, "Unsaved");
+        let expected = compile(
+            "Test novel",
+            None,
+            &[Source {
+                path: "Chapters/one.md",
+                markdown: "Edited prose",
+            }],
+            None,
+        )?;
+        assert_eq!(book.chapters[0].body, expected.chapters[0].body);
+        assert_eq!(fs::read_to_string(&path)?, "Original");
+        fs::write(root.join("Chapters/new.md"), "Added outside the editor")?;
+        assert!(manuscript(&state, &request).is_err());
+        request.entire = false;
+        assert!(manuscript(&state, &request).is_ok());
+        fs::write(&path, "External change")?;
+        assert!(render(&state, request).is_err());
+        assert_eq!(fs::read_to_string(path)?, "External change");
+        Ok(())
+    }
+
+    #[test]
+    fn protects_sources_and_never_clobbers_unconfirmed_files(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let source = tmp.path().join("chapter.md");
+        fs::write(&source, "Chapter")?;
+        let path = destination(source.clone())?;
+        assert_eq!(path, tmp.path().join("chapter.md.docx"));
+        write(&path, b"original", false)?;
+        assert!(write(&path, b"replacement", false).is_err());
+        assert_eq!(fs::read(&path)?, b"original");
+        assert_eq!(fs::read_dir(tmp.path())?.count(), 2);
+        write(&path, b"replacement", true)?;
+        assert_eq!(fs::read(&path)?, b"replacement");
+        assert_eq!(fs::read_to_string(&source)?, "Chapter");
+        assert!(write(&tmp.path().join("missing/out.docx"), b"data", false).is_err());
+        #[cfg(unix)]
+        {
+            let link = tmp.path().join("link.docx");
+            std::os::unix::fs::symlink(source, &link)?;
+            assert!(destination(link).is_err());
+        }
+        Ok(())
+    }
+}

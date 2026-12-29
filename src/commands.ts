@@ -26,7 +26,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   if (inFile) file.push(['search-selection', 'Search for selected text'])
   if (desktop) file.push(['quick-start', 'Quick Start'])
   if (inFile || !desktop) file.push(['save', inFile ? 'Save file' : 'Save draft', mod+'S'])
-  if (hasVault) file.push(['book', 'Book Properties…'])
+  if (hasVault) file.push(['book', 'Book Properties…'], ['export', 'Export manuscript…'])
   if (hasVault) file.push(['revision', 'Save revision…'])
   if (inFile) file.push(['diff', 'Review changes…'])
 

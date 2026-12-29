@@ -1,3 +1,4 @@
+import { ExportDialog } from './ExportDialog'
 import { Manuscript, type ManuscriptAction, type Outcome } from './ManuscriptDialog'
 import { DeleteSheet, SheetTrash } from './SheetTrash'
 import type { SheetKind, SheetReferences } from './types/vault'
@@ -46,7 +47,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -276,7 +277,7 @@ export function App() {
   }, [left.save, right.save, rightActive])
 
   useEffect(() => {
-    if (!current || !dirty || busy || error || modal === 'diff') return
+    if (!current || !dirty || busy || error || modal === 'export' || modal === 'diff') return
     const timer = window.setTimeout(() => {
       const control = document.activeElement
       const editingProperties = !!metadata && control instanceof HTMLElement && !!control.closest('#properties, #writing-summary')
@@ -337,7 +338,7 @@ export function App() {
   })
 
   useEffect(() => {
-    if (!current || busy || manuscript || modal === 'diff' || externalSignal === processedSignal.current) return
+    if (!current || busy || manuscript || modal === 'export' || modal === 'diff' || externalSignal === processedSignal.current) return
     let cancelled = false
     const timer = window.setTimeout(() => {
       if (!operation.current) void checkFiles(() => cancelled)
@@ -459,6 +460,7 @@ export function App() {
           pane.open(vault.files.length, created)
           if (matchMedia('(max-width: 680px)').matches) setVisible(false)
         })
+      case 'export': return setModal('export')
       case 'book': return vault && setModal('book')
       case 'templates':
         if (vault) setModal('templates')
@@ -832,6 +834,7 @@ export function App() {
         <button disabled={busy}>Choose parent folder…</button>
       </form>
     </Modal>}
+    {modal === 'export' && <ExportDialog vault={vault} panes={[left, right]} close={close} />}
     {modal === 'book' && vault && <BookProperties name={vault.name} words={manuscriptWords(vault.files)}
       close={close} saved={wpm => { setVault(previous => previous && { ...previous, wpm }); close() }} />}
     {modal === 'guide' && <Suspense fallback={<Modal aria-label="Writer’s Guide">Loading guide…</Modal>}>
