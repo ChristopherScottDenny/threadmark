@@ -6,8 +6,42 @@ use crate::error::{Result, ThreadmarkError};
 use pulldown_cmark::{Event, Tag, TagEnd};
 use quick_xml::escape::escape;
 
-/// Render a compiled manuscript as an editable Word document.
+/// Built-in Word layouts.
+#[derive(Clone, Copy, Debug, Default)]
+pub enum Preset {
+    /// Double-spaced submission copy.
+    #[default]
+    StandardManuscript,
+    /// More compact layout for readers.
+    ReadingCopy,
+}
+
+/// Per-export settings. No changes are made to the source book.
+#[derive(Debug, Default)]
+pub struct Options {
+    /// Layout and default scene separator.
+    pub preset: Preset,
+    /// Include an unnumbered title page before the first chapter.
+    pub title_page: bool,
+    /// Literal replacement for the preset's scene separator.
+    pub scene_separator: Option<String>,
+}
+
+/// Render with Standard Manuscript settings and no title page.
 pub fn render(manuscript: &Manuscript) -> Result<Vec<u8>> {
+    render_with_options(manuscript, &Options::default())
+}
+
+/// Render an editable Word document with the selected layout.
+pub fn render_with_options(manuscript: &Manuscript, options: &Options) -> Result<Vec<u8>> {
+    let separator = options
+        .scene_separator
+        .as_deref()
+        .unwrap_or(match options.preset {
+            Preset::StandardManuscript => "#",
+            Preset::ReadingCopy => "* * *",
+        });
+    validate(separator)?;
     if manuscript.chapters.is_empty() {
         return Err(ThreadmarkError::Export("No chapters to export".into()));
     }
@@ -20,7 +54,7 @@ pub fn render(manuscript: &Manuscript) -> Result<Vec<u8>> {
             match item {
                 Content::SceneBreak if writer.tags.is_empty() => {
                     writer.paragraph("SceneBreak", false);
-                    writer.text("* * *", false)?;
+                    writer.text(separator, false)?;
                     writer.close();
                 }
                 Content::SceneBreak => return Err(invalid()),
@@ -32,7 +66,13 @@ pub fn render(manuscript: &Manuscript) -> Result<Vec<u8>> {
         }
         writer.close();
     }
-    package::finish(&writer.body, &writer.links, &writer.lists)
+    package::finish(
+        &writer.body,
+        &writer.links,
+        &writer.lists,
+        manuscript,
+        options,
+    )
 }
 
 fn invalid() -> ThreadmarkError {
@@ -106,7 +146,16 @@ impl Writer {
     fn ensure_paragraph(&mut self) {
         if !self.open {
             let quote = self.tags.iter().any(|t| matches!(t, TagEnd::BlockQuote(_)));
-            self.paragraph(if quote { "Quote" } else { "Normal" }, false);
+            self.paragraph(
+                if quote {
+                    "Quote"
+                } else if self.list_ids.is_empty() {
+                    "BodyText"
+                } else {
+                    "Normal"
+                },
+                false,
+            );
         }
     }
 
