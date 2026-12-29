@@ -4,7 +4,7 @@ import { docsSchema } from '@astrojs/starlight/schema';
 
 const docs = defineCollection({
   loader: glob({
-    pattern: ['CLI.md', 'WRITING.md', 'SCHEMA.md', 'INDEX.md'],
+    pattern: ['CLI.md', 'WRITING.md', 'SCHEMA.md', 'INDEX.md', 'UNINSTALL.md'],
     base: '../docs',
     generateId: ({ entry }) => entry.replace(/\.md$/, '').toLowerCase(),
   }),

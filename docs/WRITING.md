@@ -566,6 +566,8 @@ Threadmark scans chapter paragraphs locally, reuses unchanged results and
 keeps each split pane independent. This preference applies on this device.
 Choose **Manual only** to turn off background analysis.
 
+### Install GLiNER
+
 The dictionary is always available. Choose **Entities → ⚙ → Download GLiNER** to add local inference. This downloads the
 [quantized GLiNER Small v2.1 model and tokenizer](https://huggingface.co/onnx-community/gliner_small-v2.1/tree/8142fb00740ccea973e64b1272949ff48653df5e)
 (about 192 MB) into the application's local data folder under `models/`.

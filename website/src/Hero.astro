@@ -1,0 +1,67 @@
+---
+import { Image } from 'astro:assets';
+import darkEditor from '../../docs/screenshots/dark.webp';
+import editor from '../../docs/screenshots/hero.webp';
+
+const { hero } = Astro.locals.starlightRoute.entry.data;
+---
+
+<div class="studio">
+  <div>
+    <p class="label">A Markdown studio for novelists</p>
+    <h1 id="_top" data-page-title>{hero?.title}</h1>
+    <p class="intro">{hero?.tagline}</p>
+    <nav aria-label="Start using Threadmark">
+      <a href="#download-threadmark">Download <span aria-hidden="true">↓</span></a>
+      <a href={import.meta.env.BASE_URL.replace(/\/$/, '') + '/writing/'}>Writing guide <span aria-hidden="true">→</span></a>
+    </nav>
+  </div>
+  <a href={editor.src} class="preview dark:sl-hidden" aria-label="View the full-size Threadmark editor screenshot">
+    <Image src={editor} alt="Chapter editor with the chapter list and Story Bible on the left" loading="eager" fetchpriority="high" />
+  </a>
+  <a href={darkEditor.src} class="preview light:sl-hidden" aria-label="View the full-size Threadmark editor screenshot in Nord Dark">
+    <Image src={darkEditor} alt="Chapter editor and file explorer in Nord Dark" loading="eager" />
+  </a>
+</div>
+
+<style>
+  .studio {
+    display: grid;
+    gap: 2.5rem;
+    align-items: center;
+    padding-block: clamp(1.5rem, 5vw, 5rem);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    text-transform: uppercase;
+    font: 700 .73rem/1.5 var(--sl-font);
+    letter-spacing: .14em;
+    color: var(--sl-color-text-accent);
+  }
+  .label::before {
+    content: "";
+    width: .9rem;
+    height: 1.45rem;
+    background: var(--studio-marker);
+    clip-path: polygon(0 0,100% 0,100% 100%,50% 75%,0 100%);
+  }
+  h1 {
+    margin-block: 1rem;
+    font: 500 clamp(2.7rem, 7vw, 5.25rem)/1.05 Georgia, serif;
+    letter-spacing: -.055em;
+    color: var(--sl-color-white);
+  }
+  .intro { max-width: 43ch; font-size: 1.12rem; }
+  nav { display: flex; align-items: center; gap: 1rem 1.5rem; flex-wrap: wrap; margin-top: 1.75rem; }
+  nav a { text-decoration: none; font-weight: 600; color: var(--sl-color-text-accent); }
+  nav a:first-child { background: var(--studio-download); color: var(--studio-ink); padding: .7rem 1.25rem; border-radius: .5rem; }
+  nav a:hover { text-decoration: underline; text-underline-offset: .2em; }
+  span { margin-left: .35rem; }
+  .preview { cursor: zoom-in; }
+  img { display: block; width: 100%; height: auto; border-radius: .65rem; box-shadow: 0 1.1rem 3rem #2e344044; }
+  @media (min-width: 56rem) {
+    .studio { grid-template-columns: 4fr 5fr; }
+  }
+</style>

@@ -4,8 +4,8 @@
   gap: 0.65rem;
   padding: 0.75rem 1.25rem;
   border-radius: 0.65rem;
-  background: var(--sl-color-text-accent);
-  color: var(--sl-color-text-invert);
+  background: var(--studio-download);
+  color: var(--studio-ink);
   font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
@@ -29,3 +29,87 @@
   outline: 3px solid var(--sl-color-text-accent);
   outline-offset: 4px;
 }
+
+/* Match the studio's Nord themes, with darker Frost links on Snow Storm. */
+:root:has(.studio) {
+  --sl-color-bg: #2e3440;
+  --sl-color-bg-nav: #3b4252;
+  --sl-color-bg-inline-code: #434c5e;
+  --sl-color-hairline: #4c566a;
+  --sl-color-white: #eceff4;
+  --sl-color-text: #d8dee9;
+  --sl-color-text-accent: #88c0d0;
+  --sl-color-text-invert: #2e3440;
+  --studio-marker: #ebcb8b;
+  --studio-download: #a3be8c;
+  --studio-ink: #2e3440;
+  --studio-plum: #b48ead;
+  --studio-coral: #d08770;
+}
+:root[data-theme="light"]:has(.studio) {
+  --sl-color-bg: #eceff4;
+  --sl-color-bg-nav: #e5e9f0;
+  --sl-color-bg-inline-code: #d8dee9;
+  --sl-color-hairline: #c5cedd;
+  --sl-color-white: #2e3440;
+  --sl-color-text: #3b4252;
+  --sl-color-text-accent: #405f86;
+  --sl-color-text-invert: #eceff4;
+  --studio-marker: #d08770;
+  --studio-download: #41654f;
+  --studio-ink: #fff;
+  --studio-plum: #946b90;
+  --studio-coral: #bf616a;
+}
+.content-panel:has(.studio) {
+  background: radial-gradient(ellipse at 85% 10%, #b48ead24, transparent 45rem),
+    radial-gradient(ellipse at 60% 12%, #88c0d029, transparent 42rem);
+}
+main:has(.studio) .sl-markdown-content {
+  max-width: 60rem;
+  margin-inline: auto;
+  padding-block: 1rem;
+}
+main:has(.studio) .sl-markdown-content h2 {
+  font: 500 clamp(2rem, 4vw, 2.75rem)/1.2 Georgia, serif;
+  letter-spacing: -.03em;
+}
+main:has(.studio) .sl-markdown-content h3 {
+  border-inline-start: .22rem solid var(--studio-plum);
+  padding-inline-start: .75rem;
+}
+main:has(.studio) #install-threadmark-on-windows {
+  border-color: #81a1c1;
+}
+main:has(.studio) .sl-markdown-content h2::before {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: .2rem;
+  margin-bottom: .65rem;
+  border-radius: 1rem;
+  background: var(--studio-coral);
+}
+main:has(.studio) #get-started::before { background: var(--studio-plum); }
+main:has(.studio) #support-threadmark::before { background: var(--studio-marker); }
+main:has(.studio) .sl-markdown-content table { width: 100%; }
+main:has(.studio) .sl-markdown-content ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+main:has(.studio) .sl-markdown-content ul li {
+  margin: 0;
+  border-bottom: 1px solid var(--sl-color-hairline);
+}
+main:has(.studio) li a {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: .9rem;
+  text-decoration: none;
+}
+main:has(.studio) li a::after { content: "→"; }
+main:has(.studio) li a:hover { text-decoration: underline; }
