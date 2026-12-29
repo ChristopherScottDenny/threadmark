@@ -90,7 +90,7 @@ fn references(vault: &VaultSnapshot, path: &str) -> Result<References, String> {
     Ok(counts)
 }
 
-fn trash_root(vault: &VaultSnapshot) -> Result<PathBuf, String> {
+pub(super) fn trash_root(vault: &VaultSnapshot) -> Result<PathBuf, String> {
     vaults::validate(&vault.root)?;
     let dir = vault.root.join(".threadmark/trash");
     if dir.is_symlink() {
@@ -101,7 +101,7 @@ fn trash_root(vault: &VaultSnapshot) -> Result<PathBuf, String> {
 
 // Each deletion gets a separate directory, so a later sheet can reuse the name.
 // Hard-link first to avoid overwriting a destination or losing the only copy.
-fn move_file(source: &Path, destination: &Path) -> Result<(), String> {
+pub(super) fn move_file(source: &Path, destination: &Path) -> Result<(), String> {
     fs::hard_link(source, destination).map_err(|e| format!("Cannot move sheet: {e}"))?;
     if let Err(error) = fs::remove_file(source) {
         let _ = fs::remove_file(destination);
@@ -235,7 +235,7 @@ fn recover(vault: &mut VaultSnapshot, id: &str, permanent: bool) -> Result<(), S
     Ok(())
 }
 
-async fn with_vault<T: Send + 'static>(
+pub(super) async fn with_vault<T: Send + 'static>(
     state: &VaultState,
     task: impl FnOnce(&mut VaultSnapshot) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {

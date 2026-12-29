@@ -176,7 +176,7 @@ test('ordered hierarchy opens and saves the original file, keeping reference cou
 test('narrow explorer gets out of the way after opening a chapter', async ({page}) => {
   await page.setViewportSize({ width: 440, height: 600 })
   await openWithExplorer(page)
-  await page.getByRole('button', { name: /Arrival/ }).click()
+  await page.getByRole('button', { name: /^Arrival/ }).click()
   await expect(page.locator('#explorer')).toBeHidden()
   await expect(page.locator('#document-title')).toHaveText('Chapter 1 · Arrival')
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
@@ -308,7 +308,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await page.keyboard.press('Enter')
   await expect(editor.locator('hr')).toHaveCount(2)
   await page.keyboard.type('Third')
-  await page.locator('#explorer').getByRole('button', {name:'Scene 2'}).click()
+  await page.locator('#explorer').getByRole('button', {name: 'Scene 2', exact: true}).click()
   await expect(page.locator('.breadcrumbs')).toContainText('Scene 2')
   await expect(page.locator('#explorer [aria-current="location"]')).toHaveText('Scene 2')
   await page.keyboard.press('ArrowRight')
@@ -333,7 +333,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await page.getByText('Morning').click()
   await page.getByText('Finale').click()
   await expect(editor.locator('hr')).toHaveCount(2)
-  await expect(page.getByRole('button', {name:'Scene 3'})).toBeVisible()
+  await expect(page.getByRole('button', {name: 'Scene 3', exact: true})).toBeVisible()
 })
 
 test('document properties save goals in YAML and manage beats in prose', async ({page}) => {

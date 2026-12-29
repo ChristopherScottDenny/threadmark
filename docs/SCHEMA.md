@@ -80,7 +80,16 @@ metadata. The body starts with scene 1. A top-level Markdown thematic break
 (written as `---` or `***` with blank lines on both sides) starts the next scene.
 Blank lines prevent Markdown from interpreting the dashes as a heading
 underline. Rules inside code blocks or blockquotes do not split scenes.
-Scene numbers follow reading order and are not persistent IDs.
+Scene numbers follow reading order and are not persistent IDs. A scene title
+is optional and lives in the same comment as the goal, POV and location.
+For the first scene this comment precedes its prose. For later scenes it
+follows the thematic break. For example, `<!-- scene: POV: Ada | Title: Arrival -->`.
+
+Manuscript Trash uses one local `.threadmark/trash/<uuid>/` folder per
+deletion. `manuscript.json` records the chapter path, ID, title and time,
+plus the zero-based scene index and remaining body digest for a scene.
+`chapter.md` holds a removed chapter. A scene has a `scene.md` fragment and
+a `before.md` recovery copy of its chapter. Trash is excluded from revisions.
 
 ### Chapter annotations
 

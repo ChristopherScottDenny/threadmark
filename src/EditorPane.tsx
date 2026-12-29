@@ -208,7 +208,13 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
           const { doc, tr } = view.state
           const marker = doc.nodeAt(pos)
           const start = marker?.type.name === 'scene_marker' ? pos + marker.nodeSize : pos
-          view.dispatch(tr.setSelection(TextSelection.near(doc.resolve(start))).scrollIntoView())
+          const next = doc.nodeAt(start)
+          if (!next || next.type.name === 'hr') {
+            // Give an empty scene a caret without turning navigation into a prose edit.
+            tr.insert(start, doc.type.schema.nodes.paragraph.create()).setMeta('addToHistory', false)
+            if (doc.eq(original)) original = tr.doc
+          }
+          view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(start))).scrollIntoView())
           view.focus()
         },
         format: action => runFormat(action, view),

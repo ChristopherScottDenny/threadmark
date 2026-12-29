@@ -1,3 +1,4 @@
+import { Manuscript, type ManuscriptAction, type Outcome } from './ManuscriptDialog'
 import { DeleteSheet, SheetTrash } from './SheetTrash'
 import type { SheetKind, SheetReferences } from './types/vault'
 import { chapterCatalog } from './chapterLinks'
@@ -45,7 +46,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -126,6 +127,8 @@ export function App() {
     setEntityTarget(target)
     setModal('entity')
   }, [])
+  const [manuscript, setManuscript] = useState<ManuscriptAction>()
+  const pendingScene = useRef<{ path: string, scene: number } | null>(null)
   const [modal, setModal] = useState<Dialog>(null)
   const [pickerError, setPickerError] = useState('')
   const explorerBar = useSidebar(localStorage.getItem(visibilityKey))
@@ -334,7 +337,7 @@ export function App() {
   })
 
   useEffect(() => {
-    if (!current || busy || modal === 'diff' || externalSignal === processedSignal.current) return
+    if (!current || busy || manuscript || modal === 'diff' || externalSignal === processedSignal.current) return
     let cancelled = false
     const timer = window.setTimeout(() => {
       if (!operation.current) void checkFiles(() => cancelled)
@@ -343,9 +346,14 @@ export function App() {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [externalSignal, current, left.index, right.index, busy, left.metadata, right.metadata, modal])
+  }, [externalSignal, current, left.index, right.index, busy, left.metadata, right.metadata, modal, manuscript])
 
   useLayoutEffect(() => {
+    const destination = pendingScene.current
+    if (destination && destination.path === current?.path && file.current) {
+      pendingScene.current = null
+      file.current.jumpToScene(destination.scene)
+    }
     const link = pendingLink.current
     if (link && link.path === current?.path && file.current) {
       pendingLink.current = null
@@ -591,6 +599,12 @@ export function App() {
   }
   const [reviewRevision, setReviewRevision] = useState('')
   const close = () => {
+    if (manuscript && modal === 'wiki-sheet') {
+      setFieldTarget(undefined)
+      setModal('manuscript')
+      return
+    }
+    setManuscript(undefined)
     setFieldTarget(undefined)
     setEntityTarget(undefined)
     setMentions([])
@@ -616,24 +630,48 @@ export function App() {
       setDeletion({ path, counts })
     })
   }
+  function removeFromPanes(removed: number, path: string) {
+    // Rust removes the same slot. Keep surviving editors mounted at their new indices.
+    const shift = (i: number) => i > removed ? i - 1 : i
+    for (const target of [left, right]) {
+      if (target.index === removed) target.open(null)
+      else if (target.index !== null) target.setIndex(shift(target.index))
+    }
+    if (index === removed) setRightActive(other.index !== null && !rightActive)
+    setNavigation(({ entries, cursor }) => ({
+      entries: entries.filter(i => i !== removed).map(shift),
+      cursor: entries.slice(0, cursor + 1).filter(i => i !== removed).length - 1,
+    }))
+    setRecentFiles(files => files.filter(recent => recent !== path))
+  }
+  function runManuscript(work: () => Promise<Outcome>) {
+    if (busy) return
+    void transition(async () => {
+      const result = await work()
+      const { open, removed, scene } = result
+      if (removed !== undefined && vault) {
+        removeFromPanes(removed, vault.files[removed].path)
+        setVaultSession(id => id + 1)
+      }
+      setVault(result.vault)
+      if (open !== undefined && open >= 0) {
+        const entry = result.vault.files[open]
+        const target = other.index === open ? other : pane
+        if (target === other) setRightActive(!rightActive)
+        if (scene !== undefined) pendingScene.current = { path: entry.path, scene }
+        target.open(open, entry)
+        if (matchMedia('(max-width: 680px)').matches) setVisible(false)
+      }
+      close()
+    })
+  }
   function moveToTrash() {
     if (!vault || !deletion?.counts || busy) return
     const removed = vault.files.findIndex(entry => entry.path === deletion.path)
     if (removed < 0) return
     void transition(async () => {
       await invoke('trash_sheet', { path: deletion.path })
-      // Rust removes the same slot. Keep surviving editors mounted at their new indices.
-      const shift = (i: number) => i > removed ? i - 1 : i
-      for (const target of [left, right]) {
-        if (target.index === removed) target.open(null)
-        else if (target.index !== null) target.setIndex(shift(target.index))
-      }
-      if (index === removed) setRightActive(other.index !== null && !rightActive)
-      setNavigation(({ entries, cursor }) => ({
-        entries: entries.filter(i => i !== removed).map(shift),
-        cursor: entries.slice(0, cursor + 1).filter(i => i !== removed).length - 1,
-      }))
-      setRecentFiles(files => files.filter(path => path !== deletion.path))
+      removeFromPanes(removed, deletion.path)
       setVault(previous => previous && { ...previous, resume_index: null,
         files: previous.files.filter(entry => entry.path !== deletion.path) })
       setVaultSession(id => id + 1)
@@ -730,6 +768,8 @@ export function App() {
     {modal === 'delete-sheet' && deletion && <DeleteSheet busy={busy} close={close} error={error}
       name={vault?.files.find(entry => entry.path === deletion.path)?.navigation.title || deletion.path.split('/').pop()!.replace(/\.md$/i, '')}
       counts={deletion.counts} remove={moveToTrash} />}
+    {manuscript && vault && <Manuscript request={manuscript} vault={vault}
+      run={runManuscript} busy={busy} error={modal === 'manuscript' ? error : ''} close={close} />}
     {modal === 'trash' && <SheetTrash busy={busy} close={close} error={error} restore={id => {
       void transition(async () => openAddedSheet(await invoke<VaultFile>('restore_sheet', { id })))
     }} />}
@@ -772,7 +812,7 @@ export function App() {
       <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
       <WriterHeader canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
         split={split} canSplit={canSplit} hasVault={!!vault} file={current} files={vault?.files ?? []} select={select} jumpToScene={jumpToScene}
-        scene={pane.scene} sceneCount={chapter ? sceneCount : 0} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
+        scene={pane.scene} sceneTitles={pane.sceneTitles} sceneCount={chapter ? sceneCount : 0} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
     {modal === 'vaults' && <Modal id="vault-manager" aria-label="Switch vault" onCancel={close}>
       <VaultManager busy={busy} select={selectRecent} message={error} run={run} close={close}
         rename={name => setVault(v => v && { ...v, name })} />
@@ -830,7 +870,17 @@ export function App() {
         History: vault ? showHistory : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer sheets={{
+      {desktop && <Explorer manuscript={{
+        titles: pane.sceneTitles,
+        manage: request => {
+          if (busy) return
+          void transition(() => { setManuscript(request); setModal('manuscript') })
+        },
+        open: (entry, scene) => {
+          if (entry === current) jumpToScene(scene)
+          else { pendingScene.current = { path: entry.path, scene }; select(entry) }
+        },
+      }} sheets={{
         create: kind => {
           setError('')
           setEntityTarget(undefined)

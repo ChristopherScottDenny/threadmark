@@ -1036,3 +1036,48 @@ fn named_creation_requires_a_new_child_folder() -> std::io::Result<()> {
     assert!(create_named_vault(tmp.path(), "My Story").is_err());
     Ok(())
 }
+
+#[test]
+fn manuscript_commands_restore_chapters_and_scenes() -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let tmp = tempfile::tempdir()?;
+    let app = analysis::tests::mock_download(configure(mock_builder()), tmp.path())
+        .build(mock_context(noop_assets()))?;
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
+    let change = |action| test_command(&window, "manage_manuscript", json!({"change":action}));
+    let trash = || test_command(&window, "manuscript_trash", json!({}));
+    assert!(trash().is_err());
+    *app.state::<VaultState>().lock().expect("state") = Some(create_vault(tmp.path())?);
+    let fragment = "<!-- scene: Title: Arrival -->\n\nSecond";
+    let body = format!("First\n\n***\n\n{fragment}");
+    let inserted = change(json!({
+        "action":"insert", "frontmatter":"id: intro\ntitle: Intro\nposition: 1\n", "body":body,
+        "positions":[{"index":0,"frontmatter":"id: chapter-001\nposition: 2\n"}]
+    }))?;
+    assert_eq!(inserted["files"][0]["navigation"]["position"], 2);
+    let path = inserted["files"][1]["path"]
+        .as_str()
+        .ok_or("missing chapter")?;
+    let reduced = change(json!({
+        "action":"delete_scene","index":1,"scene":1,"title":"Arrival",
+        "fragment":fragment,"remaining":"First"
+    }))?;
+    assert_eq!(reduced["files"][1]["body"], "First");
+    let scene = trash()?[0].clone();
+    assert_eq!(scene["fragment"], fragment);
+    assert_eq!(scene["path"], path);
+    assert_eq!(scene["scene"], 1);
+    let restored = change(json!({"action":"restore","id":scene["id"],"body":null}))?;
+    assert_eq!(restored["files"][1]["body"], body);
+    let deleted = change(json!({"action":"delete_chapter","index":1}))?;
+    assert_eq!(deleted["files"].as_array().ok_or("files")?.len(), 1);
+    assert!(!tmp.path().join(path).exists());
+    let chapter = trash()?[0].clone();
+    assert!(chapter["scene"].is_null());
+    assert_eq!(chapter["chapter_id"], "intro");
+    change(json!({"action":"restore","id":chapter["id"],"body":null}))?;
+    assert!(fs::read_to_string(tmp.path().join(path))?.ends_with(&body));
+    assert_eq!(trash()?, json!([]));
+    Ok(())
+}

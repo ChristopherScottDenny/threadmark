@@ -1313,3 +1313,14 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .trashed-entry { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid #8884 }
 .trashed-entry div { flex: 1 1 140px; min-width: 0 }
 .trashed-entry small { display: block; opacity: .75 }
+
+#explorer .chapter-tree > summary { font-size: 12px; font-weight: 600; gap: 5px; padding-inline: 5px }
+#explorer .chapter-tree .new-sheet { width: auto; flex: none; padding: 4px 6px; font-size: 12px; background: #58948824 }
+#explorer .scene-tree summary .sheet-row { width: calc(100% - 24px) }
+#explorer .scene-tree .scene-row { min-width: 0; flex: 1 }
+#explorer .scene-tree .append-scene { font-size: 12px; opacity: .8; padding-left: 22px }
+#explorer #sheet-menu { max-height: 88vh; overflow: auto }
+.manuscript-dialog form { margin: 0; float: none }
+.manuscript-dialog label { display: grid; gap: 4px; margin: 12px 0; font-weight: 550 }
+.manuscript-dialog input { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #8886; border-radius: 8px; background: #8881; color: inherit; font: 400 14px/1.5 system-ui }
+.ProseMirror > [data-scene]:first-child { display: none }
