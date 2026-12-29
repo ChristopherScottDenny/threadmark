@@ -22,6 +22,12 @@ test.beforeEach(async ({ page }) => {
       async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
+        if (command === 'export_docx') {
+          sessionStorage.setItem('exportRequest', JSON.stringify(args.request))
+          const outcome = sessionStorage.getItem('exportOutcome')
+          if (outcome === 'fail') throw 'Permission denied'
+          return outcome
+        }
         if (command === 'load_book' && sessionStorage.getItem('emptyBook')) return { source: null }
         if (command === 'load_book') return {
           source: 'title: Dawn # keep\ncustom: [one, two]\nwriting_goals: {reading_time_seconds: 65, custom: true}\n',
@@ -1097,4 +1103,75 @@ test('Story Bible deletion preserves the other editor and supports restore and c
   await dialog.getByText('Delete…').click()
   await dialog.getByRole('button', { name: 'Delete permanently' }).click()
   await expect(dialog).toContainText('Trash is empty.')
+})
+
+async function exportPalette(page: Page) {
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.keyboard.type('Export manuscript')
+  await page.keyboard.press('Enter')
+  return page.getByRole('dialog', { name: 'Export manuscript' })
+}
+
+test('export offers guidance in an empty vault', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('empty', 'true'))
+  await page.keyboard.press('ControlOrMeta+o')
+  await expect(page.locator('#vault-empty')).toBeVisible()
+  const dialog = await exportPalette(page)
+  await expect(dialog).toContainText('Create a chapter')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+})
+
+test('export includes live prose from both panes and pending properties in explorer order', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.locator('#explorer').getByText('Morning').click()
+  await page.getByRole('button', { name: 'Split view' }).click()
+  await page.locator('#quick-results [title="Chapters/a.md"]').click()
+  await expect(page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible')).toBeFocused()
+  await page.keyboard.type('Final text')
+  await page.locator('main[aria-label="Chapters/d.md"] .ProseMirror:visible').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Live prose')
+  await page.keyboard.press('ControlOrMeta+Shift+Backslash')
+  await page.locator('#properties').getByLabel('Title', { exact: true }).fill('Daybreak')
+  const dialog = await exportPalette(page)
+  await expect(dialog.locator('li')).toHaveText(['Arrival', 'Daybreak', 'Night', 'Finale', 'loose'])
+  await dialog.getByRole('button', { name: 'Export…' }).click()
+  const request = await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))
+  expect(request.entire).toBe(true)
+  expect(request.chapters.map((c: { path: string }) => c.path)).toEqual(['b','d','c','a','loose'].map(id => 'Chapters/' + id + '.md'))
+  expect(request.chapters[1].body).toContain('Live prose')
+  expect(request.chapters[1].frontmatter).toContain('Daybreak')
+  expect(request.chapters[3].body).toContain('Final text')
+})
+
+test('slash export supports keyboard selection, native cancellation and retry', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.locator('#explorer').getByText('Finale').click()
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  await page.keyboard.type('/export')
+  await expect(page.locator('.milkdown-slash-menu').getByText('Export', {exact:true})).toBeVisible()
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Export manuscript' })
+  await expect(dialog.getByRole('combobox', { name: 'Chapters' })).toBeFocused()
+  await page.keyboard.press('s')
+  const submit = dialog.getByRole('button', { name: 'Export…' })
+  await expect(submit).toBeDisabled()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Space')
+  await expect(dialog.getByLabel('Arrival')).toBeChecked()
+  await dialog.getByLabel('Format').selectOption('reading_copy')
+  await dialog.getByLabel('Scene separator').fill('⁂')
+  await dialog.getByLabel('Include title page').check()
+  await submit.click()
+  await expect(dialog).toBeVisible()
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))).toMatchObject({
+    chapters: [{path:'Chapters/b.md'}], entire: false, preset:'reading_copy', title_page:true, scene_separator:'⁂',
+  })
+  await page.evaluate(() => sessionStorage.setItem('exportOutcome','fail'))
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toContainText('Permission denied')
+  await page.evaluate(() => sessionStorage.setItem('exportOutcome','/Books/Novel.docx'))
+  await dialog.getByText('Retry…').click()
+  await expect(dialog.getByRole('status')).toContainText('/Books/Novel.docx')
 })

@@ -45,7 +45,7 @@ test('story commands save comments and attributed quotes without slash text', as
   await expect(editor.locator('[data-scene]')).toBeHidden()
 })
 
-test('keyboard navigation and export placeholder do not write a file', async ({ page }) => {
+test('keyboard navigation and export without a vault', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#writing .ProseMirror')).toBeFocused()
   await page.keyboard.type('/')
@@ -56,7 +56,7 @@ test('keyboard navigation and export placeholder do not write a file', async ({ 
   await page.keyboard.press('Escape')
   await page.keyboard.press('Backspace')
   await slash(page, 'export', 'Export')
-  await expect(page.getByRole('dialog')).toContainText('No files will be written')
+  await expect(page.getByRole('dialog')).toContainText('Open a vault in the desktop app')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
