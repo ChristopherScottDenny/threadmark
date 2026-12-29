@@ -294,9 +294,27 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         .deserialize::<serde_json::Value>()
         .expect("revision preview")
     };
+    let revision_status = || {
+        invoke("revision_status", serde_json::json!({}))
+            .expect("read pending changes")
+            .deserialize::<serde_json::Value>()
+            .expect("revision status")
+    };
+    let timeline = |tagged: bool| {
+        invoke(
+            "revision_timeline",
+            serde_json::json!({"after":null,"path":null,"tagged":tagged}),
+        )
+        .expect("read timeline")
+        .deserialize::<serde_json::Value>()
+        .expect("timeline JSON")
+    };
+    assert!(revision_status().is_null());
+    assert_eq!(timeline(false), serde_json::json!([]));
     assert!(preview(false).is_null());
     assert!(!tmp.path().join(".git").exists());
     let initial = preview(true);
+    assert_eq!(revision_status(), initial["files"]);
     let files = initial["files"].as_array().expect("revision files");
     assert!(files.iter().any(|f| f["path"] == ".threadmark/config.json"));
     assert!(!files
@@ -314,6 +332,22 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         .deserialize::<serde_json::Value>()
         .expect("history");
     assert_eq!(history[0]["summary"], "First draft");
+    assert_eq!(revision_status(), serde_json::json!([]));
+    assert_eq!(timeline(false)[0]["id"], history[0]["id"]);
+    invoke(
+        "mark_milestone",
+        serde_json::json!({"revision":history[0]["id"],"name":"Beta Copy"}),
+    )
+    .expect("mark milestone");
+    assert_eq!(timeline(true)[0]["tags"], serde_json::json!(["Beta Copy"]));
+    let patch = invoke(
+        "revision_patch",
+        serde_json::json!({"revision":history[0]["id"],"path":"Chapters/a.md"}),
+    )
+    .expect("read comparison")
+    .deserialize::<String>()
+    .expect("patch");
+    assert!(patch.contains("+Old"));
     let update = |yaml: &str| {
         invoke(
             "save_properties",

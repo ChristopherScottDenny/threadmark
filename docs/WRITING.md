@@ -283,7 +283,7 @@ Reopen the vault to discover files added or renamed outside Threadmark.
 ### Check history and progress
 
 Choose **History** beside **Explorer** and **Search** in the left sidebar to
-see Git revisions for the active file. The clock icon opens History when the
+switch between **This file** and **Whole vault**. The clock icon opens History when the
 sidebar is collapsed. **Save Revision** opens the vault-wide revision dialog.
 You can also click **Saved** in the footer to see the file’s revisions.
 Choose a revision to compare it with the current text. Autosaving a file
@@ -550,9 +550,36 @@ It excludes the cache and unrelated files. No push occurs.
 Finish staged or conflicting changes in Git before saving a revision.
 Use **Refresh** if files changed while you were writing the description.
 
+## Browse the whole vault and mark milestones
+
+Open **History → Whole vault** even if no chapter is open. Revisions appear
+newest first along the current branch’s first-parent history. Expand a revision
+to see its note and changed manuscript files. Choose a file to review the
+changes from the preceding revision in a read-only window. Green lines with
+a plus were added and red lines with a minus were removed. **Done** returns
+to your draft. **Load older revisions** continues the timeline.
+
+To remember a draft you shared, expand its revision and choose **Mark as
+milestone**. In **This file**, use the **•••** button beside a revision.
+Enter a name such as *Beta Copy* and choose **Create milestone**. Look for
+the diamond and named badge, or check **Milestones only** to filter the
+entire history in the selected scope. Clear the checkbox to show all entries.
+File history includes revisions that changed the current path. Use **Whole
+vault** to find tags on revisions that changed other files.
+
+Threadmark creates a local annotated Git tag such as `milestone/Beta-Copy`
+and stores the original name in the tag message. Existing Git tags also
+appear. Creating a milestone never moves a tag or publishes anything.
+
+In **Explorer**, a plus marks a new file and a dot marks a modified file
+on disk since the last revision. **Saved** in the footer means your edits
+are on disk. The markers remain until you save a revision or undo the
+changes. **Whole vault** counts removed files too. Choose **Review changes
+and save revision** to inspect the list before committing.
+
 ## Review a manuscript against Git
 
-1. Open a chapter and choose **History** in the left sidebar.
+1. Open a chapter and choose **History → This file** in the left sidebar.
 
    ![The History tab listing three saved revisions of the open chapter](./screenshots/history.webp)
 

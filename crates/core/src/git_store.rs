@@ -99,7 +99,7 @@ impl GitStore {
     }
 
     /// Newest first, one entry per distinct consecutive file version on the
-    /// first-parent history. Keep HEAD as the default comparison.
+    /// first-parent history, labeled with the commit that introduced it.
     pub fn file_history(&self, path: &Path) -> Result<Vec<(String, String)>> {
         let mut walk = self.repository.revwalk()?;
         if matches!(self.repository.head(), Err(e) if e.code() == git2::ErrorCode::UnbornBranch) {
@@ -108,23 +108,31 @@ impl GitStore {
         walk.push_head()?;
         walk.simplify_first_parent()?;
         let mut versions = Vec::new();
-        let mut previous = None;
+
         for id in walk {
             let commit = self.repository.find_commit(id?)?;
             let entry = match commit.tree()?.get_path(path) {
                 Ok(entry) => entry,
                 Err(e) if e.code() == git2::ErrorCode::NotFound => {
-                    previous = None;
                     continue;
                 }
                 Err(e) => return Err(e.into()),
+            };
+            let previous = if commit.parent_count() > 0 {
+                commit
+                    .parent(0)?
+                    .tree()?
+                    .get_path(path)
+                    .ok()
+                    .map(|entry| entry.id())
+            } else {
+                None
             };
             if entry.kind() == Some(git2::ObjectType::Blob) && previous != Some(entry.id()) {
                 versions.push((
                     commit.id().to_string(),
                     commit.summary()?.unwrap_or_default().to_owned(),
                 ));
-                previous = Some(entry.id());
             }
         }
         Ok(versions)
@@ -132,12 +140,7 @@ impl GitStore {
 
     /// Read a committed file on the current branch without checking it out.
     pub fn historical_file(&self, path: &Path, revision: &str) -> Result<String> {
-        let id = Oid::from_str(revision)?;
-        let head = self.repository.head()?.peel_to_commit()?.id();
-        if head != id && !self.repository.graph_descendant_of(head, id)? {
-            return Err(git2::Error::from_str("Revision is outside current history").into());
-        }
-        let entry = self.repository.find_commit(id)?.tree()?.get_path(path)?;
+        let entry = self.checked_commit(revision)?.tree()?.get_path(path)?;
         let blob = self.repository.find_blob(entry.id())?;
         Ok(std::str::from_utf8(blob.content())
             .map_err(|_| git2::Error::from_str("Historical Markdown is not UTF-8"))?
@@ -292,55 +295,14 @@ impl GitStore {
             )
             .into());
         }
-        let mut options = StatusOptions::new();
-        options
-            .include_untracked(true)
-            .recurse_untracked_dirs(true)
-            .include_ignored(false)
-            .renames_index_to_workdir(false);
-        let mut files = Vec::new();
-        for entry in repo.statuses(Some(&mut options))?.iter() {
-            let path = entry.path()?;
-            let relative = Path::new(path);
-            let markdown = relative
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
-                && matches!(
-                    path.rsplit_once('/'),
-                    Some((
-                        "Chapters"
-                            | "StoryBible/Characters"
-                            | "StoryBible/Places"
-                            | "StoryBible/Items",
-                        _
-                    ))
-                );
-            if !markdown
-                && !is_sheet_template(path)
-                && !matches!(path, "book.yaml" | ".threadmark/config.json")
-            {
-                continue;
-            }
-            let flags = entry.status();
-            let change = if flags.contains(Status::WT_DELETED) {
+        let files = self.revision_status()?;
+        for file in &files {
+            let relative = Path::new(&file.path);
+            if file.change == "Removed" {
                 index.remove_path(relative)?;
-                "Removed"
             } else {
-                let full = self.root.join(relative);
-                if !full.is_file() || full.canonicalize()? != full {
-                    continue;
-                }
                 index.add_path(relative)?;
-                if flags.contains(Status::WT_NEW) {
-                    "New"
-                } else {
-                    "Edited"
-                }
-            };
-            files.push(RevisionFile {
-                path: path.to_owned(),
-                change: change.to_owned(),
-            });
+            }
         }
         let tree_id = index.write_tree()?;
         let token = format!(
@@ -467,4 +429,21 @@ fn is_cache_path(path: &str) -> bool {
                 path,
                 ".threadmark/dictionary.txt" | ".threadmark/config.json"
             ))
+}
+
+mod timeline;
+pub use timeline::TimelineEntry;
+
+fn revision_path(path: &str) -> bool {
+    let markdown = Path::new(path)
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("md"))
+        && matches!(
+            path.rsplit_once('/'),
+            Some((
+                "Chapters" | "StoryBible/Characters" | "StoryBible/Places" | "StoryBible/Items",
+                _
+            ))
+        );
+    markdown || is_sheet_template(path) || matches!(path, "book.yaml" | ".threadmark/config.json")
 }

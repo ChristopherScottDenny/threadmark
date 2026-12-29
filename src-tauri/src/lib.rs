@@ -489,6 +489,73 @@ async fn save_revision(
     .map_err(|e| e.to_string())?
 }
 
+async fn with_existing_git<T: Send + 'static>(
+    root: PathBuf,
+    action: impl FnOnce(threadmark_core::git_store::GitStore) -> threadmark_core::error::Result<T>
+        + Send
+        + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        threadmark_core::git_store::GitStore::open_existing(&root)
+            .and_then(action)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn revision_timeline(
+    state: tauri::State<'_, VaultState>,
+    after: Option<String>,
+    path: Option<String>,
+    tagged: bool,
+) -> Result<Vec<threadmark_core::git_store::TimelineEntry>, String> {
+    let root = revision_root(&state)?;
+    if !root.join(".git").exists() {
+        return Ok(vec![]);
+    }
+    with_existing_git(root, move |git| {
+        git.timeline(after.as_deref(), path.as_deref(), tagged)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn revision_patch(
+    state: tauri::State<'_, VaultState>,
+    revision: String,
+    path: String,
+) -> Result<String, String> {
+    with_existing_git(revision_root(&state)?, move |git| {
+        git.revision_patch(&revision, &path)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn mark_milestone(
+    state: tauri::State<'_, VaultState>,
+    revision: String,
+    name: String,
+) -> Result<(), String> {
+    with_existing_git(revision_root(&state)?, move |git| {
+        git.mark_milestone(&revision, &name)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn revision_status(
+    state: tauri::State<'_, VaultState>,
+) -> Result<Option<Vec<threadmark_core::git_store::RevisionFile>>, String> {
+    let root = revision_root(&state)?;
+    if !root.join(".git").exists() {
+        return Ok(None);
+    }
+    with_existing_git(root, |git| git.revision_status().map(Some)).await
+}
+
 #[tauri::command]
 async fn file_history(
     state: tauri::State<'_, VaultState>,
@@ -845,6 +912,10 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             refresh_file,
             preview_revision,
             save_revision,
+            revision_timeline,
+            revision_patch,
+            mark_milestone,
+            revision_status,
             file_history,
             revision_body
         ])

@@ -33,7 +33,8 @@ import { SaveRevision } from './SaveRevision'
 import { DiffReview } from './DiffReview'
 import { BookProperties } from './BookProperties'
 import { Explorer, manuscriptWords, title } from './Explorer'
-import { WriterHeader, StatusBar, RevisionList } from './WriterBars'
+import { RevisionHistory, useRevisionStatus } from './RevisionHistory'
+import { WriterHeader, StatusBar } from './WriterBars'
 import { FilePicker } from './FilePicker'
 import { AnalysisStatus, ModelSettings } from './Entities'
 import { Properties, type InspectorTab } from './Properties'
@@ -173,6 +174,7 @@ export function App() {
   const [externalSignal, setExternalSignal] = useState(0)
   const catalog = useVaultLinks(vault, externalSignal, vaultSession)
   const [leftPanel, setLeftPanel] = useState<{ seed?: string } | 'history' | null>(null)
+  const revisionStatus = useRevisionStatus(vault, externalSignal, modal === 'revision')
   const historyOpen = leftPanel === 'history'
   function showHistory() {
     setVisible(true)
@@ -873,7 +875,7 @@ export function App() {
         History: vault ? showHistory : undefined,
         Settings: () => run('settings'),
       }} />}
-      {desktop && <Explorer manuscript={{
+      {desktop && <Explorer changes={revisionStatus.files} manuscript={{
         titles: pane.sceneTitles,
         manage: request => {
           if (busy) return
@@ -898,14 +900,8 @@ export function App() {
       }} editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} mode={historyOpen ? 'history' : leftPanel ? 'search' : 'explorer'} history={showHistory} browse={() => setLeftPanel(null)} search={() => run('search')}
         panel={vault && <><Search key={vaultSession} left={left} right={right} files={vault.files}
           refresh={catalog.snapshot} launch={historyOpen ? null : leftPanel} go={select} />
-          {historyOpen && visible && <section className="file-history" aria-label="Git history">
-            <button onClick={() => run('revision')}>Save Revision</button>
-            {current && index !== null ? <>
-              <strong>{title(current)}</strong>
-              {modal !== 'revision' && modal !== 'diff' &&
-                <RevisionList key={vaultSession + ':' + index} index={index} review={review} />}
-            </> : <p>Open a file to see its Git history.</p>}
-          </section>}</>} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
+          {historyOpen && visible && <RevisionHistory key={'history-' + vaultSession} path={current?.path}
+            saving={modal === 'revision'} status={revisionStatus} review={review} save={() => run('revision')} />}</>} vault={vault} active={current} visible={visible && modal !== 'diff'} select={select}
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       {(swapped ? [right, left] : [left, right]).map(target => {
         const side = target === right ? 1 : 0
