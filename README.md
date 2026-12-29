@@ -7,10 +7,10 @@
 > **Active Development:** This project is currently in active early development. Features, file formats, and APIs are subject to breaking changes without notice. Please back up your files regularly before using it with important work.
 
 Threadmark is a local-first writing studio for novels. Keep your chapters,
-characters, and places together in a folder of Markdown files you can open
+characters, places, and items together in a folder of Markdown files you can open
 in any editor.
 
-[Writer’s guide](docs/WRITING.md) · [Documentation site](https://christopherscottdenny.github.io/threadmark/) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
+[Writer’s guide](docs/WRITING.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
 
 ![The chapter editor with the chapter list and Story Bible open on the left](docs/screenshots/hero.webp)
 
@@ -22,8 +22,7 @@ for available builds or [run Threadmark from source](docs/DEVELOPMENT.md#run-loc
 1. Choose **Quick Start** for an untitled project, or **Create vault**
    to choose a name and parent folder.
 2. A new vault opens with a blank chapter. Write a paragraph, then press
-   Enter twice to start a new scene. Choose **New chapter** in the file
-   explorer when you’re ready for the next chapter.
+   Enter twice to start a new scene. Choose **+ New** beside **Chapters** when you’re ready for the next chapter.
 3. Open the [command palette](docs/WRITING.md#find-a-command) with
    **Cmd+Shift+P** on macOS or **Ctrl+Shift+P** on Windows and Linux.
 
@@ -33,7 +32,9 @@ Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#
 
 | Task | What you can do |
 | --- | --- |
-| [Draft scenes](docs/WRITING.md#navigate-scenes) | Jump between scenes and track story beats within each chapter. |
+| [Organize a draft](docs/WRITING.md#manage-chapters-and-scenes) | Insert or duplicate chapters and scenes, and recover deleted drafts from Manuscript Trash. |
+| [Build a Story Bible](docs/WRITING.md#manage-sheets-in-the-story-bible-browser) | Create characters, places, and items from editable templates. Link them by name or alias with `@` or `[[`. |
+| [Search a vault](docs/WRITING.md#search-a-vault) | Search across chapters and notes, then narrow results by tag or property. |
 | [Keep notes in view](docs/WRITING.md#edit-two-files-at-once) | Open a Story Bible sheet beside your chapter or compare two chapters. |
 | [Track progress](docs/WRITING.md#document-properties) | Set word-count and reading-time goals for each chapter in YAML frontmatter. |
 | [Check characters and places](docs/WRITING.md#check-characters-and-places) | Find names and aliases on your computer without uploading your manuscript. |

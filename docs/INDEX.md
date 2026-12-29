@@ -31,6 +31,10 @@ explains how to run Threadmark from source.
 
 - [Open a project and learn the writing workflow](/threadmark/writing/)
 - [Find a menu command or keyboard shortcut](/threadmark/writing/#find-a-command)
+- [Organize chapters and scenes](/threadmark/writing/#manage-chapters-and-scenes)
+- [Create and manage Story Bible sheets](/threadmark/writing/#manage-sheets-in-the-story-bible-browser)
+- [Customize Story Bible templates](/threadmark/writing/#customize-story-bible-templates)
+- [Search your vault](/threadmark/writing/#search-a-vault)
 - [Edit two files at once](/threadmark/writing/#edit-two-files-at-once)
 - [Recover from a save error](/threadmark/writing/#recover-from-a-save-error)
 - [Install and use the command-line tools](/threadmark/cli/)

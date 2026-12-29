@@ -50,6 +50,7 @@ const files = [
   file('StoryBible/Characters', 'Elias Reed', 'Keeper of the light.'),
   file('StoryBible/Characters', 'Nell Vale', 'Surveyor of the islands.'),
   file('StoryBible/Places', 'Greyhaven', 'A port on the western shore.'),
+  file('StoryBible/Items', 'Brass Key', 'Elias brought it from the drowned church.'),
 ]
 
 // Composite outside the app so framing never changes the editor layout.
@@ -57,7 +58,7 @@ async function capture(page: Page, name: string, dialog = false) {
   await page.mouse.move(0, 0)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const target = dialog ? page.getByRole('dialog') : page
-  const png = await target.screenshot({ animations: 'disabled', caret: 'hide' })
+  const png = await target.screenshot({    animations: 'disabled', caret: 'hide',    style: dialog ? 'dialog::backdrop { background: white !important }' : undefined,  })
   const data = await page.evaluate(async ({ src, dark }) => {
     const image = new Image()
     image.src = 'data:image/png;base64,' + src
@@ -100,7 +101,7 @@ for (const view of ['hero', 'writing', 'story-bible', 'entities', 'history', 'da
             switch (command) {
               case 'open_vault': return { name: 'Tide Atlas', files }
               case 'plugin:event|listen': return 1
-              case 'get_db_status': return { phase: 'ready', bytes: 32768, chapters: 6, entities: 4, synced: null, error: null }
+              case 'get_db_status': return { phase: 'ready', bytes: 32768, chapters: 6, entities: 5, synced: null, error: null }
               case 'editor_index': return { skipped: [], entities: [] }
               case 'preview_revision': return { token: 'preview', files: [
                 { path: files[0].path, change: 'Edited' },
