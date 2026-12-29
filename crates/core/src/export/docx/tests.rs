@@ -5,43 +5,74 @@ use std::{
     io::{Cursor, Read},
 };
 
+fn sample_book() -> Result<Manuscript> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/export");
+    let book = crate::goals::book::load(&root)?;
+    // Supply the chapters backwards to exercise the manuscript ordering.
+    let paths = [
+        "Chapters/ashore.md",
+        "StoryBible/Characters/keeper.md",
+        "Chapters/arrival.md",
+    ];
+    let texts = paths
+        .iter()
+        .map(|path| std::fs::read_to_string(root.join(path)))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    let files = paths
+        .iter()
+        .zip(&texts)
+        .map(|(path, markdown)| Source { path, markdown })
+        .collect::<Vec<_>>();
+    let book = compile("Fixture", Some(&book), &files, None)?;
+    Ok(book)
+}
+
+#[test]
+#[ignore = "requires LibreOffice and Python with pypdf"]
+fn libreoffice_renders_docx() -> std::io::Result<()> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let book = sample_book().expect("compile the DOCX fixture");
+    for (mode, options) in [
+        ("standard", Options::default()),
+        (
+            "reading",
+            Options {
+                preset: Preset::ReadingCopy,
+                title_page: true,
+                scene_separator: None,
+            },
+        ),
+    ] {
+        let bytes = render_with_options(&book, &options).expect("render the DOCX fixture");
+        let mut child = Command::new("python3")
+            .arg("tests/render_docx.py")
+            .arg(mode)
+            .stdin(Stdio::piped())
+            .spawn()?;
+        child.stdin.take().expect("piped stdin").write_all(&bytes)?;
+        assert!(
+            child.wait()?.success(),
+            "LibreOffice rendering check failed"
+        );
+    }
+    Ok(())
+}
+
 #[test]
 fn editable_package() -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let files = [
-        Source {
-            path: "Chapters/1.md",
-            markdown: r#"---
-title: 'First & <one>'
-summary: private
----
-# First & \<one\>
+    let parts = read_parts(render(&sample_book()?)?)?;
+    check_package(&parts);
+    Ok(())
+}
 
-<!-- note: private -->
-
-## Arrival
-
-Éva — **bold** and *italic*  \
-[site](https://example.org/?a=1&b=2) [local](file:///private)
-
-> A quote.
-
-3. Third
-4. Fourth
-   - Child
-
-***
-
-`a < b & c`"#,
-        },
-        Source {
-            path: "Chapters/Second.md",
-            markdown: "Last paragraph.",
-        },
-    ];
-    let bytes = render(&compile("private", None, &files, None)?)?;
+fn read_parts(
+    bytes: Vec<u8>,
+) -> std::result::Result<HashMap<String, String>, Box<dyn std::error::Error>> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes))?;
     let mut parts = HashMap::new();
-    assert_eq!(zip.len(), 6);
+    assert_eq!(zip.len(), 7);
     for i in 0..zip.len() {
         let mut part = zip.by_index(i)?;
         let mut xml = String::new();
@@ -51,6 +82,10 @@ summary: private
         while reader.read_event()? != quick_xml::events::Event::Eof {}
         parts.insert(part.name()?.into_owned(), xml);
     }
+    Ok(parts)
+}
+
+fn check_package(parts: &HashMap<String, String>) {
     assert!(parts["[Content_Types].xml"].contains("/word/document.xml"));
     assert!(parts["_rels/.rels"].contains("word/document.xml"));
     let rels = &parts["word/_rels/document.xml.rels"];
@@ -72,8 +107,11 @@ summary: private
         "<w:hyperlink r:id=\"link0\"",
         "xml:space=\"preserve\"",
         "a &lt; b &amp; c",
-        "* * *",
-        "Last paragraph.",
+        ">#</w:t>",
+        "Bienvenue à bord !",
+        "¿Dónde está el faro?",
+        ">Éva</w:t>",
+        ">Mara</w:t>",
     ] {
         assert!(doc.contains(fragment), "{fragment}: {doc}");
     }
@@ -93,7 +131,8 @@ summary: private
     assert_eq!(pages.len(), 2);
     assert!(pages[0].contains("First &amp;"));
     assert!(pages[1].contains("Second"));
-    Ok(())
+    assert!(pages[1].contains("Mara waved"));
+    assert!(!doc.contains("[["));
 }
 
 #[test]
@@ -116,5 +155,89 @@ fn rejects_invalid_xml_and_incomplete_manuscripts() -> Result<()> {
     assert!(matches!(render(&book), Err(ThreadmarkError::Export(_))));
     book.chapters.clear();
     assert!(matches!(render(&book), Err(ThreadmarkError::Export(_))));
+    Ok(())
+}
+
+#[test]
+fn layout_presets() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let book = sample_book()?;
+    for (preset, font, size, spacing, indent, margin, separator) in [
+        (
+            Preset::StandardManuscript,
+            "Times New Roman",
+            24,
+            480,
+            720,
+            1440,
+            "#",
+        ),
+        (Preset::ReadingCopy, "Georgia", 22, 360, 360, 1080, "* * *"),
+    ] {
+        let options = Options {
+            preset,
+            ..Options::default()
+        };
+        let parts = read_parts(render_with_options(&book, &options)?)?;
+        let styles = &parts["word/styles.xml"];
+        let doc = &parts["word/document.xml"];
+        assert!(styles.contains(&format!(r#"w:ascii="{font}" w:hAnsi="{font}""#)));
+        assert!(styles.contains(&format!(r#"<w:sz w:val="{size}"/>"#)));
+        assert!(styles.contains(&format!(r#"w:line="{spacing}" w:lineRule="auto""#)));
+        assert_eq!(styles.matches("w:firstLine").count(), 1);
+        let body_style = styles
+            .split_once(r#"w:styleId="BodyText""#)
+            .unwrap()
+            .1
+            .split_once("</w:style>")
+            .unwrap()
+            .0;
+        assert!(body_style.contains(&format!(r#"w:firstLine="{indent}""#)));
+        assert!(doc.contains(r#"<w:pStyle w:val="BodyText"/>"#));
+        assert!(doc.contains(&format!(
+            r#"<w:pgMar w:top="{margin}" w:right="{margin}" w:bottom="{margin}" w:left="{margin}""#
+        )));
+        assert_eq!(doc.matches("<w:sectPr>").count(), 1);
+        assert!(!doc.contains("A &lt;story&gt;"));
+        assert!(doc.contains(r#"<w:pStyle w:val="SceneBreak"/><w:jc w:val="center"/>"#));
+        assert!(doc.contains(&format!(">{separator}</w:t>")));
+        assert!(doc.contains(r#"<w:headerReference w:type="default" r:id="header"/>"#));
+        assert!(doc.contains(r#"<w:pgNumType w:start="1"/>"#));
+        assert!(parts["[Content_Types].xml"].contains("/word/header1.xml"));
+        assert!(parts["word/_rels/document.xml.rels"].contains(r#"Target="header1.xml""#));
+        let header = &parts["word/header1.xml"];
+        assert!(header.contains("A &amp; B / Novel / "));
+        assert!(header.contains(r#"w:instr="PAGE""#));
+    }
+    Ok(())
+}
+
+#[test]
+fn cover_and_separator_overrides() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let mut book = sample_book()?;
+    let mut options = Options {
+        title_page: true,
+        scene_separator: Some("<&>".into()),
+        ..Options::default()
+    };
+    let parts = read_parts(render_with_options(&book, &options)?)?;
+    let doc = &parts["word/document.xml"];
+    let (cover, body) = doc.split_once(r#"<w:pStyle w:val="Heading1""#).unwrap();
+    assert!(cover.contains(">Novel</w:t>"));
+    assert!(cover.contains("A &lt;story&gt;"));
+    assert!(!cover.contains("headerReference"));
+    assert!(cover.contains("A &amp; B"));
+    assert!(body.contains(">&lt;&amp;&gt;</w:t>"));
+    assert!(!body.contains(">#</w:t>"));
+    book.author = None;
+    book.subtitle = None;
+    book.title.clear();
+    let parts = read_parts(render_with_options(&book, &options)?)?;
+    assert!(parts["word/document.xml"].contains(">Untitled</w:t>"));
+    assert!(parts["word/header1.xml"].contains(">Untitled / "));
+    options.scene_separator = Some("\u{1}".into());
+    assert!(matches!(
+        render_with_options(&book, &options),
+        Err(ThreadmarkError::Export(_))
+    ));
     Ok(())
 }
