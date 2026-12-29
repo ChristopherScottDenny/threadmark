@@ -15,6 +15,18 @@ env:
   PACKAGE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
 
 jobs:
+  tests:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/ci.yml
+
+  audit:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/dependency-audit.yml
+
+  hygiene:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/repo-hygiene.yml
+
   desktop:
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/release-desktop.yml
@@ -90,7 +102,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [build, desktop]
+    needs: [tests, audit, hygiene, build, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
