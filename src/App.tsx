@@ -1,3 +1,4 @@
+import { ReferencePane } from './ReferencePane'
 import { ExportDialog } from './ExportDialog'
 import { Manuscript, type ManuscriptAction, type Outcome } from './ManuscriptDialog'
 import { DeleteSheet, SheetTrash } from './SheetTrash'
@@ -74,9 +75,12 @@ export function App() {
   const [swapped, setSwapped] = useState(false)
   const pane = rightActive ? right : left
   const other = rightActive ? left : right
-  const split = !!other.current
+  const [referencePath, setReferencePath] = useState<string | null>(null)
+  const reference = pane.current && referencePath ? vault?.files.find(entry => entry.path === referencePath) : undefined
+  useLayoutEffect(() => { if (!reference) setReferencePath(null) }, [reference])
+  const split = !!other.current || !!reference
   useLayoutEffect(() => { if (!split) setSwapped(false) }, [split])
-  const canSplit = (vault?.files.length ?? 0) > 1
+  const canSplit = !!pane.current
   const dirty = left.dirty || right.dirty || !!left.metadata || !!right.metadata
   const editVersion = left.editVersion + right.editVersion
   const { index, current, file, sceneCount, fileWords, metadata, setMetadata, annotations, analysis } = pane
@@ -100,6 +104,7 @@ export function App() {
   function clearPanes() {
     left.open(null)
     right.open(null)
+    setReferencePath(null)
     setRightActive(false)
   }
   const [newKind, setNewKind] = useState<SheetKind | 'all'>('all')
@@ -364,14 +369,21 @@ export function App() {
     }
   }, [editorVersion, current])
 
-  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, beside = false) => {
+  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, mode?: 'split' | 'reference' | 'promote') => {
     if (!vault) return
     void transition(async () => {
       const next = vault.files.indexOf(entry)
-      const switchPane = (beside && !!current && next !== index) || next === other.index
+      const switchPane = (mode === 'split' && !!current && next !== index) || next === other.index
       const target = switchPane ? other : pane
       const refreshed = await invoke<VaultFile | null>('refresh_file', { index: next })
       if (refreshed) replace(next, refreshed)
+      if (mode) setReferencePath(mode === 'reference' ? entry.path : null)
+      if (mode === 'reference') {
+        other.open(null)
+        if (refreshed && next === index) pane.open(next, refreshed)
+        setModal(null)
+        return
+      }
       if (historyCursor !== undefined) setNavigation(previous => ({ ...previous, cursor: historyCursor }))
       if (switchPane) setRightActive(!rightActive)
       pendingLink.current = link ?? null
@@ -395,6 +407,7 @@ export function App() {
     pendingLink.current = null
     const next = resume ? result.resume_index : null
     right.open(null)
+    setReferencePath(null)
     setRightActive(false)
     left.open(next, next === null ? undefined : result.files[next])
     setLeftPanel(null)
@@ -546,7 +559,8 @@ export function App() {
         if (!current || !canSplit) return
         setFocused(false)
         return transition(() => {
-          if (split) other.open(null)
+          if (reference) setReferencePath(null)
+          else if (split) other.open(null)
           else setModal('split')
         })
       case 'quick-start':
@@ -850,7 +864,7 @@ export function App() {
     {modal === 'revision' && vault && <SaveRevision vault={vault.name} close={close} />}
     {(modal === 'split' || modal === 'files') && <FilePicker vault={vault} current={current} recent={recentFiles}
       split={modal === 'split'} error={modal === 'files' ? pickerError : ''} close={close}
-      select={(entry, beside) => select(entry, undefined, undefined, beside)} />}
+      select={(entry, beside, readOnly) => select(entry, undefined, undefined, readOnly ? 'reference' : beside ? 'split' : undefined)} />}
     {(modal === 'palette' || modal === 'help') && <Palette showShortcuts={modal === 'help'} split={split} canSplit={canSplit} hasVault={!!vault} desktop={desktop} inFile={!!current} chapter={chapter} close={close}
       run={action => { flushSync(close); run(action) }} />}
     {vault && <StoryFieldLinks loading={catalog.loading} entities={catalog.entities} files={vault.files} create={target => {
@@ -894,7 +908,7 @@ export function App() {
           setNewKind(kind ?? 'all')
           setModal('new-sheet')
         },
-        beside: entry => select(entry, undefined, undefined, true),
+        beside: (entry, readOnly) => select(entry, undefined, undefined, readOnly ? 'reference' : 'split'),
         remove: previewDeletion,
         trash: () => { setError(''); setModal('trash') },
       }} editBook={() => run('book')} switchVault={() => run('vaults')} folder={folder} scene={pane.scene} quickOpen={() => run('files')} mode={historyOpen ? 'history' : leftPanel ? 'search' : 'explorer'} history={showHistory} browse={() => setLeftPanel(null)} search={() => run('search')}
@@ -905,8 +919,9 @@ export function App() {
         sceneCount={sceneCount} jumpToScene={jumpToScene} />}
       {(swapped ? [right, left] : [left, right]).map(target => {
         const side = target === right ? 1 : 0
-        const entry = target.current
         const selected = target === pane
+        const reading = !selected && !!reference
+        const entry = reading ? reference : target.current
         const readOnly = locked || refreshing.some(i => i === target.index)
         const isChapter = entry?.path.startsWith('Chapters/')
         if (side && !entry) return null
@@ -914,11 +929,12 @@ export function App() {
           hidden={!selected && (!entry || focused || modal === 'diff')}
           role={selected ? undefined : 'region'} aria-label={entry?.path} data-active={selected}
           onFocusCapture={event => {
-            if (!selected && !event.target.closest('.pane-controls')) setRightActive(!!side)
+            if (!reading && !selected && !event.target.closest('.pane-controls')) setRightActive(!!side)
           }}>
           {split && !focused && modal !== 'diff' && entry &&
             <div className="pane-title">
-              <button title={entry.path} onClick={() => target.file.current?.focus()}>
+              <button title={entry.path} onClick={() => reading ? target.scroll.current?.querySelector<HTMLElement>('.ProseMirror')?.focus() : target.file.current?.focus()}>
+                {reading && 'Read only · '}
                 {title(entry)}{target.dirty || target.metadata ? ' •' : ''}
               </button>
               <div className="pane-controls">
@@ -929,10 +945,17 @@ export function App() {
                   </svg>
                 </button>
                 <button title="Close pane" aria-label={`Close pane: ${title(entry)}`} disabled={readOnly}
-                  onClick={() => transition(() => {
-                    target.open(null)
-                    setRightActive(target === left)
-                  })}>
+                  onClick={() => {
+                    if (reference) {
+                      if (reading || reference === current) setReferencePath(null)
+                      else select(reference, undefined, undefined, 'promote')
+                      return
+                    }
+                    void transition(() => {
+                      target.open(null)
+                      setRightActive(target === left)
+                    })
+                  }}>
                   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                     <path d="m3 3 10 10M13 3 3 13"/>
                   </svg>
@@ -950,7 +973,8 @@ export function App() {
           {!desktop && side === 0 && <section id="writing" aria-label="Draft">
             <EditorPane onCommand={run} entities={catalog.entities} ref={draft} initial={initialDraft} onUpdate={updateDraft} onError={setError} />
           </section>}
-          {entry && <section id={selected ? 'preview' : undefined} aria-label="Vault file" inert={readOnly || modal === 'diff'}>
+          {reading && <ReferencePane key={entry?.path} editor={file} version={editorVersion} liveVersion={reading && entry === current && pane.dirty ? editVersion : null} body={entry === current ? undefined : entry?.body} />}
+          {!reading && entry && <section id={selected ? 'preview' : undefined} aria-label="Vault file" inert={readOnly || modal === 'diff'}>
             <EditorPane onCommand={run} entities={catalog.entities} key={target.reloadVersion} ref={target.file}
               onAnnotations={isChapter ? target.setAnnotations : undefined} onReady={editorReady} createChapter={() => run('new-chapter')}
               chapter={isChapter} initial={entry.body} onScene={target.setScene} onUpdate={target.updateFile} onError={setError} />
@@ -987,7 +1011,7 @@ export function App() {
       failed={!!error || (!current && draftStatus.startsWith('Save failed'))}
       status={error || (!current ? (desktop ? 'No file selected' : draftStatus) : busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved')}
       discard={() => {
-        const message = split ? 'Discard unsaved changes in both panes and close the files?'
+        const message = other.current ? 'Discard unsaved changes in both panes and close the files?'
           : 'Discard unsaved changes and close the files?'
         if (window.confirm(message)) {
           clearPanes()

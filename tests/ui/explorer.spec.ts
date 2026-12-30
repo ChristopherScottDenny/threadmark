@@ -1213,6 +1213,39 @@ test('whole vault shows pending changes, previews revisions and filters mileston
   await expect(sidebar).toContainText('Beta Copy')
 })
 
+test('read-only split follows edits to the current file', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.locator('#explorer').getByText('Morning').click()
+  await page.getByRole('button', { name: 'Split view' }).click()
+  await page.getByLabel('Read only').check()
+  await page.locator('#quick-results [title="Chapters/d.md"]').click()
+  const reference = page.locator('main[data-active=false] .ProseMirror')
+  await expect(reference).toHaveAttribute('contenteditable', 'false')
+  const writer = page.locator('#preview .ProseMirror')
+  await writer.click()
+  await page.keyboard.type('New passage')
+  await expect(reference).toContainText('New passage')
+  await page.locator('main[data-active=false] [title="Close pane"]').click()
+  await expect(writer).toContainText('New passage')
+})
+
+test('Explorer opens a read-only reference beside the writer', async ({ page }) => {
+  await openWithExplorer(page)
+  const explorer = page.locator('#explorer')
+  await explorer.getByText('Morning').click()
+  await explorer.getByText('Night').click({ button: 'right' })
+  await page.getByText('Open read-only in split view').click()
+  const reference = page.locator('main[data-active=false] .ProseMirror')
+  await expect(reference).toHaveText('Night')
+  await reference.click()
+  await page.keyboard.type('unchanged')
+  await expect(reference).toHaveText('Night')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Day breaks')
+  await page.locator('main[data-active=true] [title="Close pane"]').click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Night')
+  await expect(page.locator('.pane-title')).toHaveCount(0)
+})
+
 for (const format of ['pdf', 'epub']) {
   test(`export ${format} keeps selection and omits Word options`, async ({ page }) => {
     await openWithExplorer(page)
