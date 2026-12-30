@@ -66,7 +66,11 @@ const citationbergRepo = 'https://github.com/typst/citationberg'
 const citationbergRev = 'ffb668014966f7c70cfdbb9ae1588b6b5f4d9ea4'
 for (const pkg of metadata.packages) {
   if (!included.delete(pkg.name + ' v' + pkg.version)) continue
-  if (!pkg.source && pkg.name.startsWith('threadmark-')) continue
+  // The local Burn interface is Threadmark code. Its upstream dependencies
+  // still receive their own notices below.
+  const localBurn = pkg.name === 'burn' && pkg.version === '0.19.1'
+    && pkg.manifest_path === join(process.cwd(), 'patches', 'burn', 'Cargo.toml')
+  if (!pkg.source && (pkg.name.startsWith('threadmark-') || localBurn)) continue
   const harper = ['harper-core', 'harper-brill', 'harper-pos-utils'].includes(pkg.name)
     && pkg.source === 'git+' + harperRepo + '?rev=' + harperRev + '#' + harperRev
   const citationberg = pkg.name === 'citationberg'
