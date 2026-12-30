@@ -64,6 +64,8 @@ pub enum Command {
         #[command(subcommand)]
         action: History,
     },
+    /// Inspect or edit saved plot threads, beats and milestones
+    Plot(super::plot::Options),
     /// List chapters, word counts and optional scene titles
     Outline {
         #[command(flatten)]

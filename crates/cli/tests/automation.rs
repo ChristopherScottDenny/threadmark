@@ -200,3 +200,188 @@ fn completions_and_history() {
     );
     assert!(git2::Repository::open(&v.0).unwrap().head().is_err());
 }
+
+#[test]
+fn plot_shared_beats_round_trip() {
+    let v = novel();
+    let opening = v.0.join("Chapters/open.md");
+    let before = fs::read_to_string(&opening).unwrap();
+    json(&v, &["plot", "new-thread", "Test", "--dry-run"], 0);
+    assert!(!v.0.join("Plot Threads").exists());
+    let thread = json(&v, &["plot", "new-thread", "Mystery"], 0);
+    let t = thread["id"].as_str().unwrap();
+    let other = json(
+        &v,
+        &["plot", "new-thread", "Romance", "--color", "#cc4466"],
+        0,
+    );
+    let u = other["id"].as_str().unwrap();
+    json(
+        &v,
+        &[
+            "plot",
+            "new-beat",
+            "open.md",
+            "Reveal",
+            "--thread",
+            t,
+            "--dry-run",
+        ],
+        0,
+    );
+    assert_eq!(fs::read_to_string(&opening).unwrap(), before);
+    let beat = json(
+        &v,
+        &[
+            "plot",
+            "new-beat",
+            "open.md",
+            "Reveal",
+            "--thread",
+            t,
+            "--milestone",
+            "development",
+            "--end",
+            "10.md",
+        ],
+        0,
+    );
+    let b = beat["id"].as_str().unwrap();
+    assert!(fs::read_to_string(&opening).unwrap().starts_with(&before));
+    json(&v, &["plot", "link", u, b, "--milestone", "climax"], 0);
+    json(
+        &v,
+        &[
+            "plot",
+            "edit-beat",
+            b,
+            "--details",
+            "One\nTwo",
+            "--status",
+            "written",
+        ],
+        0,
+    );
+    json(
+        &v,
+        &["plot", "edit-thread", t, "--title", "Investigation"],
+        0,
+    );
+    json(&v, &["plot", "move", b, "--start", "2.md"], 0);
+    let list = json(&v, &["plot", "--vault", ".."], 0);
+    let item = &list["beats"][0];
+    assert_eq!(item["chapter"], "Chapters/2.md");
+    assert_eq!(item["end"], "Chapters/10.md");
+    assert_eq!(item["details"], "One\nTwo");
+    assert_eq!(item["status"], "written");
+    for arc in list["threads"].as_array().unwrap() {
+        assert_eq!(arc["beats"][0]["id"], b);
+        assert_eq!(
+            arc["beats"][0]["milestone"],
+            if arc["id"] == t {
+                "development"
+            } else {
+                "climax"
+            }
+        );
+    }
+    run(&v, &["validate"], 0);
+    json(&v, &["plot", "move", b, "--point"], 0);
+    json(&v, &["plot", "unlink", u, b], 0);
+    json(&v, &["plot", "remove-thread", u], 0);
+    assert!(json(&v, &["plot", "list"], 0)["beats"][0]["end"].is_null());
+    json(&v, &["plot", "remove-beat", b], 0);
+    let result = json(&v, &["plot"], 0);
+    assert_eq!(result["beats"], serde_json::json!([]));
+    assert_eq!(result["threads"][0]["beats"], serde_json::json!([]));
+}
+#[test]
+fn plot_legacy_and_invalid_references() {
+    let v = novel();
+    let path = v.0.join("Chapters/open.md");
+    let prose="---\r\ntitle: Opening\r\nposition: 1\r\n---\r\n~~~\r\n<!-- beat: Code -->\r\n~~~\r\n\r\n<!-- beat: Legacy | Notes -->\r\n";
+    fs::write(&path, prose).unwrap();
+    let list = json(&v, &["plot"], 0);
+    assert_eq!(list["beats"].as_array().unwrap().len(), 1);
+    assert_eq!(fs::read_to_string(&path).unwrap(), prose);
+    let t = json(&v, &["plot", "new-thread", "Plot"], 0);
+    let saved = json(
+        &v,
+        &[
+            "plot",
+            "link",
+            t["id"].as_str().unwrap(),
+            list["beats"][0]["reference"].as_str().unwrap(),
+        ],
+        0,
+    );
+    let id = saved["id"].as_str().unwrap();
+    let text = fs::read_to_string(&path).unwrap();
+    assert!(
+        text.contains(id) && text.contains("Notes") && !text.replace("\r\n", "").contains('\n')
+    );
+    run(
+        &v,
+        &["plot", "move", id, "--start", "10.md", "--end", "open.md"],
+        1,
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    fs::write(&path, "<!-- beat-end: orphan -->").unwrap();
+    let problems = json(&v, &["validate"], 3);
+    assert_eq!(problems["document_errors"].as_array().unwrap().len(), 2);
+    run(&v, &["plot", "list"], 3);
+}
+
+#[test]
+fn plot_edits_desktop_files_and_preserves_extensions() {
+    let v = novel();
+    let path = v.0.join("Chapters/open.md");
+    let folder = v.0.join("Plot Threads");
+    fs::create_dir(&folder).unwrap();
+    let thread = folder.join("Mystery.md");
+    fs::write(&thread, "---\nid: arc\ntitle: Mystery\ncolor: '#112233'\ncustom: keep # preserved\nbeats:\n  - id: discovery\n    milestone: introduction\n---\nPrivate planning notes.\n").unwrap();
+    let original = "First paragraph\n\n<!-- beat:\nid: discovery\nlabel: The discovery\ndetails: |-\n  Read the letters.\n  Check the seal.\ncharacters: [\"[[Elena]]\"]\ncustom: keep # preserved\n-->\n\nAfterwards.\n";
+    fs::write(&path, original).unwrap();
+    run(
+        &v,
+        &["plot", "edit-beat", "discovery", "--status", "in progress"],
+        0,
+    );
+    run(
+        &v,
+        &[
+            "plot",
+            "link",
+            "arc",
+            "discovery",
+            "--milestone",
+            "turning-point",
+        ],
+        0,
+    );
+    let saved = fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        saved,
+        original.replace("\n-->", "\nstatus: in progress\n-->")
+    );
+    let arc = fs::read_to_string(thread).unwrap();
+    assert!(arc.contains("custom: keep # preserved"));
+    assert!(arc.ends_with("---\nPrivate planning notes.\n"));
+    assert!(arc.contains("turning-point"));
+    fs::write(v.0.join("Chapters/2.md"), original).unwrap();
+    run(&v, &["validate"], 3);
+    run(&v, &["plot", "remove-beat", "discovery"], 3);
+    assert_eq!(fs::read_to_string(&path).unwrap(), saved);
+}
+
+#[test]
+fn plot_rejects_hidden_markers_and_unsafe_paths() {
+    let v = novel();
+    let p = v.0.join("Chapters/10.md");
+    fs::write(&p, "~~~\nexample").unwrap();
+    run(&v, &["plot", "new-beat", "10.md", "Hidden"], 1);
+    run(&v, &["plot", "new-beat", "../book.yaml", "Outside"], 1);
+    run(&v, &["plot", "new-beat", "open.md", "Invalid -- marker"], 1);
+    assert_eq!(fs::read_to_string(p).unwrap(), "~~~\nexample");
+    assert!(!v.0.join("book.yaml").exists());
+}
