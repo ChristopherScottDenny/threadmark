@@ -12,6 +12,7 @@ categories = ["text-editors", "command-line-utilities"]
 build = "build.rs"
 
 [dependencies]
+epub-builder = { version = "0.9", optional = true, default-features = false, features = ["zip-library"] }
 typst-as-lib = { version = "0.18.1", optional = true, features = ["typst-kit-fonts", "typst-kit-embed-fonts"] }
 typst-pdf = { version = "0.15", optional = true }
 regex = "1"
@@ -35,10 +36,10 @@ orp = { workspace = true, optional = true }
 strsim = "0.11"
 
 [features]
+epub = ["dep:epub-builder", "zip/deflate"]
 default = []
 pdf = ["dep:typst-as-lib", "dep:typst-pdf"]
 gline-ner = ["dep:gline-rs", "dep:orp"]
 
 [[example]]
 name = "reading_copy"
-required-features = ["pdf"]
