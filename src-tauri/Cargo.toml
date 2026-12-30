@@ -35,3 +35,7 @@ harness = false
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
+
+# Use upstream quick-xml 0.41 support until the next citationberg release.
+[patch.crates-io]
+citationberg = { git = "https://github.com/typst/citationberg", rev = "ffb668014966f7c70cfdbb9ae1588b6b5f4d9ea4" }
