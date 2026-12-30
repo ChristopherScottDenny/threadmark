@@ -245,7 +245,13 @@ order. In a chapter with multiple scenes, click the scene number to choose a
 scene. A checkmark shows your current location. Select the checked item to
 jump to its start.
 
-Click in either pane to make it active. The explorer, properties, word count,
+To keep a reference beside your draft, check **Read only** before choosing a
+file. You can also right-click a file in the explorer and choose **Open read-only
+in split view**. Choose the current file to see edits as you write while keeping
+another passage in view. You can select and copy text in the reference pane.
+Close the writing pane to continue editing the reference file.
+
+With two editable files, click in either pane to make it active. The explorer, properties, word count,
 and revision history follow that pane. Opening a third file replaces the
 active file. Choosing a file already on screen focuses its pane.
 
