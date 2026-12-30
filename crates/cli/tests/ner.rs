@@ -29,5 +29,5 @@ fn duplicate_json_flag_is_a_usage_error() {
         .output()
         .unwrap();
     assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("unexpected NER argument"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("cannot be used multiple times"));
 }

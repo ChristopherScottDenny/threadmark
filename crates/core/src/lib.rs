@@ -101,6 +101,9 @@ pub mod error {
 }
 
 pub mod export;
+pub mod manuscript;
+#[cfg(feature = "proofing")]
+pub mod proofing;
 
 /// Markdown parsing and analysis utilities.
 pub mod parser;
