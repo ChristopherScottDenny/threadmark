@@ -35,6 +35,10 @@ and status, then choose a milestone, link without a milestone or remove the
 link for each thread. Save applies all changes together. Undo timeline edit
 restores both the beat and its memberships.
 
+Use **−** and **+** to zoom or **Fit manuscript** to follow the window
+width. Select the percentage to restore 100%. At narrow widths, numbered
+columns replace titles and the **↔** control remains available for resizing.
+
 Select a bar to jump to the beat. Drag its center to move it or its edge
 to resize it. The **↔** button opens the same chapter selectors by keyboard.
 Review the destinations and save. Moving a start places its comment at the
