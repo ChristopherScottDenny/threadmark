@@ -88,7 +88,7 @@ fn write_thread(v: &VaultSnapshot, edit: ThreadEdit) -> Result<(), String> {
 fn apply(
     v: &mut VaultSnapshot,
     chapters: Vec<ChapterEdit>,
-    thread: Option<ThreadEdit>,
+    threads: Vec<ThreadEdit>,
 ) -> Result<Vec<VaultFile>, String> {
     let mut changes = BTreeMap::new();
     for edit in chapters {
@@ -107,26 +107,41 @@ fn apply(
     }
     // Publish the updated in-memory files only after all writes succeed.
     let mut written = Vec::new();
+    let mut inverses = Vec::new();
     let result = (|| {
         for (index, body) in changes {
             let mut next = v.files[index].clone();
             next.save(&body)?;
             written.push((index, next));
         }
-        if let Some(edit) = thread {
+        for edit in threads {
+            let inverse = ThreadEdit {
+                name: edit.name.clone(),
+                body: edit.before.clone(),
+                before: edit.body.clone(),
+            };
             write_thread(v, edit)?;
+            inverses.push(inverse);
         }
         Ok(())
     })();
     if let Err(reason) = result {
         let mut failed = Vec::new();
+        for inverse in inverses.into_iter().rev() {
+            let name = inverse.name.clone();
+            if write_thread(v, inverse).is_err() {
+                failed.push(name);
+            }
+        }
         for (index, mut next) in written {
             if next.save(&v.files[index].body).is_err() {
                 failed.push(next.path)
             }
         }
         if !failed.is_empty() {
-            return Err(format!("{reason}. Could not restore {failed:?}. Reopen the vault and review these chapters."));
+            return Err(format!(
+                "{reason}. Could not restore {failed:?}. Reopen the vault and review these files."
+            ));
         }
         return Err(reason);
     }
@@ -143,9 +158,9 @@ fn apply(
 pub(super) async fn save_plot(
     state: tauri::State<'_, VaultState>,
     chapters: Vec<ChapterEdit>,
-    thread: Option<ThreadEdit>,
+    threads: Vec<ThreadEdit>,
 ) -> Result<Vec<VaultFile>, String> {
-    with_vault(&state, move |v| apply(v, chapters, thread)).await
+    with_vault(&state, move |v| apply(v, chapters, threads)).await
 }
 
 #[cfg(test)]
@@ -174,8 +189,8 @@ mod tests {
             body:Some(format!("---\nid: {id}\ntitle: {id}\ncolor: '#123456'\nbeats:\n  - id: shared\n    milestone: {milestone}\n---\n"))
         }
         };
-        apply(&mut vault, changes, Some(thread("mystery", "climax")))?;
-        apply(&mut vault, vec![], Some(thread("romance", "development")))?;
+        apply(&mut vault, changes, vec![thread("mystery", "climax")])?;
+        apply(&mut vault, vec![], vec![thread("romance", "development")])?;
         let mut reopened = super::super::read_vault(root.path())?;
         assert_eq!(reopened.files.len(), 2);
         assert_eq!(reopened.files[0].body, start);
@@ -191,7 +206,7 @@ mod tests {
             })
             .collect();
         fs::write(&reopened.files[1].disk_path, "External edit")?;
-        assert!(apply(&mut reopened, stale, None).is_err());
+        assert!(apply(&mut reopened, stale, vec![]).is_err());
         assert_eq!(
             fs::read_to_string(&reopened.files[0].disk_path)?,
             reopened.files[0].original
@@ -212,15 +227,27 @@ mod tests {
             before: None,
             body: Some("original".into()),
         };
-        apply(&mut vault, vec![], Some(edit()))?;
+        apply(&mut vault, vec![], vec![edit()])?;
         let file = vault.files[0].clone();
         let change = ChapterEdit {
             path: file.path,
             before: file.body,
             body: "<!-- beat-end: a -->".into(),
         };
-        assert!(apply(&mut vault, vec![change], Some(edit())).is_err());
+        assert!(apply(
+            &mut vault,
+            vec![change],
+            vec![
+                ThreadEdit {
+                    name: "other.md".into(),
+                    ..edit()
+                },
+                edit()
+            ]
+        )
+        .is_err());
         assert_eq!(fs::read_to_string(file.disk_path)?, file.original);
+        assert!(!load(&vault)?.contains_key("other.md"));
         assert_eq!(load(&vault)?["arc.md"], "original");
         Ok(())
     }

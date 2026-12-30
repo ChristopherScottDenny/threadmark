@@ -30,6 +30,11 @@ create a thread with **+ Thread**. Use **＋** beside a thread to link an
 existing beat and choose a milestone. A beat can serve different purposes
 in different threads.
 
+Choose the pencil beside a beat to inspect it. Edit its label, description
+and status, then choose a milestone, link without a milestone or remove the
+link for each thread. Save applies all changes together. Undo timeline edit
+restores both the beat and its memberships.
+
 Select a bar to jump to the beat. Drag its center to move it or its edge
 to resize it. The **↔** button opens the same chapter selectors by keyboard.
 Review the destinations and save. Moving a start places its comment at the
