@@ -13,7 +13,7 @@ interface Props {
   split: boolean
   error: string
   close: () => void
-  select: (file: VaultFile, beside: boolean) => void
+  select: (file: VaultFile, beside: boolean, readOnly?: boolean) => void
 }
 
 const filters = ['All', 'Chapters', 'Characters', 'Places', 'Items'] as const
@@ -41,6 +41,7 @@ function describe(file: VaultFile) {
 }
 
 export function FilePicker({ vault, current, recent, split, error, close, select }: Props) {
+  const [readOnly, setReadOnly] = useState(split && vault?.files.length === 1)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<typeof filters[number]>('All')
   const [selected, setSelected] = useState(0)
@@ -58,7 +59,7 @@ export function FilePicker({ vault, current, recent, split, error, close, select
   }, [entries])
   const search = nameKey(query)
   const results = useMemo(() => {
-    const available = entries.filter(row => (!split || row.file !== current) && (filter === 'All' || row.kind === filter))
+    const available = entries.filter(row => (!split || readOnly || row.file !== current) && (filter === 'All' || row.kind === filter))
     if (search) {
       return available.map(row => ({
         ...row, group: '', score: Math.min(
@@ -75,7 +76,7 @@ export function FilePicker({ vault, current, recent, split, error, close, select
         ...row, group: row.kind === 'Chapters' ? 'Chapters' : row.file.path.startsWith('StoryBible/') ? 'Story Bible' : 'Files',
       })),
     ]
-  }, [entries, current, recent, split, filter, search])
+  }, [entries, current, recent, split, readOnly, filter, search])
   const index = Math.min(selected, results.length - 1)
   const choice = results[index]
   const canSplit = !!current && !split && !!choice && choice.file !== current
@@ -88,6 +89,10 @@ export function FilePicker({ vault, current, recent, split, error, close, select
   return <Modal id="quick-open" aria-labelledby="vault-title" onCancel={close}>
     <div className="quick-heading">
       <h2 id="vault-title">{split ? 'Open in split view' : 'Quick Open'}</h2>
+      {split && <label><input type="checkbox" checked={readOnly} onChange={e => {
+        setReadOnly(e.target.checked)
+        input.current?.focus()
+      }} /> Read only</label>}
       <button aria-label="Close" title="Close" onClick={close}>Esc</button>
     </div>
     <p id="total" role={error ? 'alert' : undefined}>{error || (vault && vault.name + ' · ' + words(manuscriptWords(vault.files)))}</p>
@@ -114,7 +119,7 @@ export function FilePicker({ vault, current, recent, split, error, close, select
             if (!choice) return
             if (e.key === 'ArrowDown') setSelected((index + 1) % results.length)
             else if (e.key === 'ArrowUp') setSelected((index + results.length - 1) % results.length)
-            else if (e.key === 'Enter') select(choice.file, split || (canSplit && e.shiftKey))
+            else if (e.key === 'Enter') select(choice.file, split || (canSplit && e.shiftKey), readOnly)
             else return
             e.preventDefault()
           }} />
@@ -131,7 +136,7 @@ export function FilePicker({ vault, current, recent, split, error, close, select
           {group && results[i - 1]?.group !== group && <div className="quick-group" role="presentation">{group}</div>}
           <div role="option" id={'quick-file-' + i} title={file.path} aria-selected={i === index}
             aria-current={file === current ? 'page' : undefined} ref={i === index ? active : null}
-            onMouseDown={e => e.preventDefault()} onClick={e => select(file, split || (e.shiftKey && !!current && file !== current))}>
+            onMouseDown={e => e.preventDefault()} onClick={e => select(file, split || (e.shiftKey && !!current && file !== current), readOnly)}>
             <FileIcon kind={kind} />
             <span className="quick-name">{label}
               {duplicateTitles.has(titleKey) && <small className="quick-path">{file.path}</small>}

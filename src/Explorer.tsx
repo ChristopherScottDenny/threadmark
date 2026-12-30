@@ -48,7 +48,7 @@ interface Props {
   }
   sheets: {
     create: (kind?: SheetKind) => void
-    beside: (file: VaultFile) => void
+    beside: (file: VaultFile, readOnly?: boolean) => void
     remove: (file: VaultFile) => void
     trash: () => void
   }
@@ -186,6 +186,7 @@ function Tree({ changes, manuscript, sheets, folder: section, vault, active, sel
         else select(menu.file)
       }}>Open</button>
       {!isScene && <button disabled={!active || active === menu.file} onClick={() => { setMenu(undefined); sheets.beside(menu.file) }}>Open in split view</button>}
+      {!isScene && active && <button onClick={() => { setMenu(undefined); sheets.beside(menu.file, true) }}>Open read-only in split view</button>}
       {isChapter && <>
         <button onClick={() => manage('above')}>New {kind} above</button>
         <button onClick={() => manage('below')}>New {kind} below</button>
