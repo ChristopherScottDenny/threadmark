@@ -30,6 +30,11 @@ create a thread with **+ Thread**. Use **＋** beside a thread to link an
 existing beat and choose a milestone. A beat can serve different purposes
 in different threads.
 
+Double-click an empty cell beside a beat or choose **＋** in an empty
+chapter cell on a thread row to create a beat. The inspector preselects
+the thread. Saving appends a comment to the chosen chapter without
+switching editors. Before the first thread exists, use the **New beat** row.
+
 Choose the pencil beside a beat to inspect it. Edit its label, description
 and status, then choose a milestone, link without a milestone or remove the
 link for each thread. Save applies all changes together. Undo timeline edit

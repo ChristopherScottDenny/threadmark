@@ -41,15 +41,23 @@ function markerValue(raw: string) {
   return raw.replace(/\r\n/g, '\n').slice('<!-- beat:'.length, -4).replace(/^ /, '')
 }
 
-export function updateBeat(file: VaultFile, beat: Beat, id: string, label: string, details: string, status: string): ChapterEdit[] {
+export function updateBeat(file: VaultFile, beat: Beat | undefined, id: string, label: string, details: string, status: string): ChapterEdit[] {
   if (!label || /[\r\n]/.test(label) || label.includes('--') || details.includes('--')) {
     throw Error('Enter a single-line label and avoid double hyphens in comments.')
   }
-  const value = markerValue(beat.raw)
-  const fields = beatFields(beat)
-  if (label === fields.label && details === fields.details && status === fields.status && id === beat.id) return []
+  const value = beat ? markerValue(beat.raw) : ''
+  const fields = readAnnotation('beat', value)!
+  if (beat && label === fields.label && details === fields.details && status === fields.status && id === beat.id) return []
   const next = writeAnnotation('beat', value, { ...fields, label, details, status, id })
   const raw = next.startsWith('\n') ? '<!-- beat:' + next + '\n-->' : '<!-- beat: ' + next + ' -->'
+  if (!beat) {
+    const separator = !file.body || /(?:\r?\n){2}$/.test(file.body) ? '' : file.body.endsWith('\n') ? '\n' : '\n\n'
+    const body = file.body + separator + raw + '\n'
+    if (!indexBeats([{ ...file, body }]).beats.some(b => b.id === id)) {
+      throw Error('Cannot append a beat here. Check for an unclosed Markdown block at the end of the chapter.')
+    }
+    return [{ path: file.path, before: file.body, body }]
+  }
   return [{ path: file.path, before: file.body, body: file.body.slice(0, beat.from) + raw + file.body.slice(beat.to) }]
 }
 

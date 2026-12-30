@@ -1,8 +1,17 @@
 import { expect, test } from './fixture'
-import { copyChapter, indexBeats, position, readThread, writeThread } from '../../src/plotting'
+import { copyChapter, indexBeats, position, readThread, updateBeat, writeThread } from '../../src/plotting'
 
 const file = (body: string, path = 'Chapters/one.md') => ({ body, path, words: 1, frontmatter: '',
   navigation: { id: null, title: null, position: null } })
+test('timeline creation preserves prose and rejects swallowed comments', () => {
+  for (const body of ['', 'Ending', 'Ending\n', 'Ending\n\n']) {
+    const [edit] = updateBeat(file(body), undefined, 'fresh', 'Discovery', 'A clue', 'planned')
+    expect(edit.body.startsWith(body)).toBe(true)
+    expect(indexBeats([file(edit.body)]).beats[0].id).toBe('fresh')
+  }
+  expect(() => updateBeat(file('~~~\ncode'), undefined, 'fresh', 'Clue', '', 'planned')).toThrow('unclosed')
+})
+
 test('stable markers survive reindex, duplication and overlapping ranges', () => {
   const one = file('Start\n\n<!-- beat: Lost | A clue -->\n\n~~~\n<!-- beat: Code -->\n~~~')
   const two = file('Finale', 'Chapters/two.md')
@@ -71,6 +80,11 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
     await expect(form).toHaveCount(0)
   }
   await timeline.getByText('Story Timeline').click()
+  await timeline.getByLabel('Create beat in Middle').press('Enter')
+  await form.getByLabel('Beat label').fill('Unassigned beat')
+  await save()
+  await expect(timeline.getByText('Unassigned beat', { exact: false })).toBeVisible()
+  await timeline.getByText('Undo timeline edit').click()
   await timeline.locator('.plot-bar button').click()
   await expect(page.locator('#preview [data-beat]')).toHaveClass(/ProseMirror-selectednode/)
   for (const name of ['Mystery', 'Romance']) {
@@ -153,4 +167,16 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await form.getByText('Remove thread').click()
   await expect(bars).toHaveCount(1)
   await expect(timeline.getByText('Climax')).toBeVisible()
+  await timeline.getByLabel('Create beat in First for Romance').dblclick()
+  await expect(form.getByLabel('Romance')).toHaveValue('')
+  await form.getByText('Cancel').click()
+  await bars.first().locator('..').locator('.plot-cell').first().dblclick()
+  await form.getByLabel('Beat label').fill('Arrival')
+  await form.getByLabel('Romance').selectOption('introduction')
+  await save()
+  await expect(timeline.getByText('Introduction')).toBeVisible()
+  await page.reload()
+  await timeline.getByText('Story Timeline').click()
+  await expect(timeline.getByLabel('Inspect Arrival')).toBeVisible()
+  await expect(page.locator('#preview [data-beat]')).toContainText('Arrival')
 })
