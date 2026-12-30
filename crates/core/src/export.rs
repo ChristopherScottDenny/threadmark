@@ -1,5 +1,7 @@
 //! Compile live vault snapshots into an ordered manuscript without touching disk.
 pub mod docx;
+#[cfg(feature = "pdf")]
+pub mod pdf;
 
 use crate::{
     error::{Result, ThreadmarkError},
