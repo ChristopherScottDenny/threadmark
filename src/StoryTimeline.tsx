@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { orderedFiles, title } from './Explorer'
 import { Modal } from './Modal'
@@ -19,7 +19,9 @@ type Props = {
 type Arc = Thread & { name: string }
 type Move = { beat: Beat, start: number, end: number | null }
 type Panel = { type: 'inspect', beat: Beat } | { type: 'thread', arc?: Arc } | { type: 'link', arc: Arc, id?: string } | { type: 'move', move: Move }
-const width = 144
+const labelWidth = 208
+const defaultWidth = 144
+const zoomLevels = [24, 48, 72, 108, defaultWidth, 180, 216, 288]
 const palette = ['#527acf', '#bb5083', '#248873', '#b87920', '#8459bf', '#bd5944']
 
 export function StoryTimeline(props: Props) {
@@ -48,6 +50,36 @@ export function StoryTimeline(props: Props) {
   }, [expanded, refresh])
 
   const files = useMemo(() => orderedFiles(props.files.filter(f => f.path.startsWith('Chapters/'))), [props.files])
+  const scroll = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState<number | null>(defaultWidth)
+  const [available, setAvailable] = useState(0)
+  useLayoutEffect(() => {
+    const element = scroll.current
+    if (!element) return
+    const measure = () => setAvailable(Math.max(0, element.clientWidth - labelWidth))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [expanded])
+  const width = zoom ?? Math.max(1, Math.floor(available / Math.max(1, files.length) * 64) / 64)
+  const inset = Math.min(4, width / 6)
+  const compact = width < 72
+  const previousWidth = useRef(width)
+  useLayoutEffect(() => {
+    const element = scroll.current
+    const old = previousWidth.current
+    previousWidth.current = width
+    if (!element || old === width) return
+    // Keep the active chapter visible, or preserve the center when browsing elsewhere.
+    const active = props.active ? files.indexOf(props.active) : -1
+    const center = (element.scrollLeft + available / 2) / old
+    const visible = active >= 0 && Math.abs(active + 0.5 - center) * old <= available / 2
+    element.scrollLeft = (visible ? active + 0.5 : center) * width - available / 2
+  }, [width, available, files, props.active])
+  const smaller = zoomLevels.filter(n => n < width).at(-1)
+  const larger = zoomLevels.find(n => n > width)
+
   const { beats, errors, arcs } = useMemo(() => {
     const index = indexBeats(expanded ? files : [])
     const arcs: Arc[] = []
@@ -131,7 +163,7 @@ export function StoryTimeline(props: Props) {
         event.stopPropagation()
         event.dataTransfer.setData('application/x-threadmark-beat', beat.id || 'point')
         const left = event.currentTarget.parentElement!.getBoundingClientRect().left
-        const offset = edge === 'move' ? Math.floor((event.clientX - left + 4) / width) : 0
+        const offset = edge === 'move' ? Math.floor((event.clientX - left + inset) / width) : 0
         dragging({ beat, edge, offset })
       }, onDragEnd() { dragging(undefined); hover(undefined) } }
     }
@@ -145,12 +177,12 @@ export function StoryTimeline(props: Props) {
       </div>
       {files.map((file, i) => <div key={file.path} onDragOver={e => moveTo(e, i)}
         aria-current={file === props.active} className={'plot-cell' + (preview?.beat === beat && preview.start <= i && (preview.end ?? preview.start) >= i ? ' destination' : '')} />)}
-      <div className="plot-bar" style={{ left: 212 + width * beat.chapter, width: width * ((beat.stop?.chapter ?? beat.chapter) - beat.chapter + 1) - 8,
+      <div className="plot-bar" style={{ left: labelWidth + inset + width * beat.chapter, width: width * ((beat.stop?.chapter ?? beat.chapter) - beat.chapter + 1) - 2 * inset,
         borderColor: color, background: 'color-mix(in srgb, ' + color + ' 18%, var(--paper))' }}>
-        {beat.stop && <span title="Resize start" {...handle('start')}>┃</span>}
+        {!compact && beat.stop && <span title="Resize start" {...handle('start')}>┃</span>}
         <button {...handle('move')} title={beat.label + ' · Open beat'} onClick={() => props.open(files[beat.chapter], beat)}>
           {!beat.stop && <b style={{ color }}>◆ </b>}{beat.label}</button>
-        <span title="Resize end" {...handle('end')}>┃</span>
+        {!compact && <span title="Resize end" {...handle('end')}>┃</span>}
       </div>
     </div>
   }
@@ -252,10 +284,18 @@ export function StoryTimeline(props: Props) {
         <button disabled={!props.create} onClick={props.create}>+ Beat</button>
         <button disabled={!undo || props.busy} onClick={() => undo && commit(undo, true)}>Undo timeline edit</button>
         <button disabled={props.busy} onClick={() => { props.refresh(); reload(refresh + 1) }}>Reload</button>
+        <div role="group" aria-label="Timeline zoom" className="plot-zoom">
+          <button disabled={!smaller} aria-label="Zoom out" onClick={() => smaller && setZoom(smaller)}>−</button>
+          <button aria-label="Reset timeline zoom" title="Reset to 100%" onClick={() => setZoom(defaultWidth)}>
+            {Math.round(width / defaultWidth * 100)}%
+          </button>
+          <button disabled={!larger} aria-label="Zoom in" onClick={() => larger && setZoom(larger)}>+</button>
+          <button aria-pressed={zoom === null} disabled={!files.length} onClick={() => setZoom(zoom === null ? defaultWidth : null)}>Fit manuscript</button>
+        </div>
         <input type="range" min="100" max="500" aria-label="Timeline height" value={height} onChange={e => resize(+e.target.value)} />
       </>}
     </div>
-    {expanded && <div className="plot-scroll" style={{ height }} onDrop={event => {
+    {expanded && <div ref={scroll} className="plot-scroll" style={{ height }} onDrop={event => {
       event.preventDefault()
       if (drag && preview) show({ type: 'move', move: preview })
       hover(undefined)
@@ -265,9 +305,13 @@ export function StoryTimeline(props: Props) {
       {preview && <div className="plot-preview">{preview.beat.label} · {title(files[preview.start])}{preview.end !== null && ' → ' + title(files[preview.end])}</div>}
       {errors.map((message, i) => <p role="alert" key={i}>{message}. Repair in Markdown and reload.</p>)}
       {!files.length && <p>Create a chapter to start plotting.</p>}
-      <div className="plot-sheet" data-dragging={!!drag} style={{ width: 208 + width * files.length }}>
+      <div className="plot-sheet" data-dragging={!!drag} data-compact={compact}
+        style={{ width: labelWidth + width * files.length, '--chapter-width': width + 'px', '--label-width': labelWidth + 'px' } as CSSProperties}>
         <div className="plot-row plot-head"><strong className="plot-label">Plot threads</strong>
-          {files.map(f => <button className="plot-cell" key={f.path} title={f.path} aria-current={props.active === f} onClick={() => props.open(f)}>{title(f)}</button>)}
+          {files.map((f, i) => <button className="plot-cell" key={f.path} title={title(f) + ' · ' + f.path}
+            aria-label={title(f)} aria-current={props.active === f} onClick={() => props.open(f)}>
+            {compact ? (i % Math.ceil(24 / width) === 0 ? i + 1 : '') : title(f)}
+          </button>)}
         </div>
         {arcs.map(arc => {
           const rows = beats.filter(b => arc.beats.some(m => m.id === b.id))
