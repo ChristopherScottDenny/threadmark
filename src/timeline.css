@@ -33,3 +33,6 @@
 #plot .plot-dialog button:not([type]) { background: #305d98; color: white }
 .plot-preview { position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%); background: var(--paper); padding: 6px 12px; border: 1px solid #8885; border-radius: 6px; pointer-events: none; z-index: 5 }
 .plot-cell[aria-current=true]:not(.destination) { background: #5287cc0d }
+.plot-dialog textarea { min-width: 0; padding: 8px; color: inherit; background: var(--paper); border: 1px solid #8888; resize: vertical }
+.plot-dialog fieldset { min-width: 0; display: grid; gap: 10px; border: 1px solid #8885; max-height: 26vh; overflow: auto }
+.plot-dialog fieldset label { grid-template-columns: 1fr 55%; align-items: center; overflow-wrap: anywhere }
