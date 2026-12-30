@@ -210,9 +210,18 @@ fn plot_shared_beats_round_trip() {
     assert!(!v.0.join("Plot Threads").exists());
     let thread = json(&v, &["plot", "new-thread", "Mystery"], 0);
     let t = thread["id"].as_str().unwrap();
+    // Write to the same directory using an explicit root after discovery.
     let other = json(
         &v,
-        &["plot", "new-thread", "Romance", "--color", "#cc4466"],
+        &[
+            "plot",
+            "--vault",
+            "..",
+            "new-thread",
+            "Romance",
+            "--color",
+            "#cc4466",
+        ],
         0,
     );
     let u = other["id"].as_str().unwrap();
