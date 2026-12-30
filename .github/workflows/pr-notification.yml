@@ -1,0 +1,21 @@
+name: Notify repository owner
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  notify:
+    if: github.repository == 'ChristopherScottDenny/threadmark' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    steps:
+      # Keep this job independent of PR code, titles and descriptions.
+      - name: Mention the owner from the Actions account
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR_NUMBER" --body '@ChristopherScottDenny A new pull request is open for your attention.'

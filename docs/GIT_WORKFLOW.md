@@ -52,6 +52,7 @@ The build rejects partial credential sets. Repository secrets are supplied only 
 
 - Do issue work on a dedicated feature branch; do not commit feature work directly to `main` or `develop`.
 - Open pull requests for review and CI before merging. Feature pull requests target `develop`.
+- On opening a pull request, GitHub Actions mentions the repository owner once so even self-authored PRs can appear in the owner’s notifications. The workflow never checks out contributor code.
 - Every pull request must pass the `CLAAssistant` check. Contributors sign by posting the exact phrase requested by the bot; signatures are stored on the unprotected `cla-signatures` branch. Keep that branch unprotected so the workflow can record signatures, and require `CLAAssistant` in branch protection for both `develop` and `main`.
 - Hotfix pull requests target `main`; afterwards open a back-merge pull request from `main` into `develop` so the branches stay in sync.
 - Keep each branch focused on one issue. Reference the related issue (`Closes`/`Fixes`/`Refs #N`) in the pull request. Release pull requests (`develop` → `main`) and Dependabot pull requests (`dependabot/*` → `develop`, same repository only) are exempt from the issue reference.
