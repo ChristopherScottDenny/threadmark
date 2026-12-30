@@ -18,7 +18,8 @@ type Props = {
 }
 type Arc = Thread & { name: string }
 type Move = { beat: Beat, start: number, end: number | null }
-type Panel = { type: 'inspect', beat: Beat } | { type: 'thread', arc?: Arc } | { type: 'link', arc: Arc, id?: string } | { type: 'move', move: Move }
+type Inspector = { type: 'inspect', beat: Beat } | { type: 'create', chapter: number, thread?: string }
+type Panel = Inspector | { type: 'thread', arc?: Arc } | { type: 'link', arc: Arc, id?: string } | { type: 'move', move: Move }
 const labelWidth = 208
 const defaultWidth = 144
 const zoomLevels = [24, 48, 72, 108, defaultWidth, 180, 216, 288]
@@ -126,12 +127,14 @@ export function StoryTimeline(props: Props) {
     commit({ chapters, threads: [change] })
   }
 
-  function inspect(beat: Beat, data: FormData) {
+  function inspect(panel: Inspector, data: FormData) {
+    const beat = panel.type === 'inspect' ? panel.beat : undefined
+    const chapter = panel.type === 'create' ? panel.chapter : panel.beat.chapter
     const threads: ThreadEdit[] = []
-    let id = beat.id
+    let id = beat?.id ?? crypto.randomUUID()
     for (const arc of arcs) {
       const choice = data.get('membership-' + arc.id)
-      const previous = arc.beats.find(b => b.id === beat.id)
+      const previous = arc.beats.find(b => b.id === id)
       if (typeof choice !== 'string' || choice === (previous ? previous.milestone ?? '' : 'absent')) continue
       id ||= crypto.randomUUID()
       const links = arc.beats.filter(b => b.id !== id)
@@ -139,7 +142,7 @@ export function StoryTimeline(props: Props) {
       const before = source![arc.name]
       threads.push({ name: arc.name, before, body: writeThread({ ...arc, beats: links }, before) })
     }
-    const chapters = updateBeat(files[beat.chapter], beat, id, String(data.get('label')).trim(),
+    const chapters = updateBeat(files[chapter], beat, id, String(data.get('label')).trim(),
       String(data.get('details')), String(data.get('status')))
     if (threads.length || chapters.length) commit({ chapters, threads })
     else show(undefined)
@@ -153,6 +156,14 @@ export function StoryTimeline(props: Props) {
     const end = edge === 'end' ? chapter : !beat.stop ? null :
       edge === 'start' ? beat.stop.chapter : beat.stop.chapter + start - beat.chapter
     hover(!files[start] || (end !== null && (end < start || !files[end])) ? undefined : { beat, start, end })
+  }
+
+  function creationCell(chapter: number, thread?: Arc) {
+    const file = files[chapter]
+    const label = 'Create beat in ' + title(file) + (thread ? ' for ' + thread.title : '')
+    return <button className="plot-cell plot-create" key={file.path} title={label} aria-label={label}
+      disabled={props.busy || !source} aria-current={file === props.active}
+      onClick={() => show({ type: 'create', chapter, thread: thread?.id })}>＋</button>
   }
 
   function bar(beat: Beat, color: string, arc?: Arc) {
@@ -176,6 +187,9 @@ export function StoryTimeline(props: Props) {
         <button aria-label={'Move or resize ' + beat.label} onClick={() => show({ type: 'move', move: range })}>↔</button>
       </div>
       {files.map((file, i) => <div key={file.path} onDragOver={e => moveTo(e, i)}
+        onDoubleClick={() => {
+          if (!props.busy && source) show({ type: 'create', chapter: i, thread: arc?.id })
+        }}
         aria-current={file === props.active} className={'plot-cell' + (preview?.beat === beat && preview.start <= i && (preview.end ?? preview.start) >= i ? ' destination' : '')} />)}
       <div className="plot-bar" style={{ left: labelWidth + inset + width * beat.chapter, width: width * ((beat.stop?.chapter ?? beat.chapter) - beat.chapter + 1) - 2 * inset,
         borderColor: color, background: 'color-mix(in srgb, ' + color + ' 18%, var(--paper))' }}>
@@ -190,7 +204,7 @@ export function StoryTimeline(props: Props) {
   function dialog(p: Panel) {
     const close = () => show(undefined)
     const arc = 'arc' in p ? p.arc : undefined
-    const fields = p.type === 'inspect' ? beatFields(p.beat) : undefined
+    const fields = p.type === 'inspect' ? beatFields(p.beat) : { label: '', details: '', status: 'planned' }
     const options = files.map((f, i) => <option key={f.path} value={i}>{title(f)}</option>)
     const membership = p.type === 'link' && p.id ? p.arc.beats.find(b => b.id === p.id) : undefined
     return <Modal className="plot-dialog" onCancel={close}>
@@ -199,7 +213,7 @@ export function StoryTimeline(props: Props) {
         const data = new FormData(event.currentTarget)
         const field = (key: string) => String(data.get(key) ?? '').trim()
         try {
-          if (p.type === 'inspect') return inspect(p.beat, data)
+          if (p.type === 'inspect' || p.type === 'create') return inspect(p, data)
           if (p.type === 'thread') {
             const id = arc?.id ?? crypto.randomUUID()
             if (!field('title')) throw Error('Enter a title.')
@@ -221,9 +235,10 @@ export function StoryTimeline(props: Props) {
           }
         } catch (e) { report(String(e)) }
       }}>
-        {p.type === 'inspect' && fields ? <>
-          <strong>Beat inspector</strong>
-          <label>Beat label<input name="label" defaultValue={fields.label} required /></label>
+        {p.type === 'inspect' || p.type === 'create' ? <>
+          <strong>{p.type === 'create' ? 'New beat · ' + title(files[p.chapter]) : 'Beat inspector'}</strong>
+          {p.type === 'create' && <small>Saved at the end of this chapter.</small>}
+          <label>Beat label<input name="label" autoFocus defaultValue={fields.label} required /></label>
           <label>Description<textarea rows={4} name="details" defaultValue={fields.details} /></label>
           <label>Status<select name="status" defaultValue={fields.status}>
             {[...new Set([...statuses.beat, fields.status])].map(s => <option key={s} value={s}>{caption(s)}</option>)}
@@ -231,9 +246,10 @@ export function StoryTimeline(props: Props) {
           <fieldset><legend>Thread memberships</legend>
             {!arcs.length && <small>Create a thread to link this beat.</small>}
             {arcs.map(a => {
-              const link = a.beats.find(b => b.id === p.beat.id)
+              const link = p.type === 'inspect' ? a.beats.find(b => b.id === p.beat.id) : undefined
+              const selected = p.type === 'create' && p.thread === a.id
               return <label key={a.id}>{a.title}
-                <select name={'membership-' + a.id} defaultValue={link ? link.milestone ?? '' : 'absent'}>
+                <select name={'membership-' + a.id} defaultValue={link ? link.milestone ?? '' : selected ? '' : 'absent'}>
                   <option value="absent">Not linked</option>
                   <option value="">Linked without milestone</option>
                   {[...new Set([...milestones, ...(link?.milestone ? [link.milestone] : [])])].map(m =>
@@ -323,14 +339,19 @@ export function StoryTimeline(props: Props) {
                 <button aria-label={'Edit ' + arc.title} onClick={() => show({ type: 'thread', arc })}>•••</button>
                 <button disabled={props.busy} aria-label={'Link beat to ' + arc.title} onClick={() => show({ type: 'link', arc })}>＋</button>
               </div>
-              {files.map((f,i) => <div className="plot-cell" key={f.path}>{rows.some(b => b.chapter <= i && (b.stop?.chapter ?? b.chapter) >= i) &&
-                <div style={{ background: arc.color, height: 5, borderRadius: 4 }} />}</div>)}
+              {files.map((f, i) => rows.some(b => b.chapter <= i && (b.stop?.chapter ?? b.chapter) >= i)
+                ? <div className="plot-cell" key={f.path}><div style={{ background: arc.color, height: 5, borderRadius: 4 }} /></div>
+                : creationCell(i, arc))}
             </div>
             {!closed && rows.map(b => bar(b, arc.color, arc))}
             {arc.beats.filter(m => !rows.some(b => b.id === m.id)).map(m => <button key={m.id}
               onClick={() => show({ type: 'link', arc, id: m.id })}>Missing beat {m.id} · Review</button>)}
           </div>
         })}
+        {!arcs.length && !!files.length && <div className="plot-row">
+          <strong className="plot-label">New beat</strong>
+          {files.map((_, i) => creationCell(i))}
+        </div>}
         {unassigned.map(b => bar(b, '#888888'))}
       </div>
       {!arcs.length && <p>Create a thread, then use ＋ beside its name to link a beat.</p>}
