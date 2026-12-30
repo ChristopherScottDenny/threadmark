@@ -1,3 +1,4 @@
+import { copyChapter } from './plotting'
 import { useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isMap, parseDocument, type Document } from 'yaml'
@@ -48,7 +49,7 @@ function newChapter(files: VaultFile[], file: VaultFile | undefined, operation: 
     positions.push({ index: files.indexOf(entry), frontmatter: updated.toString({ lineWidth: 0 }) })
   }
   if (!Number.isSafeInteger(position)) throw new Error('No available chapter position.')
-  return { action: 'insert', frontmatter: doc.toString({ lineWidth: 0 }), body: copy?.body ?? '', positions }
+  return { action: 'insert', frontmatter: doc.toString({ lineWidth: 0 }), body: copy ? copyChapter(copy) : '', positions }
 }
 
 const manage = (change: ManuscriptChange) => invoke<VaultSnapshot>('manage_manuscript', { change })
@@ -107,7 +108,8 @@ export function Manuscript({ request, vault, busy, error, close, run }: Props) {
       if (!details.some(Boolean) && !file.body.trim() && !editing && !copying) {
         throw new Error('Enter a title or scene details to start this empty chapter.')
       }
-      const fragment = sceneText(details, editing || copying ? source : undefined)
+      const text = sceneText(details, editing || copying ? source : undefined)
+      const fragment = copying ? copyChapter({ ...file, body: text }) : text
       destination = !file.body.trim() ? 0 : scene === undefined ? scenes.length : scene + (operation === 'below' || copying ? 1 : 0)
       const body = editing && source
         ? file.body.slice(0, source.text) + (source.text ? '\n\n' : '') + fragment + file.body.slice(source.end)

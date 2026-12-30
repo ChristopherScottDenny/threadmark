@@ -3,6 +3,7 @@ mod analysis;
 mod database;
 mod export;
 mod manuscript;
+mod plotting;
 mod proofing;
 mod sheets;
 mod templates;
@@ -896,6 +897,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             startup_theme,
             restore_vault,
             create_chapter,
+            plotting::plot_files,
+            plotting::save_plot,
             manuscript::manage_manuscript,
             manuscript::manuscript_trash,
             sheets::create_sheet,

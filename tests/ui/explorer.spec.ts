@@ -89,7 +89,7 @@ test.beforeEach(async ({ page }) => {
             if (!yaml.includes('id: ada-1') || !yaml.includes('custom: keep') || args.body !== null) throw 'Lost metadata or changed prose'
             return { ...files[args.index], frontmatter: yaml, navigation: { title: 'Ada Lovelace' } }
           }
-          if (args.index !== 3 || !args.body?.includes('<!-- beat: Arrival beat -->') || !yaml.includes('title: Sunrise # note')
+          if (args.index !== 3 || !args.body?.includes('label: Arrival beat') || !/^id: [a-f0-9-]{36}$/m.test(args.body) || !yaml.includes('title: Sunrise # note')
             || !yaml.includes('custom: keep') || !yaml.includes('words: 2400')
             || yaml.includes('beats:')) throw 'Invalid properties'
           return { ...files[3], body: args.body, frontmatter: yaml, navigation: { title: 'Sunrise', position: 2 } }
@@ -388,7 +388,7 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('#file-status')).toHaveText('Saved')
   await expect(page.locator('#explorer [aria-current]')).toContainText('Sunrise')
-  await expect(page.locator('#preview [data-beat]')).toHaveText('Arrival beat')
+  await expect(page.locator('#preview [data-beat]')).toHaveText('Arrival beatPlanned')
   await expect(page.locator('#count')).toHaveText('2 words')
   await page.locator('#count').click()
   await expect(page.locator('#writing-summary')).toContainText('2,400 words')
