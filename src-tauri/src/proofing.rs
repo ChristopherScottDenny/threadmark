@@ -1,9 +1,5 @@
 use super::{vault_io, VaultState};
-use harper_core::{
-    linting::{LintGroup, LintKind, Suggestion},
-    spell::FstDictionary,
-    Dialect, Document,
-};
+use harper_core::{linting::LintGroup, spell::FstDictionary, Dialect};
 use std::{
     collections::HashSet,
     fs,
@@ -12,16 +8,7 @@ use std::{
     sync::Mutex,
 };
 
-#[derive(serde::Serialize)]
-pub struct Diagnostic {
-    start: usize,
-    end: usize,
-    category: String,
-    rule: String,
-    message: String,
-    replacements: Vec<String>,
-}
-
+use threadmark_core::proofing::{check, Diagnostic};
 #[derive(Default)]
 pub struct Proofing {
     engine: Mutex<Option<(Dialect, LintGroup)>>,
@@ -93,54 +80,6 @@ pub fn ignore_lint(
     Ok(())
 }
 
-fn check(
-    engine: &mut LintGroup,
-    text: &str,
-    allowed: &HashSet<String>,
-    ignored: &HashSet<String>,
-) -> Vec<Diagnostic> {
-    let chars: Vec<_> = text.chars().collect();
-    let mut offsets = vec![0];
-    for c in &chars {
-        offsets.push(offsets.last().copied().unwrap_or_default() + c.len_utf16());
-    }
-    let mut result = Vec::new();
-    for (rule, lints) in engine.organized_lints(&Document::new_plain_english_curated(text)) {
-        if ignored.contains(&rule) {
-            continue;
-        }
-        for lint in lints {
-            let span = lint.span;
-            let Some(slice) = chars.get(span.start..span.end) else {
-                continue;
-            };
-            let original: String = slice.iter().collect();
-            if lint.lint_kind == LintKind::Spelling && allowed.contains(&original.to_lowercase()) {
-                continue;
-            }
-            result.push(Diagnostic {
-                start: offsets[span.start],
-                end: offsets[span.end],
-                category: format!("{:?}", lint.lint_kind),
-                rule: rule.clone(),
-                message: lint.message,
-                replacements: lint
-                    .suggestions
-                    .into_iter()
-                    .map(|s| match s {
-                        Suggestion::ReplaceWith(v) => v.into_iter().collect(),
-                        Suggestion::InsertAfter(v) => {
-                            original.clone() + &v.into_iter().collect::<String>()
-                        }
-                        Suggestion::Remove => String::new(),
-                    })
-                    .collect(),
-            })
-        }
-    }
-    result
-}
-
 #[tauri::command]
 pub async fn lint_range(
     state: tauri::State<'_, VaultState>,
@@ -165,13 +104,7 @@ pub async fn lint_range(
             .flat_map(|s| s.split_whitespace())
             .map(str::to_lowercase)
             .collect();
-        let dialect = match dialect.as_str() {
-            "UK" => Dialect::British,
-            "CA" => Dialect::Canadian,
-            "AU" => Dialect::Australian,
-            "IN" => Dialect::Indian,
-            _ => Dialect::American,
-        };
+        let dialect = threadmark_core::proofing::dialect(&dialect);
         let ignored = proof.ignored.lock().map_err(|e| e.to_string())?.clone();
         let mut slot = proof.engine.lock().map_err(|e| e.to_string())?;
         if slot.as_ref().is_some_and(|(d, _)| *d != dialect) {
@@ -203,24 +136,4 @@ pub async fn lint_document(
         .await?
         .pop()
         .unwrap_or_default())
-}
-
-#[test]
-fn proofing_offsets_and_dictionary() {
-    let mut engine = LintGroup::new_curated(FstDictionary::curated(), Dialect::American);
-    let text = "😀 Zzqvornix walked home.";
-    let ignored = HashSet::new();
-    let before = check(&mut engine, text, &HashSet::new(), &ignored);
-    assert!(before
-        .iter()
-        .any(|d| d.category == "Spelling" && d.start == 3 && d.end == 12));
-    let after = check(
-        &mut engine,
-        text,
-        &HashSet::from(["zzqvornix".into()]),
-        &ignored,
-    );
-    assert!(!after
-        .iter()
-        .any(|d| d.category == "Spelling" && d.start == 3));
 }

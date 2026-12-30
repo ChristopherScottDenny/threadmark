@@ -52,18 +52,21 @@ fn history_validates_options() {
     let vault = TestVault::new();
     assert!(history(&vault, &["--help"], 0).contains("snapshot"));
     for (args, expected) in [
-        (&[][..], "usage:"),
-        (&["bogus"], "unknown history action"),
-        (&["status", "--vault"], "requires a path"),
+        (&[][..], "Usage:"),
+        (&["bogus"], "unrecognized subcommand"),
+        (&["status", "--vault"], "a value is required"),
         (
             &["status", "--vault", ".", "--vault", "."],
-            "duplicate --vault",
+            "cannot be used multiple times",
         ),
-        (&["diff", "-m", "x"], "only valid"),
-        (&["snapshot"], "snapshot requires"),
-        (&["snapshot", "-m"], "requires a message"),
-        (&["snapshot", "-m", "x", "--message", "y"], "duplicate"),
-        (&["status", "--bogus"], "unexpected history option"),
+        (&["diff", "-m", "x"], "unexpected argument"),
+        (&["snapshot"], "--message"),
+        (&["snapshot", "-m"], "a value is required"),
+        (
+            &["snapshot", "-m", "x", "--message", "y"],
+            "cannot be used multiple times",
+        ),
+        (&["status", "--bogus"], "unexpected argument"),
     ] {
         assert!(history(&vault, args, 2).contains(expected), "{args:?}");
     }

@@ -48,39 +48,7 @@ pub fn rebuild(root: impl AsRef<Path>) -> Result<RebuildReport> {
     })?;
     crate::ensure_cache_is_ignored(root)?;
 
-    let mut snapshot = IndexSnapshot::default();
-    let mut inputs = Vec::new();
-    let mut document_errors = Vec::new();
-    for (relative, absolute) in scan(root)? {
-        let bytes = fs::read(&absolute).map_err(|source| ThreadmarkError::IoAt {
-            path: absolute.clone(),
-            source,
-        })?;
-        let fingerprint = fingerprint(&bytes);
-        let parsed = String::from_utf8(bytes)
-            .map_err(|_| ThreadmarkError::Parse("file is not valid UTF-8".into()))
-            .and_then(|content| parse_document(&relative, &content, fingerprint));
-        match parsed {
-            Ok((record, input, tags)) => {
-                snapshot
-                    .tags
-                    .extend(tags.into_iter().map(|tag| (relative.clone(), tag)));
-                snapshot.documents.push(record);
-                inputs.push(input);
-            }
-            Err(ThreadmarkError::Parse(message)) => document_errors.push(DocumentError {
-                path: relative,
-                message,
-            }),
-            Err(error) => return Err(error),
-        }
-    }
-
-    let resolution = resolve(&inputs);
-    snapshot.entities = resolution.entities;
-    snapshot.links = resolution.links;
-    snapshot.conflicts = resolution.conflicts;
-
+    let (snapshot, document_errors) = inspect(root, false)?;
     let target = cache_dir.join("index.sqlite");
     let temporary = cache_dir.join("index.sqlite.tmp");
     remove_if_exists(&temporary)?;
@@ -256,6 +224,62 @@ pub(super) fn fingerprint(bytes: &[u8]) -> String {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
     });
     format!("{hash:016x}")
+}
+
+pub(crate) fn inspect(root: &Path, strict: bool) -> Result<(IndexSnapshot, Vec<DocumentError>)> {
+    let mut ids = std::collections::BTreeMap::new();
+    let mut snapshot = IndexSnapshot::default();
+    let mut inputs = Vec::new();
+    let mut document_errors = Vec::new();
+    for (relative, absolute) in scan(root)? {
+        let bytes = fs::read(&absolute).map_err(|source| ThreadmarkError::IoAt {
+            path: absolute.clone(),
+            source,
+        })?;
+        let fingerprint = fingerprint(&bytes);
+        let parsed = String::from_utf8(bytes)
+            .map_err(|_| ThreadmarkError::Parse("file is not valid UTF-8".into()))
+            .and_then(|content| {
+                let content = content.trim_start_matches('\u{feff}');
+                if strict {
+                    use crate::parser;
+                    if relative.starts_with("Chapters/") {
+                        parser::parse_chapter_frontmatter(content)?;
+                    } else if relative.starts_with("StoryBible/") {
+                        parser::parse_entity_frontmatter(content)?;
+                    }
+                    if let Some(id) = parser::navigation_document(content)?.0.id {
+                        if let Some(previous) = ids.insert(id.clone(), relative.clone()) {
+                            return Err(ThreadmarkError::Parse(format!(
+                                "duplicate id {id} also in {previous}"
+                            )));
+                        }
+                    }
+                }
+                parse_document(&relative, content, fingerprint)
+            });
+        match parsed {
+            Ok((record, input, tags)) => {
+                snapshot
+                    .tags
+                    .extend(tags.into_iter().map(|tag| (relative.clone(), tag)));
+                snapshot.documents.push(record);
+                inputs.push(input);
+            }
+            Err(ThreadmarkError::Parse(message)) => document_errors.push(DocumentError {
+                path: relative,
+                message,
+            }),
+            Err(error) => return Err(error),
+        }
+    }
+
+    let resolution = resolve(&inputs);
+    snapshot.entities = resolution.entities;
+    snapshot.links = resolution.links;
+    snapshot.conflicts = resolution.conflicts;
+
+    Ok((snapshot, document_errors))
 }
 
 #[cfg(test)]

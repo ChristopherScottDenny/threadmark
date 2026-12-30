@@ -21,6 +21,11 @@ Prebuilt binaries for macOS, Windows, and Linux are available from the
 threadmark init my-novel --with-example-chapter
 threadmark stats my-novel/Chapters/chapter-001.md
 threadmark goal show my-novel --chapter chapter-001.md
+threadmark outline my-novel --scenes
+threadmark search my-novel arrival --json
+threadmark validate my-novel
+threadmark lint my-novel
+threadmark export my-novel --output novel.docx
 threadmark index rebuild my-novel
 ```
 

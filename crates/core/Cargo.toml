@@ -12,11 +12,14 @@ categories = ["text-editors", "command-line-utilities"]
 build = "build.rs"
 
 [dependencies]
+# Match the desktop zip 9 fix until the registry release.
+harper-core = { version = "3.4", optional = true, git = "https://github.com/Automattic/harper", rev = "4814e421be2165b1704c7fc77445247496aaeb53", default-features = false, features = ["concurrent"] }
 uuid = { version = "1", features = ["v4"], optional = true }
 time = { version = "0.3", features = ["formatting", "macros"], optional = true }
 typst-as-lib = { version = "0.18.1", optional = true, features = ["typst-kit-fonts", "typst-kit-embed-fonts"] }
 typst-pdf = { version = "0.15", optional = true }
 regex = "1"
+natord = "1"
 zip = { version = "9.10.1", default-features = false }
 quick-xml = "0.41"
 thiserror.workspace = true
@@ -37,6 +40,7 @@ orp = { workspace = true, optional = true }
 strsim = "0.11"
 
 [features]
+proofing = ["dep:harper-core"]
 epub = ["dep:uuid", "dep:time", "zip/deflate"]
 default = []
 pdf = ["dep:typst-as-lib", "dep:typst-pdf"]

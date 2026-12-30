@@ -31,6 +31,10 @@ exceptions = [
     # Threadmark's own crates use AGPLv3.
     { name = "threadmark-core", allow = ["AGPL-3.0-only"] },
     { name = "threadmark-cli", allow = ["AGPL-3.0-only"] },
+    # Harper and its transitive dependencies. MPL text ships in THIRD_PARTY_NOTICES.md.
+    { name = "colored", version = "=3.1.1", allow = ["MPL-2.0"] },
+    { name = "cssparser", version = "=0.38.0", allow = ["MPL-2.0"] },
+    { name = "dtoa-short", version = "=0.3.5", allow = ["MPL-2.0"] },
     # Optional GLiNER dependencies documented in THIRD_PARTY_NOTICES.md.
     { name = "option-ext", version = "=0.2.0", allow = ["MPL-2.0"] },
     { name = "webpki-roots", version = "=0.26.11", allow = ["CDLA-Permissive-2.0"] },
@@ -72,4 +76,4 @@ skip = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = ["https://github.com/typst/citationberg"]
+allow-git = ["https://github.com/Automattic/harper", "https://github.com/typst/citationberg"]

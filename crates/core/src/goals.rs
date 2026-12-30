@@ -401,6 +401,17 @@ pub fn change(
     update: GoalUpdate,
     clear: GoalClear,
 ) -> Result<()> {
+    plan_change(root, chapter, update, clear, false)
+}
+
+/// Validate and prepare a goal change, optionally skipping the final atomic write.
+pub fn plan_change(
+    root: &Path,
+    chapter: Option<&Path>,
+    update: GoalUpdate,
+    clear: GoalClear,
+    dry_run: bool,
+) -> Result<()> {
     vault(root)?;
     if chapter.is_some() && (update.wpm.is_some() || clear.wpm) {
         return Err(invalid("wpm can only be configured for the vault"));
@@ -435,7 +446,7 @@ pub fn change(
             }
             None => format!("{yaml}\n---\n{content}"),
         };
-        if new_content != content {
+        if !dry_run && new_content != content {
             write_atomic(&fs::canonicalize(&path)?, new_content.as_bytes())?;
         }
     } else {
@@ -449,7 +460,9 @@ pub fn change(
             ensure_rewrite_safe(&fs::read_to_string(root.join("book.yaml"))?)?;
         }
         let output = format!("{}\n", emit(map)?);
-        write_atomic(&root.join("book.yaml"), output.as_bytes())?;
+        if !dry_run {
+            write_atomic(&root.join("book.yaml"), output.as_bytes())?;
+        }
     }
     Ok(())
 }
