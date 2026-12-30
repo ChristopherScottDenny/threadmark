@@ -33,6 +33,7 @@ Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#
 | Task | What you can do |
 | --- | --- |
 | [Organize a draft](docs/WRITING.md#manage-chapters-and-scenes) | Insert or duplicate chapters and scenes, and recover deleted drafts from Manuscript Trash. |
+| [Plot a story](docs/WRITING.md#story-timeline) | Map beats across chapters, share a beat between plot threads, and assign a different milestone in each thread. |
 | [Build a Story Bible](docs/WRITING.md#manage-sheets-in-the-story-bible-browser) | Create characters, places, and items from editable templates. Link them by name or alias with `@` or `[[`. |
 | [Search a vault](docs/WRITING.md#search-a-vault) | Search across chapters and notes, then narrow results by tag or property. |
 | [Keep notes in view](docs/WRITING.md#edit-two-files-at-once) | Open a Story Bible sheet beside your chapter or compare two chapters. |
