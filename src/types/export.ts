@@ -4,10 +4,14 @@ export interface ExportChapter {
   frontmatter: string | null
 }
 
-export interface ExportRequest {
+export type WordPreset = 'standard_manuscript' | 'reading_copy'
+
+export type ExportRequest = {
   chapters: ExportChapter[]
   entire: boolean
-  preset: 'standard_manuscript' | 'reading_copy'
+} & ({
+  format: 'docx'
+  preset: WordPreset
   title_page: boolean
   scene_separator: string | null
-}
+} | { format: 'pdf' | 'epub' })

@@ -2,7 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { useState } from 'react'
 import { orderedFiles, title } from './Explorer'
 import { Modal } from './Modal'
-import type { ExportRequest } from './types/export'
+import type { ExportRequest, WordPreset } from './types/export'
 import type { VaultSnapshot } from './types/vault'
 import type { useFilePane } from './useFilePane'
 
@@ -13,7 +13,9 @@ interface Props {
 }
 
 export function ExportDialog({ vault, panes, close }: Props) {
-  const [preset, setPreset] = useState<ExportRequest['preset']>('standard_manuscript')
+  const [format, setFormat] = useState<ExportRequest['format']>('docx')
+  const label = { docx: 'Word document', pdf: 'PDF', epub: 'EPUB' }[format]
+  const [preset, setPreset] = useState<WordPreset>('standard_manuscript')
   const [cover, setCover] = useState(false)
   const [separator, setSeparator] = useState('')
   const [entire, setEntire] = useState(true)
@@ -40,7 +42,8 @@ export function ExportDialog({ vault, panes, close }: Props) {
     setError('')
     try {
       const request: ExportRequest = {
-        entire, preset, title_page: cover, scene_separator: separator || null,
+        entire,
+        ...(format === 'docx' ? { format, preset, title_page: cover, scene_separator: separator || null } : { format }),
         chapters: included.map(({ path }) => {
           const pane = paneFor(path)
           const editor = pane?.file.current
@@ -49,7 +52,7 @@ export function ExportDialog({ vault, panes, close }: Props) {
             frontmatter: pane?.metadata?.toString({ lineWidth: 0 }) ?? null }
         }),
       }
-      const result = await invoke<string | null>('export_docx', { request })
+      const result = await invoke<string | null>('export_manuscript', { request })
       if (result) setSaved(result)
     } catch (reason) {
       setError(String(reason))
@@ -61,8 +64,8 @@ export function ExportDialog({ vault, panes, close }: Props) {
   return <Modal id="export-dialog" aria-label="Export manuscript" onCancel={event => busy ? event.preventDefault() : close()}>
     <h2>Export manuscript</h2>
     {saved || !files.length ? <>
-      <p role="status">{saved ? <>Word document saved to <strong>{saved}</strong></>
-        : vault ? 'Create a chapter before exporting your manuscript.' : 'Open a vault in the desktop app to export a Word document.'}</p>
+      <p role="status">{saved ? <>{label} saved to <strong>{saved}</strong></>
+        : vault ? 'Create a chapter before exporting your manuscript.' : 'Open a vault in the desktop app to export a manuscript.'}</p>
       <button autoFocus onClick={close}>Close</button>
     </> : <form onSubmit={event => { event.preventDefault(); void save() }}>
       <fieldset disabled={busy}>
@@ -79,18 +82,32 @@ export function ExportDialog({ vault, panes, close }: Props) {
             {title(file)}
           </label></li>)}
         </ol>
-        <label>Format
-          <select value={preset} onChange={event => setPreset(event.target.value as ExportRequest['preset'])}>
-            <option value="standard_manuscript">Standard Manuscript</option>
-            <option value="reading_copy">Reading Copy</option>
+        <label>File format
+          <select value={format} onChange={event => {
+            setFormat(event.target.value as ExportRequest['format'])
+            setError('')
+          }}>
+            <option value="docx">Word document (.docx)</option>
+            <option value="pdf">PDF (.pdf)</option>
+            <option value="epub">EPUB (.epub)</option>
           </select>
         </label>
-        <small>{standard ? 'Times New Roman, 12 pt · Double spacing · 1″ margins' : 'Georgia, 11 pt · 1.5 spacing · ¾″ margins'}</small>
-        <label>Scene separator<input placeholder={standard ? '#' : '* * *'} value={separator}
-          onChange={event => setSeparator(event.target.value)} /></label>
-        <label><input type="checkbox" checked={cover} onChange={event => setCover(event.target.checked)} /> Include title page from Book Properties</label>
+        {format === 'docx' && <>
+          <label>Word layout
+            <select value={preset} onChange={event => setPreset(event.target.value as WordPreset)}>
+              <option value="standard_manuscript">Standard Manuscript</option>
+              <option value="reading_copy">Reading Copy</option>
+            </select>
+          </label>
+          <small>{standard ? 'Times New Roman, 12 pt · Double spacing · 1″ margins' : 'Georgia, 11 pt · 1.5 spacing · ¾″ margins'}</small>
+          <label>Scene separator<input placeholder={standard ? '#' : '* * *'} value={separator}
+            onChange={event => setSeparator(event.target.value)} /></label>
+          <label><input type="checkbox" checked={cover} onChange={event => setCover(event.target.checked)} /> Include title page from Book Properties</label>
+        </>}
+        {format === 'pdf' && <small>Reading copy · US Letter · Page numbers and running headers. Lists and images aren’t supported yet.</small>}
+        {format === 'epub' && <small>Reflowable ebook with a chapter table of contents. Link text is preserved. Images aren’t supported yet.</small>}
       </fieldset>
-      <small role="status">{busy ? 'Exporting Word document…' : included.length + (included.length === 1 ? ' chapter' : ' chapters') + ' · Word document (.docx)'}</small>
+      <small role="status">{busy ? `Exporting ${label}…` : included.length + (included.length === 1 ? ' chapter' : ' chapters') + ` · ${label}`}</small>
       {error && <p role="alert">{error}</p>}
       <div className="export-actions">
         <button type="button" disabled={busy} onClick={close}>Cancel</button>
