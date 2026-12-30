@@ -420,6 +420,57 @@ pencil (note) to expand it again. This changes only the current view.
 Beat, note and scene details stay in the Markdown file as comments.
 Focus mode and printing hide them, and they do not add to the word count.
 
+## Story Timeline
+
+Open **Story Timeline** below the editor in a vault. Each column is a chapter
+in Explorer order, including chapters you haven’t written yet. Select a
+chapter heading to open it.
+
+### Plot a beat across chapters
+
+1. Choose **+ Thread**, name it *The missing prince*, pick a color, and save.
+2. Choose **＋** in an empty chapter cell on the thread row. Enter *Elena
+   finds the letters* as the beat label. Under **Thread memberships**, choose
+   **Turning point** for *The missing prince* and save. The beat goes at
+   the end of that chapter. You can also double-click an empty cell beside
+   an existing beat.
+3. Select **↔** beside the beat, choose a later **End chapter**, and save.
+   The bar now spans both chapters and everything between them. Choose
+   **Point only** to remove the end.
+4. Select the bar to jump to the beat in the manuscript. Use the pencil
+   beside the beat to edit its label, description, status, and memberships.
+
+To place a beat while writing, use **+ Beat** or type `/beat` in the editor.
+You can leave beats unassigned. Before you create a thread, the **New beat**
+row lets you add a beat to any chapter.
+
+### Share a beat between threads
+
+Create a second thread called *The romance*. Choose **＋** beside its
+**thread name** to link an existing beat. Select *Elena finds the letters*
+and choose **Climax**. The same event is now a turning point in the mystery
+and the climax of the romance.
+
+The label, description, status, and chapter range are shared. Each thread
+has its own milestone. In the inspector, choose **Linked without milestone**
+to keep a beat on a thread without classifying it, or **Not linked** to
+remove it from that thread. Removing a thread deletes its planning file
+and leaves the beats in your chapters.
+
+### Adjust the timeline
+
+- Drag the middle of a bar to move it or an edge to resize it. Review the
+  destination chapters and save. A moved start goes near the top of its new
+  chapter and a moved end goes at the bottom. The prose stays in place.
+- Use **−** and **+** to zoom, **Fit manuscript** to see the whole draft,
+  or the percentage to return to 100%. At narrow widths, use **↔** to
+  adjust a range by keyboard. The slider changes the panel height.
+- **Undo timeline edit** reverses the most recent timeline change while
+  the saved files still match. Save a Git revision before larger changes.
+- Beats live in chapter comments. Thread memberships live in Markdown files
+  under `Plot Threads/`. Both stay out of manuscript exports. After editing
+  these files with the CLI, choose **Reload** to refresh the timeline.
+
 ## Check the local index
 
 With a vault open, select **DB Ready**, **Indexing…** or **DB Error** in

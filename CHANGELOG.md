@@ -10,6 +10,10 @@ may change during early development.
 
 - Write chapters and scenes in Markdown. Add story beats, track word goals,
   and open notes alongside a draft.
+- Use the Story Timeline to create color-coded plot threads, share beats
+  across threads, and drag or resize chapter ranges.
+- Use `threadmark plot` to manage beats and threads from the command line.
+  `threadmark validate` now checks plot references and ranges.
 - Insert, rename, and duplicate chapters or scenes in the explorer. Restore
   deleted chapters and scenes from Manuscript Trash.
 - Search across the vault by phrase, tag, or property. Compare saved local
