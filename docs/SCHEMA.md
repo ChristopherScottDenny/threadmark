@@ -131,6 +131,59 @@ for example `<!-- scene: Scene goal: Escape | POV: Ada | Location: Port -->`.
 Older chapters may still have a YAML `beats` sequence with IDs, positions and
 statuses. Threadmark preserves these entries separately when editing prose.
 
+### Inline beat identity and plot threads
+
+A standalone beat in a chapter can have a string `id`. Threadmark generates
+UUIDs for new chapter beats and when linking or extending an unidentified beat.
+Opening a chapter does not convert existing markers. The older chapter
+frontmatter `beats` array remains separate. Keep identifiers unique across the
+vault. Use letters, digits, underscores, periods or single hyphens, starting
+with a letter, digit or underscore. Do not use double hyphens.
+
+```markdown
+<!-- beat:
+id: 7352fb90-0d85-441e-83fe-57f8279af023
+label: The discovery
+details: Elena finds the letters.
+status: planned
+-->
+```
+
+The comment anchors a point in reading order. An optional standalone end
+comment later in the same or another chapter extends it into a range.
+
+```markdown
+<!-- beat-end: 7352fb90-0d85-441e-83fe-57f8279af023 -->
+```
+
+Ranges can overlap. Moving markers keeps their IDs. Duplicating a chapter or scene
+replaces existing beat IDs and copies only paired ends. A duplicate start, multiple
+ends, an end before its start or an orphan end requires repair in Markdown.
+Keep the intended start and its matching end, then give any independent copy
+a new ID. Remove an unwanted end to turn the range back into a point.
+
+Each file under `Plot Threads/*.md` describes one thread. New filenames use
+the thread UUID. Renaming a thread changes its title. The Markdown body is
+optional and can contain planning notes.
+
+```markdown
+---
+id: 5bd86355-8964-4ff9-b097-79ca3a2d3041
+title: The missing prince
+color: "#527acf"
+beats:
+  - id: 7352fb90-0d85-441e-83fe-57f8279af023
+    milestone: turning-point
+---
+```
+
+Use `beats: []` for an empty thread. A beat may appear once per thread and
+in any number of threads. Each membership has an optional milestone chosen
+from `introduction`, `development`, `turning-point`, `climax` and `resolution`.
+No resolution is required. The timeline derives ordering and spans from
+saved chapters in Explorer order. It needs no SQLite records. Thread files
+participate in Git revisions and stay outside the exported manuscript.
+
 ### Manuscript properties (`book.yaml`)
 
 The optional top-level fields `title`, `subtitle`, `author`, `language`, `genre`,

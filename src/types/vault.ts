@@ -224,3 +224,7 @@ export interface TimelineEntry extends Revision {
   tags: string[]
   files: RevisionFile[]
 }
+
+export interface ChapterEdit { path: string, before: string, body: string }
+export interface ThreadEdit { name: string, before: string | null, body: string | null }
+export interface PlotChange { chapters: ChapterEdit[], thread: ThreadEdit | null }

@@ -1,3 +1,4 @@
+import { readAnnotation, writeAnnotation } from './annotations'
 import { Fragment, Slice, type Node } from '@milkdown/kit/prose/model'
 import { closeHistory, undo, redo } from '@milkdown/kit/prose/history'
 import { setBlockType, toggleMark, wrapIn } from '@milkdown/kit/prose/commands'
@@ -72,6 +73,42 @@ function formatShortcut(event: KeyboardEvent, view: EditorView) {
 
 // Keep the schema intact for existing documents. Intercept creation before
 // Milkdown's code and LaTeX input rules and clipboard plugin run.
+// Preserve IDs on the first paste after a cut, including between split panes.
+let cutBeatIds = new Set<string>()
+
+function beatIds(content: Fragment) {
+  const ids = new Set<string>()
+  content.forEach(node => {
+    if (node.type.name === 'beat_marker') {
+      const id = readAnnotation('beat', node.attrs.value)?.id
+      if (id) ids.add(id)
+    }
+  })
+  return ids
+}
+
+function copiedBeats(slice: Slice) {
+  const ids = beatIds(slice.content)
+  const replacements = new Map([...ids].map(id => [id, crypto.randomUUID()]))
+  const nodes: Node[] = []
+  slice.content.forEach(node => {
+    const value = node.attrs.value
+    if (node.type.name === 'beat_marker') {
+      const fields = readAnnotation('beat', value)
+      if (fields) {
+        const id = replacements.get(fields.id ?? '') ?? crypto.randomUUID()
+        node = node.type.create({ value: writeAnnotation('beat', value, { ...fields, id }) })
+      }
+    } else if (node.type.name === 'beat-end_marker') {
+      const id = replacements.get(value)
+      if (!id) return
+      node = node.type.create({ value: id })
+    }
+    nodes.push(node)
+  })
+  return new Slice(Fragment.fromArray(nodes), slice.openStart, slice.openEnd)
+}
+
 export function proseInput(view: EditorView, parse: (text: string) => Node) {
   const { schema } = view.state
   function paragraphs(text: string) {
@@ -110,9 +147,23 @@ export function proseInput(view: EditorView, parse: (text: string) => Node) {
     },
     transformPasted: slice => new Slice(asProse(slice.content), slice.openStart, slice.openEnd),
     // Milkdown parses raw Markdown and VS Code clipboard data after transformPasted.
-    handlePaste: (editor, event) => {
+    handleDOMEvents: {
+      cut(editor) {
+        cutBeatIds = beatIds(editor.state.selection.content().content)
+        return false
+      },
+      copy() { cutBeatIds.clear(); return false },
+    },
+    handlePaste: (editor, event, slice) => {
       const data = event.clipboardData
       if (!data || editor.state.selection.$from.parent.type.spec.code) return false
+      if (data.getData('text/html') && slice.content.content.some(n => n.type.name === 'beat_marker')) {
+        const moving = [...beatIds(slice.content)].some(id => cutBeatIds.has(id))
+        cutBeatIds.clear()
+        const result = moving ? slice : copiedBeats(slice)
+        editor.dispatch(editor.state.tr.replaceSelection(result).setMeta('paste', true).scrollIntoView())
+        return true
+      }
       const text = data.getData('text/plain')
       if (!text) return false
       let content: Fragment

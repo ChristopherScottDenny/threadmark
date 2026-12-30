@@ -11,7 +11,7 @@ const parseMarkers = $remark('parseBeats', () => () => tree => {
     if (block.type !== 'paragraph' || block.children.length !== 1) continue
     const child = block.children[0]
     if (child.type !== 'html') continue
-    const match = /^<!-- (beat|note|scene): (.+) -->$/.exec(child.value)
+    const match = /^<!-- (beat|note|scene|beat-end): (.+) -->$/.exec(child.value)
     if (match) {
       Object.assign(block, { type: match[1] + '_marker', value: match[2] })
       continue
@@ -25,7 +25,7 @@ const parseMarkers = $remark('parseBeats', () => () => tree => {
 
 type Kind = 'beat' | 'note' | 'scene'
 
-function marker(kind: Kind) {
+function marker(kind: Kind | 'beat-end') {
   const name = kind + '_marker'
   const attribute = 'data-' + kind
   return $node(name, () => ({
@@ -35,7 +35,9 @@ function marker(kind: Kind) {
       const el = document.createElement('div')
       const value: string = node.attrs.value
       el.setAttribute(attribute, value)
-      if (kind === 'scene') {
+      if (kind === 'beat-end') {
+        el.hidden = true
+      } else if (kind === 'scene') {
         el.textContent = value
       } else {
         const content = document.createElement('span')
@@ -146,7 +148,7 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
         return input === displayList(original) ? original : parseItems(input).values
       }
       text = writeAnnotation(kind, value, {
-        ...fields, label: text, details: control('details').value, status: control('status').value,
+        ...fields, ...(beat && !value && view.dom.dataset.chapter ? { id: crypto.randomUUID() } : {}), label: text, details: control('details').value, status: control('status').value,
         tags: list('tags', fields.tags),
         ...(beat ? { characters: list('characters', fields.characters), location: control('location').value.trim() }
           : { priority: control('priority').value }),
@@ -195,4 +197,4 @@ const clicks = $prose(() => new Plugin({
   },
 }))
 
-export const beats = [...parseMarkers, marker('beat'), marker('note'), marker('scene'), clicks]
+export const beats = [...parseMarkers, marker('beat'), marker('beat-end'), marker('note'), marker('scene'), clicks]

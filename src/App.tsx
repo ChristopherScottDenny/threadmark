@@ -1,4 +1,9 @@
 import { ReferencePane } from './ReferencePane'
+import type { Beat } from './plotting'
+import { StoryTimeline } from './StoryTimeline'
+import { insertBeat } from './beats'
+import { readAnnotation } from './annotations'
+import { NodeSelection } from '@milkdown/kit/prose/state'
 import { ExportDialog } from './ExportDialog'
 import { Manuscript, type ManuscriptAction, type Outcome } from './ManuscriptDialog'
 import { DeleteSheet, SheetTrash } from './SheetTrash'
@@ -369,7 +374,30 @@ export function App() {
     }
   }, [editorVersion, current])
 
-  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, mode?: 'split' | 'reference' | 'promote') => {
+  const pendingBeat = useRef<{ path: string, beat: Beat } | null>(null)
+  useLayoutEffect(() => {
+    const target = pendingBeat.current
+    const view = file.current?.view
+    if (!target || target.path !== current?.path || !view) return
+    pendingBeat.current = null
+    const { beat } = target
+    let occurrence = 0
+    const prior = current.body.slice(0, beat.from).split(beat.raw).length - 1
+    view.state.doc.forEach((node, pos) => {
+      if (node.type.name !== 'beat_marker') return
+      const value = node.attrs.value
+      if (beat.id) {
+        if (readAnnotation('beat', value)?.id !== beat.id) return
+      } else {
+        const raw = beat.raw.replace(/\r\n/g, '\n')
+        if (value !== raw.slice('<!-- beat:'.length, -4).replace(/^ /, '') || occurrence++ !== prior) return
+      }
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView())
+      view.focus()
+    })
+  }, [editorVersion, current, file])
+
+  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, mode?: 'split' | 'reference' | 'promote', beat?: Beat) => {
     if (!vault) return
     void transition(async () => {
       const next = vault.files.indexOf(entry)
@@ -386,6 +414,8 @@ export function App() {
       }
       if (historyCursor !== undefined) setNavigation(previous => ({ ...previous, cursor: historyCursor }))
       if (switchPane) setRightActive(!rightActive)
+      pendingBeat.current = beat ? { path: entry.path, beat } : null
+      if (beat) setEditorVersion(v => v + 1)
       pendingLink.current = link ?? null
       if (link && 'line' in link && !link.line) { setProperties(true); setTab('properties') }
       if (next !== target.index || refreshed) target.open(next, refreshed ?? entry)
@@ -998,6 +1028,33 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
+    {vault && !focused && modal !== 'diff' && <StoryTimeline key={vaultSession} files={vault.files} active={current}
+      busy={busy || dirty} open={(entry, beat) => select(entry, undefined, undefined, undefined, beat)}
+      create={chapter && !busy ? () => { if (file.current) insertBeat(file.current.view) } : undefined}
+      refresh={() => void transition(async () => {
+        for (const [i, entry] of vault.files.entries()) {
+          if (!entry.path.startsWith('Chapters/')) continue
+          const refreshed = await invoke<VaultFile | null>('refresh_file', { index: i })
+          if (!refreshed) continue
+          replace(i, refreshed)
+          for (const target of [left, right]) if (target.index === i) target.open(i, refreshed)
+        }
+      })}
+      save={(change, done, failed) => {
+        if (busy || dirty) return
+        void transition(async () => {
+          const saved = await invoke<VaultFile[]>('save_plot', { ...change }).catch(reason => {
+            failed(String(reason))
+            throw reason
+          })
+          for (const entry of saved) {
+            const i = vault.files.findIndex(f => f.path === entry.path)
+            replace(i, entry)
+            for (const target of [left, right]) if (target.index === i) target.open(i, entry)
+          }
+          done(saved)
+        })
+      }} />}
     <StatusBar database={vault && <DatabaseStatus key={vaultSession} rebuild={catalog.rebuild} />} file={current} count={current ? fileWords : draftWords} metadata={metadata}
       updateGoal={chapter && modal !== 'diff' ? value => { setMetadata(value); setError('') } : undefined}
       busy={busy}
