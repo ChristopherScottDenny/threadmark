@@ -86,6 +86,9 @@ jobs:
       - name: Audit Rust dependencies
         run: cargo audit
 
+      - name: Audit desktop Rust dependencies
+        run: cargo audit --file src-tauri/Cargo.lock
+
   rust-coverage:
     name: Rust Coverage
     runs-on: ubuntu-latest

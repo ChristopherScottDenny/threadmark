@@ -1,9 +1,9 @@
 //! Manuscript metadata and optimistic updates to book.yaml.
 use super::{book_source, ensure_rewrite_safe, invalid, key, mapping, settings, write_atomic};
 use crate::error::Result;
+use saphyr::{ScalarOwned as Scalar, YamlOwned as Yaml};
 use serde::Serialize;
 use std::path::Path;
-use yaml_rust2::Yaml;
 
 /// Editable book properties with the original YAML for conflict detection.
 #[derive(Debug, Serialize)]
@@ -39,14 +39,14 @@ fn parse(source: Option<String>) -> Result<Book> {
     ensure_rewrite_safe(raw)?;
     let map = mapping(raw, "book.yaml")?;
     let text = |name: &str| match map.get(&key(name)) {
-        None | Some(Yaml::Null) => Ok(None),
-        Some(Yaml::String(value)) => Ok(Some(value.clone())),
+        None | Some(Yaml::Value(Scalar::Null)) => Ok(None),
+        Some(Yaml::Value(Scalar::String(value))) => Ok(Some(value.clone())),
         _ => Err(invalid(format!("book.yaml: {name} must be text"))),
     };
     let goals = settings(&map, false)?;
     let series_number = match map.get(&key("series_number")) {
-        None | Some(Yaml::Null) => None,
-        Some(Yaml::Integer(n)) if *n > 0 => Some(*n as u64),
+        None | Some(Yaml::Value(Scalar::Null)) => None,
+        Some(Yaml::Value(Scalar::Integer(n))) if *n > 0 => Some(*n as u64),
         _ => return Err(invalid("series_number must be a positive integer")),
     };
     if [series_number, goals.words, goals.seconds]
