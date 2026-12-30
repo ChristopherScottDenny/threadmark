@@ -9,6 +9,7 @@ export const statuses = {
 export const priorities = ['low', 'medium', 'high']
 
 export interface Annotation {
+  id?: string
   label: string
   details: string
   status: string
@@ -33,7 +34,7 @@ export function readAnnotation(kind: AnnotationKind, value: string): Annotation 
   }
   const doc = parseDocument(value, { intAsBigInt: true })
   if (doc.errors.length || doc.warnings.length || !isMap(doc.contents)) return
-  for (const key of ['label', 'details', 'status', 'location', 'priority'] as const) {
+  for (const key of ['id', 'label', 'details', 'status', 'location', 'priority'] as const) {
     const field = doc.get(key)
     if (field === undefined) continue
     if (typeof field !== 'string') return
@@ -58,7 +59,7 @@ export function readAnnotation(kind: AnnotationKind, value: string): Annotation 
 export function writeAnnotation(kind: AnnotationKind, previous: string, fields: Annotation) {
   const { label, details, status, tags, characters, location, priority } = fields
   const structured = previous.startsWith('\n')
-  if (!structured && status === statuses[kind][0] && !tags.length && !characters.length && !location && !priority
+  if (!fields.id && !structured && status === statuses[kind][0] && !tags.length && !characters.length && !location && !priority
       && (kind === 'beat' ? !label.includes('|') && !details.includes('\n') && details === details.trim() : !details)) {
     return details ? label + ' | ' + details : label
   }
@@ -71,7 +72,7 @@ export function writeAnnotation(kind: AnnotationKind, previous: string, fields: 
     const before = old?.[key]
     if (value === before || (Array.isArray(value) && Array.isArray(before)
       && value.length === before.length && value.every((item, i) => item === before[i]))) continue
-    if (!value.length) doc.delete(key)
+    if (!value?.length) doc.delete(key)
     else doc.set(key, doc.createNode(value))
   }
   return '\n' + doc.toString({ lineWidth: 0 }).trimEnd()

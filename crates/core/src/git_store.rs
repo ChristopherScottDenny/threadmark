@@ -441,7 +441,11 @@ fn revision_path(path: &str) -> bool {
         && matches!(
             path.rsplit_once('/'),
             Some((
-                "Chapters" | "StoryBible/Characters" | "StoryBible/Places" | "StoryBible/Items",
+                "Chapters"
+                    | "Plot Threads"
+                    | "StoryBible/Characters"
+                    | "StoryBible/Places"
+                    | "StoryBible/Items",
                 _
             ))
         );

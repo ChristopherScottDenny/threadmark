@@ -234,6 +234,8 @@ summary: secret
 
 [[Ada]] met [[id|Éva]]. <!-- note: secret -->
 
+<!-- beat-end: secret -->
+
 <!-- beat:
 secret
 -->

@@ -197,6 +197,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       if (disposed) return
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))
       const parse = editor.editor.action(ctx => ctx.get(parserCtx))
+      if (chapter) view.dom.dataset.chapter = 'true'
       proseInput(view, parse)
       removeListeners = manuscript(view, chapter, create)
       original = view.state.doc

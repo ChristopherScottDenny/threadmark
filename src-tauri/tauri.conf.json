@@ -25,6 +25,7 @@
       {
         "title": "Threadmark", "width": 1000, "height": 760, "minWidth": 420,
         "titleBarStyle": "Overlay",
+        "dragDropEnabled": false,
         "hiddenTitle": true,
         "trafficLightPosition": { "x": 16, "y": 24 }
       }

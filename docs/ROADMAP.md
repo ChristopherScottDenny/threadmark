@@ -24,8 +24,21 @@
 
 ### Story Timeline
 
-Add a collapsible, resizable panel below the editor so writers can see where
-characters and places appear throughout the manuscript.
+The first release focuses on visual plotting. Open **Story Timeline** below
+the editor and use **+ Beat** in a chapter to create a beat. After saving,
+create a thread with **+ Thread**. Use **＋** beside a thread to link an
+existing beat and choose a milestone. A beat can serve different purposes
+in different threads.
+
+Select a bar to jump to the beat. Drag its center to move it or its edge
+to resize it. The **↔** button opens the same chapter selectors by keyboard.
+Review the destinations and save. Moving a start places its comment at the
+top of the new chapter and moving an end puts it at the bottom. Both changes
+apply across all linked threads. **Undo timeline edit** reverses the latest
+timeline operation while the saved files still match. See [the Markdown
+schema](SCHEMA.md#inline-beat-identity-and-plot-threads) for storage and repair.
+
+The next phase adds character and place appearances.
 
 - Lay out chapters horizontally in the same order as the explorer, including
   chapters with no mentions. Highlight the active pane’s chapter. Selecting
