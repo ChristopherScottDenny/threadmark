@@ -1,5 +1,7 @@
 //! Compile live vault snapshots into an ordered manuscript without touching disk.
 pub mod docx;
+#[cfg(feature = "epub")]
+pub mod epub;
 #[cfg(feature = "pdf")]
 pub mod pdf;
 

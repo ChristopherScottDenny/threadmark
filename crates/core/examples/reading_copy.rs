@@ -1,18 +1,17 @@
-//! Render explicitly selected chapter files into a new PDF.
+//! Render explicitly selected chapter files into a new PDF or EPUB.
 use std::{env, fs, io::Write, path::PathBuf};
-use threadmark_core::export::{compile, pdf, Source};
+use threadmark_core::export::{compile, Source};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = env::args_os().skip(1).map(PathBuf::from);
     let output = args
         .next()
-        .ok_or("Usage: reading_copy OUTPUT.pdf CHAPTER.md ...")?;
-    if !output
+        .ok_or("Usage: reading_copy OUTPUT.pdf|OUTPUT.epub CHAPTER.md ...")?;
+    let format = output
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
-    {
-        return Err("Choose a .pdf destination".into());
-    }
+        .and_then(|ext| ext.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let mut chapters = Vec::new();
     for path in args {
         let name = path
@@ -32,7 +31,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .file_stem()
         .and_then(|n| n.to_str())
         .unwrap_or("Reading Copy");
-    let bytes = pdf::render(&compile(title, None, &sources, None)?)?;
+    let book = compile(title, None, &sources, None)?;
+    let bytes = render(&format, &book)?;
     fs::File::create_new(output)?.write_all(&bytes)?;
     Ok(())
+}
+
+fn render(
+    format: &str,
+    _book: &threadmark_core::export::Manuscript,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    match format {
+        #[cfg(feature = "epub")]
+        "epub" => Ok(threadmark_core::export::epub::render(_book)?),
+        #[cfg(feature = "pdf")]
+        "pdf" => Ok(threadmark_core::export::pdf::render(_book)?),
+        _ => Err("Enable the matching pdf or epub feature and choose that file extension".into()),
+    }
 }
