@@ -10,7 +10,7 @@ pub struct GitStore {
     root: PathBuf,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
 /// The kind of change Git reports for a vault path.
 pub enum FileChangeKind {
     /// A path exists in the worktree but not the current snapshot.
@@ -27,7 +27,7 @@ pub enum FileChangeKind {
     Conflicted,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 /// Working-tree status for one path relative to the current snapshot.
 pub struct FileStatus {
     /// Vault relative path using `/` separators.
@@ -36,7 +36,7 @@ pub struct FileStatus {
     pub kind: FileChangeKind,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
 /// Net prose word-count change for one Markdown file.
 pub struct FileWordDiff {
     /// Vault relative path using `/` separators.

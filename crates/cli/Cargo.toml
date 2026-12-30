@@ -15,11 +15,15 @@ name = "threadmark"
 path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4.6", features = ["derive"] }
+clap_complete = "4.6"
+tempfile = "3"
+serde.workspace = true
 tracing.workspace = true
 tracing-appender.workspace = true
 tracing-subscriber.workspace = true
 serde_json.workspace = true
-threadmark-core = { version = "0.4.0", path = "../core" }
+threadmark-core = { version = "0.4.0", path = "../core", features = ["proofing", "epub", "pdf"] }
 
 [dev-dependencies]
 git2.workspace = true

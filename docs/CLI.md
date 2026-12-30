@@ -1,6 +1,6 @@
 ---
 title: Threadmark command line
-description: Install and use the Threadmark CLI to manage vaults, goals, local history, indexing, and entity extraction.
+description: Install and use the Threadmark CLI to manage vaults, goals, search, proofing, export, local history and entity extraction.
 ---
 
 ## Installation
@@ -38,6 +38,101 @@ Creates `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, `StoryBible
 Add `--with-example-chapter` to create `Chapters/chapter-001.md` if missing.
 See the [writer’s guide](https://christopherscottdenny.github.io/threadmark/writing/)
 for a walkthrough.
+
+## Automate a saved manuscript
+
+Run these commands against a vault directory or omit the vault from inside it.
+Threadmark looks upward for the nearest directory containing both `Chapters/`
+and `StoryBible/`. Save open desktop edits first. All five commands run offline.
+
+```bash
+threadmark outline my-novel --scenes --json
+threadmark search my-novel 'pov:"Eleanor" AND "the gate"'
+threadmark validate my-novel --json
+threadmark lint my-novel --dialect UK
+threadmark export my-novel --format docx --output submission.docx
+```
+
+### Outline and search
+
+`outline` lists direct Markdown children of `Chapters/` by position, breaking
+ties in natural filename order. It includes word counts and uses chapter
+titles when present. Add `--scenes` for one-based scene numbers and names.
+
+`search [VAULT] QUERY` accepts the desktop search language. Quote the entire
+expression as one argument. Narrow results with `--scope Chapters/` or
+`--scope StoryBible/`. Use `--case-sensitive`, `--whole-word` or `--fuzzy`
+to control matching. Search refreshes the disposable SQLite cache from
+saved Markdown and can add the cache exclusion to `.gitignore`. A file
+matching only metadata may have no matching passages.
+
+### Validation and proofing
+
+`validate` checks book, chapter and Story Bible metadata, duplicate document
+IDs and conflicting entity corrections. A wikilink can introduce a new entity
+before its sheet exists. This is valid. Validation runs without writing the
+cache or changing source files.
+
+`lint` checks visible chapter text with Harper. Choose `US` (default), `UK`,
+`CA`, `AU` or `IN` with `--dialect`. The spelling vocabulary includes entity
+names, aliases and `.threadmark/dictionary.txt`. Findings are suggestions.
+The command never applies them. Run `validate` first if a file cannot be parsed.
+
+### Export
+
+```bash
+threadmark export my-novel -o submission.docx --title-page --scene-separator "#"
+threadmark export my-novel -o sample.docx --preset reading-copy --chapter Chapters/chapter-001.md
+threadmark export my-novel -o novel.epub
+threadmark export my-novel -o novel.pdf --dry-run --json
+```
+
+The output extension determines the format. An explicit `--format` must
+match it. Repeat `--chapter` with vault-relative paths to export a selection
+in manuscript order. DOCX accepts `standard-manuscript` (default) and
+`reading-copy` presets. The PDF layout supports prose, headings, quotes
+and scene breaks. Unsupported content can cause an export error.
+
+The destination directory must exist. Use `--force` to replace an existing
+regular output file. Threadmark renders in memory before writing a temporary
+file beside the destination. A render failure leaves the destination intact.
+`--dry-run` renders and reports the byte count without creating a file.
+
+### Scripting contract
+
+Use `--json` for machine-readable results on stdout. Diagnostics go to stderr.
+Check the exit code before parsing. A findings report is still available on
+exit 3. Offsets are half-open UTF-16 ranges in the returned text. Paragraph
+ordinals are zero-based in JSON and one-based in terminal output.
+
+| Command | JSON fields |
+| --- | --- |
+| `outline` | `words`, `chapters[]` with `path`, `title`, nullable `position`, `words` and optional `scenes[]` with `number`, `title` |
+| `search` | `files[]` with `path` and `passages[]` containing `ordinal`, `text`, `ranges` and `approximate` range indices, plus top-level `skipped[]` |
+| `validate`, `index rebuild` | Counts for `documents`, `entities`, `links`, plus `document_errors[]` and `conflicts[]` |
+| `lint` | `findings[]` with `path`, `paragraph`, `text`, `start`, `end`, `category`, `rule`, `message`, `replacements` |
+| `export` | `output`, `format`, `bytes`, `chapters` count and `dry_run` |
+| `init`, `logs` | `path`, plus `dry_run` and `with_example_chapter` for initialization |
+| `goal set`, `goal clear` | `vault`, nullable `chapter` and `dry_run` |
+| `history status`, `history diff` | `files[]` with `path` and `kind`, or `diffs[]` with `path`, `added_words` and `deleted_words` |
+| `history snapshot` | `dry_run` with a preview of `files[]` or the resulting `commit` |
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Success, including an empty search |
+| 1 | Operation failed, such as a read, parse or render error |
+| 2 | Invalid usage or search syntax |
+| 3 | Validation or lint findings, skipped search files or index problems |
+
+Use `--dry-run` with `init`, `goal set`, `goal clear`, `index rebuild`,
+`history snapshot` or `export`. A snapshot preview requires an existing Git
+repository. Previews do not check every filesystem permission.
+
+### Shell completions
+
+Generate a script for Bash, Zsh, Fish or PowerShell. For example, in Bash run
+`source <(threadmark completions bash)`. Other shell names are `zsh`, `fish`
+and `powershell`.
 
 ## Document statistics
 
@@ -96,7 +191,7 @@ corrections, fix the Markdown, and rebuild. Both commands accept `--json`.
 ## Review and save local history
 
 Check the vault path first. Even `status` and `diff` initialize a Git
-repository if needed. Omitting `--vault` uses the current directory.
+repository if needed. Omitting `--vault` uses the enclosing vault or, outside a vault, the current directory.
 
 ```bash
 threadmark history status --vault my-novel

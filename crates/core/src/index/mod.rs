@@ -14,7 +14,7 @@ mod appearances;
 pub use appearances::Appearance;
 mod editor;
 pub use editor::{rebuild_editor, refresh_editor, Backlink, EditorEntity, EditorIndex};
-mod rebuild;
+pub(crate) mod rebuild;
 pub mod schema;
 pub mod search;
 mod store;
@@ -128,4 +128,37 @@ pub enum Ensured {
         /// Rebuild result.
         report: RebuildReport,
     },
+}
+
+/// Check saved documents, book metadata and entity claims without opening SQLite.
+pub fn validate(root: &std::path::Path) -> crate::error::Result<RebuildReport> {
+    inspect_report(root, true)
+}
+
+/// Preview the exact set of documents a rebuild would index without writing files.
+pub fn preview(root: &std::path::Path) -> crate::error::Result<RebuildReport> {
+    inspect_report(root, false)
+}
+fn inspect_report(root: &std::path::Path, strict: bool) -> crate::error::Result<RebuildReport> {
+    let (snapshot, mut document_errors) = rebuild::inspect(root, strict)?;
+    if strict {
+        if let Err(error) = crate::goals::book::load(root) {
+            match error {
+                crate::error::ThreadmarkError::Parse(message) => {
+                    document_errors.push(DocumentError {
+                        path: "book.yaml".into(),
+                        message,
+                    })
+                }
+                other => return Err(other),
+            }
+        }
+    }
+    Ok(RebuildReport {
+        documents: snapshot.documents.len(),
+        entities: snapshot.entities.len(),
+        links: snapshot.links.len(),
+        conflicts: snapshot.conflicts,
+        document_errors,
+    })
 }
