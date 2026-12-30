@@ -8,7 +8,7 @@ A writer still needs another tool to turn the vault into a submission-ready book
 
 This comparison covers Threadmark’s desktop development build at `32242d9`
 and product documentation reviewed December 26, 2026. It describes workflows,
-not feature counts. **Planned** means listed on the [roadmap](ROADMAP.md).
+not feature counts. **Planned** means listed on the [roadmap](https://github.com/users/ChristopherScottDenny/projects/2/views/3).
 **Gap** means missing in this build. A dash means the sources did not establish
 support. Features may depend on platform or plan.
 

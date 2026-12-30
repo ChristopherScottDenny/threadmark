@@ -9,7 +9,7 @@
 - `crates/cli/` — Headless `threadmark` CLI binary for testing and vault automation.
 - `src-tauri/` — *(Added in v0.2)* Tauri v2 desktop shell, OS `keyring` credential storage, and IPC `#[tauri::command]` wrappers.
 - `src/` — *(Added in v0.2)* TypeScript + CodeMirror 6 writing studio and Story Bible UI.
-- `docs/` — Architectural specs (`SCHEMA.md`, `ROADMAP.md`). Read these before modifying data formats.
+- `docs/` — Read [the schema](docs/SCHEMA.md) before modifying data formats. Track planned work on the [GitHub roadmap](https://github.com/users/ChristopherScottDenny/projects/2/views/3).
 
 ## Build & Test Commands
 - Run Rust tests: `cargo test --workspace`
