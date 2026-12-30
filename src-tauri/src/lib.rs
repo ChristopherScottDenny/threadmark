@@ -869,7 +869,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         .manage(analysis::Engine::default())
         .manage(std::sync::Arc::new(proofing::Proofing::default()))
         .invoke_handler(tauri::generate_handler![
-            export::export_docx,
+            export::export_manuscript,
             load_book,
             save_book,
             proofing::lint_range,
