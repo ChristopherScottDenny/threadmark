@@ -144,3 +144,16 @@ Logs include operation names, vault and document paths, and error context; they
 do not include manuscript text or Git snapshot messages. If neither location
 can be opened, diagnostics fall back to stderr. Search the JSON files with tools
 such as `rg`.
+
+## Generate a reading copy from chapter files
+
+From a source checkout, run the Rust example with the desired output format enabled.
+
+```sh
+cargo run -p threadmark-core --features epub --example reading_copy -- Novel.epub Chapters/*.md
+cargo run -p threadmark-core --features pdf --example reading_copy -- Novel.pdf Chapters/*.md
+```
+
+The example uses the output filename stem as the title, reads saved chapters only,
+and refuses to replace an existing file. EPUB preserves link labels and omits their
+destinations. Embedded images are unsupported. Review the output before sharing.
