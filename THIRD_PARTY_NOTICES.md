@@ -468,8 +468,3 @@ agreement.
 5.4. "Results" means any outcome obtained by computational analysis
 of Data, including for example machine learning models and models'
 insights.
-
-## EPUB export
-
-The optional EPUB exporter uses unmodified [epub-builder 0.9.0 source](https://crates.io/crates/epub-builder/0.9.0)
-under the [Mozilla Public License 2.0](https://mozilla.org/MPL/2.0/).
