@@ -34,7 +34,9 @@ impl Target {
     pub fn root(&self) -> ResultCli<PathBuf> {
         let root = match &self.vault {
             Some(path) => path.canonicalize().map_err(fail)?,
-            None => discover()?,
+            // Plot writes compare canonical parent paths. On Windows current_dir
+            // can omit the verbatim prefix that canonicalize adds.
+            None => discover()?.canonicalize().map_err(fail)?,
         };
         if !is_vault(&root) {
             return Err((1, format!("{} is not a Threadmark vault", root.display())));
