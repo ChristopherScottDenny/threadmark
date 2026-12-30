@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use threadmark_core::{
-    export::{compile, docx, Source},
+    export::{compile, docx, epub, pdf, Source},
     goals::book,
 };
 
@@ -17,9 +17,30 @@ use threadmark_core::{
 pub(super) struct ExportRequest {
     chapters: Vec<Chapter>,
     entire: bool,
-    preset: Preset,
-    title_page: bool,
-    scene_separator: Option<String>,
+    #[serde(flatten)]
+    output: Output,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "format", rename_all = "lowercase")]
+enum Output {
+    Docx {
+        preset: Preset,
+        title_page: bool,
+        scene_separator: Option<String>,
+    },
+    Pdf,
+    Epub,
+}
+
+impl Output {
+    fn file_type(&self) -> (&'static str, &'static str) {
+        match self {
+            Self::Docx { .. } => ("Word document", "docx"),
+            Self::Pdf => ("PDF", "pdf"),
+            Self::Epub => ("EPUB", "epub"),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -108,31 +129,42 @@ fn manuscript(
 
 fn render(state: &VaultState, request: ExportRequest) -> Result<Vec<u8>, String> {
     let manuscript = manuscript(state, &request)?;
-    docx::render_with_options(
-        &manuscript,
-        &docx::Options {
-            preset: match request.preset {
-                Preset::StandardManuscript => docx::Preset::StandardManuscript,
-                Preset::ReadingCopy => docx::Preset::ReadingCopy,
+    match request.output {
+        Output::Pdf => pdf::render(&manuscript),
+        Output::Epub => epub::render(&manuscript),
+        Output::Docx {
+            preset,
+            title_page,
+            scene_separator,
+        } => docx::render_with_options(
+            &manuscript,
+            &docx::Options {
+                preset: match preset {
+                    Preset::StandardManuscript => docx::Preset::StandardManuscript,
+                    Preset::ReadingCopy => docx::Preset::ReadingCopy,
+                },
+                title_page,
+                scene_separator,
             },
-            title_page: request.title_page,
-            scene_separator: request.scene_separator,
-        },
-    )
+        ),
+    }
     .map_err(|e| e.to_string())
 }
 
-fn destination(mut path: PathBuf) -> Result<PathBuf, String> {
+fn destination(mut path: PathBuf, extension: &str) -> Result<PathBuf, String> {
     if !path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("docx"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
     {
         let mut name = path.file_name().ok_or("Choose a filename.")?.to_owned();
-        name.push(".docx");
+        name.push(".");
+        name.push(extension);
         path.set_file_name(name);
     }
     if path.is_symlink() || path.try_exists().map_err(|e| e.to_string())? && !path.is_file() {
-        return Err("Choose a regular .docx file, outside any linked destination.".into());
+        return Err(format!(
+            "Choose a regular .{extension} file, outside any linked destination."
+        ));
     }
     Ok(path)
 }
@@ -156,17 +188,18 @@ fn write(path: &Path, bytes: &[u8], replace: bool) -> std::io::Result<()> {
 }
 
 #[tauri::command]
-pub(super) async fn export_docx(
+pub(super) async fn export_manuscript(
     state: tauri::State<'_, VaultState>,
     request: ExportRequest,
 ) -> Result<Option<String>, String> {
+    let (label, extension) = request.output.file_type();
     save(
         &state,
         request,
         async |name| {
             AsyncFileDialog::new()
                 .set_title("Export manuscript")
-                .add_filter("Word document", &["docx"])
+                .add_filter(label, &[extension])
                 .set_file_name(name)
                 .save_file()
                 .await
@@ -174,7 +207,7 @@ pub(super) async fn export_docx(
         },
         async |path| {
             AsyncMessageDialog::new()
-                .set_title("Replace Word document?")
+                .set_title(format!("Replace {label}?"))
                 .set_description(format!(
                     "Replace {}? The existing document will be overwritten.",
                     path.display()
@@ -208,11 +241,12 @@ async fn save(
         Ok(title.replace(|c: char| c.is_control() || r#"<>:"/\|?*"#.contains(c), "_"))
     })
     .await?;
-    let Some(selected) = choose(format!("{name}.docx")).await else {
+    let (_, extension) = request.output.file_type();
+    let Some(selected) = choose(format!("{name}.{extension}")).await else {
         return Ok(None);
     };
     let (path, replace) = vault_io(state, move |_| {
-        let path = destination(selected)?;
+        let path = destination(selected, extension)?;
         let replace = path.try_exists().map_err(|e| e.to_string())?;
         Ok((path, replace))
     })
@@ -250,7 +284,7 @@ mod tests {
         *state.lock().expect("vault") = Some(crate::read_vault(root)?);
         let mut request: ExportRequest = serde_json::from_value(serde_json::json!({
             "chapters":[{"path":"Chapters/one.md","body":"Edited prose","frontmatter":"title: Unsaved"}],
-            "entire":true,"preset":"reading_copy","title_page":true,"scene_separator":"***"
+            "entire":true,"format":"docx","preset":"reading_copy","title_page":true,"scene_separator":"***"
         }))?;
         let book = manuscript(&state, &request)?;
         assert_eq!(book.title, "Test novel");
@@ -282,7 +316,7 @@ mod tests {
         let tmp = tempfile::tempdir()?;
         let source = tmp.path().join("chapter.md");
         fs::write(&source, "Chapter")?;
-        let path = destination(source.clone())?;
+        let path = destination(source.clone(), "docx")?;
         assert_eq!(path, tmp.path().join("chapter.md.docx"));
         write(&path, b"original", false)?;
         assert!(write(&path, b"replacement", false).is_err());
@@ -296,7 +330,39 @@ mod tests {
         {
             let link = tmp.path().join("link.docx");
             std::os::unix::fs::symlink(source, &link)?;
-            assert!(destination(link).is_err());
+            assert!(destination(link, "docx").is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn saves_pdf_and_epub_from_live_chapters() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        fs::create_dir(root.join("Chapters"))?;
+        let chapter = root.join("Chapters/one.md");
+        fs::write(&chapter, "Original")?;
+        fs::write(root.join("book.yaml"), "title: Dawn")?;
+        let state = VaultState::default();
+        *state.lock().expect("vault") = Some(crate::read_vault(root)?);
+        for (format, signature) in [("pdf", b"%PDF-".as_slice()), ("epub", b"PK".as_slice())] {
+            let request = serde_json::from_value(serde_json::json!({
+                "chapters":[{"path":"Chapters/one.md","body":"Edited prose","frontmatter":null}],
+                "entire":false,"format":format
+            }))?;
+            let output = root.join(format!("Novel.{format}"));
+            let result = tauri::async_runtime::block_on(save(
+                &state,
+                request,
+                async |suggestion| {
+                    assert_eq!(suggestion, format!("Dawn.{format}"));
+                    Some(root.join("Novel"))
+                },
+                async |_| panic!("new file"),
+            ))?;
+            assert_eq!(result, Some(output.display().to_string()));
+            assert!(fs::read(output)?.starts_with(signature));
+            assert_eq!(fs::read_to_string(&chapter)?, "Original");
         }
         Ok(())
     }
@@ -318,9 +384,11 @@ mod tests {
                 frontmatter: None,
             }],
             entire: true,
-            preset: Preset::StandardManuscript,
-            title_page: false,
-            scene_separator: None,
+            output: Output::Docx {
+                preset: Preset::StandardManuscript,
+                title_page: false,
+                scene_separator: None,
+            },
         };
         let output = root.join("Novel.docx");
         let run = |selected: Option<PathBuf>, decision: Option<bool>| {

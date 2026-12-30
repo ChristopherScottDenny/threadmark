@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
       async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
-        if (command === 'export_docx') {
+        if (command === 'export_manuscript') {
           sessionStorage.setItem('exportRequest', JSON.stringify(args.request))
           const outcome = sessionStorage.getItem('exportOutcome')
           if (outcome === 'fail') throw 'Permission denied'
@@ -1171,13 +1171,13 @@ test('slash export supports keyboard selection, native cancellation and retry', 
   await page.keyboard.press('Tab')
   await page.keyboard.press('Space')
   await expect(dialog.getByLabel('Arrival')).toBeChecked()
-  await dialog.getByLabel('Format').selectOption('reading_copy')
+  await dialog.getByLabel('Word layout').selectOption('reading_copy')
   await dialog.getByLabel('Scene separator').fill('⁂')
   await dialog.getByLabel('Include title page').check()
   await submit.click()
   await expect(dialog).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))).toMatchObject({
-    chapters: [{path:'Chapters/b.md'}], entire: false, preset:'reading_copy', title_page:true, scene_separator:'⁂',
+    chapters: [{path:'Chapters/b.md'}], entire: false, format:'docx', preset:'reading_copy', title_page:true, scene_separator:'⁂',
   })
   await page.evaluate(() => sessionStorage.setItem('exportOutcome','fail'))
   await submit.click()
@@ -1212,3 +1212,26 @@ test('whole vault shows pending changes, previews revisions and filters mileston
   await filter.check()
   await expect(sidebar).toContainText('Beta Copy')
 })
+
+for (const format of ['pdf', 'epub']) {
+  test(`export ${format} keeps selection and omits Word options`, async ({ page }) => {
+    await openWithExplorer(page)
+    await page.locator("#explorer").getByText("Finale").click()
+    await expect(page.locator("#preview .ProseMirror")).toBeFocused()
+    const dialog = await exportPalette(page)
+    await dialog.getByRole('combobox', { name: 'Chapters' }).selectOption('selected')
+    await dialog.getByLabel('Arrival').check()
+    await dialog.getByLabel('Include title page').check()
+    await dialog.getByLabel('File format').selectOption(format)
+    await expect(dialog.getByLabel('Word layout')).toHaveCount(0)
+    await expect(dialog.getByLabel('Include title page')).toHaveCount(0)
+    await expect(dialog.getByLabel('Scene separator')).toHaveCount(0)
+    const path = `/Books/Dawn.${format}`
+    await page.evaluate(value => sessionStorage.setItem('exportOutcome', value), path)
+    await dialog.getByRole('button', { name: 'Export…' }).click()
+    await expect(dialog.getByRole('status')).toContainText(`${format.toUpperCase()} saved to ${path}`)
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))).toEqual({
+      format, entire: false, chapters: [{ path: 'Chapters/b.md', body: null, frontmatter: null }],
+    })
+  })
+}

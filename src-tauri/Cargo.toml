@@ -14,7 +14,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-threadmark-core = { path = "../crates/core", features = ["gline-ner"] }
+threadmark-core = { path = "../crates/core", features = ["gline-ner", "pdf", "epub"] }
 ort = { version = "=2.0.0-rc.9", default-features = false, features = ["load-dynamic"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 sha2 = "0.10"

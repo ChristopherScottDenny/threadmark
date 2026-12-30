@@ -339,13 +339,29 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
 | `/export` | Export all or selected chapters as an editable Word document. |
 
-### Export a Word manuscript
+### Export a manuscript
 
 In the desktop app, choose **Export manuscript** in the command palette or
-type `/export` on a blank line. Check the chapter order, then choose the
+type `/export` on a blank line. Choose a **File format**. Check the chapter order, then choose the
 entire manuscript or select individual chapters. Export includes pending
 edits from both panes and chapter properties. Story Bible sheets, frontmatter,
 beats, scene notes and editorial comments stay out of the document.
+
+Switching formats keeps the selected chapters and restores your Word settings
+when you switch back. All three formats work offline.
+
+- **Word document (.docx)** is the default. Choose a Word layout below.
+- **PDF (.pdf)** creates a US Letter reading copy with a running title,
+  page numbers and a new page for each chapter. Lists and images are unsupported.
+- **EPUB (.epub)** creates a reflowable ebook with chapter navigation and
+  book metadata. Links retain their text. Images are unsupported.
+
+Choose **Export** to pick a destination. The suggested filename uses the book
+title or vault name and the selected extension. Cancel the picker to return
+to your selections. If a chapter changed on disk, copy any unsaved edits
+before reopening the vault to review the changes.
+
+#### Word layouts
 
 | Preset | Body font | Line spacing | Margins | First-line indent | Scene break |
 |---|---|---|---|---|---|
@@ -363,11 +379,6 @@ images contribute their visible text or alt text only. Raw HTML is omitted.
 If the reader lacks a preset font, their application may substitute another
 font and change line breaks and pagination. Review the exported copy before
 sharing it, especially if your manuscript uses custom Markdown or HTML.
-
-Choose **Export** and select where to save the `.docx` file. Cancel the
-file picker to return to your selections. If a chapter changed on disk,
-copy any unsaved edits before reopening the vault to review the changes.
-Export works offline and requires no installed word processor.
 
 ### Link Story Bible entries in beats and scenes
 
