@@ -17,6 +17,12 @@
 - Frontend type-check *(v0.2+)*: `pnpm tsc --noEmit`
 - Desktop dev app *(v0.2+)*: `pnpm tauri dev`
 
+## CLI support for features
+
+When adding or changing a feature, check whether it would be useful from a terminal or in automation. If it operates on saved vault data and makes sense without the editor, add or update the corresponding `threadmark` CLI operations in the same change. Keep file formats, validation, and behavior consistent with the desktop app. Reuse shared logic in `crates/core` where practical. Follow existing CLI conventions for `--json` and `--dry-run`, add CLI tests, and update [the CLI guide](docs/CLI.md).
+
+UI-only interactions such as zoom, pane layout, and keyboard shortcuts need no CLI equivalent.
+
 ## Git Workflow
 Follow the branch types, naming, and pull request targets in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md). Keep issue work on a dedicated feature branch and do not commit feature work directly to `main` or `develop`.
 
