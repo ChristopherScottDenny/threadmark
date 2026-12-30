@@ -6097,6 +6097,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "git2",
+ "pulldown-cmark",
  "serde",
  "serde_json",
  "tempfile",
@@ -6104,6 +6105,8 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "uuid",
+ "yaml-rust2",
 ]
 
 [[package]]

@@ -43,7 +43,7 @@ for a walkthrough.
 
 Run these commands against a vault directory or omit the vault from inside it.
 Threadmark looks upward for the nearest directory containing both `Chapters/`
-and `StoryBible/`. Save open desktop edits first. All five commands run offline.
+and `StoryBible/`. Save open desktop edits first. These commands run offline.
 
 ```bash
 threadmark outline my-novel --scenes --json
@@ -66,10 +66,49 @@ to control matching. Search refreshes the disposable SQLite cache from
 saved Markdown and can add the cache exclusion to `.gitignore`. A file
 matching only metadata may have no matching passages.
 
+### Plot threads and beats
+
+Run `threadmark plot` inside a vault to list threads, milestones and beats
+in manuscript order. Use `--vault PATH` from elsewhere. Save open edits
+before making changes and use **Reload** in the desktop timeline afterward.
+
+```bash
+threadmark plot list --json
+threadmark plot new-thread "Missing prince" --color '#527acf'
+threadmark plot new-beat chapter-001.md "The letter" --thread THREAD_ID --milestone introduction
+threadmark plot edit-beat BEAT_ID --details "Elena recognizes the seal." --status written
+threadmark plot link OTHER_THREAD_ID BEAT_ID --milestone climax
+threadmark plot move BEAT_ID --start chapter-002.md --end chapter-004.md --dry-run
+threadmark plot move BEAT_ID --point
+threadmark plot edit-thread THREAD_ID --title "The investigation"
+threadmark plot unlink OTHER_THREAD_ID BEAT_ID
+```
+
+Replace the placeholders with IDs from the list or creation results. For an
+older beat without an ID, use its listed `Chapters/file.md:line` reference.
+Editing, moving or linking assigns a UUID. Run the list again after edits
+because line numbers can change.
+
+- `new-beat` appends a comment to the chapter. Both `--thread` and `--end`
+  are optional. Milestones are `introduction`, `development`, `turning-point`,
+  `climax` and `resolution`. Using `link` without a milestone clears the
+  existing classification while keeping the link.
+- `move` changes only the specified endpoints. Moved starts go at the top
+  of a chapter after any opening scene marker. Ends go at the bottom.
+  `--point` removes the end. All memberships follow the same beat.
+- `remove-thread THREAD_ID` deletes the thread file, including planning notes.
+  `remove-beat BEAT_ID` removes the comment, its end and all memberships.
+  Preview changes with `--dry-run` and use a Git snapshot for recovery.
+- Add `--json` for scripts. List results contain `threads`, `beats` and
+  `errors`. Changes report `id`, `files` and `dry_run`. A preview ID is
+  temporary. No files are written during a preview. Edits can reformat YAML
+  in changed fields. The CLI reads saved Markdown without rebuilding SQLite.
+
 ### Validation and proofing
 
 `validate` checks book, chapter and Story Bible metadata, duplicate document
-IDs and conflicting entity corrections. A wikilink can introduce a new entity
+IDs and conflicting entity corrections. It also reports duplicate plot IDs,
+missing beat references and invalid end markers. A wikilink can introduce a new entity
 before its sheet exists. This is valid. Validation runs without writing the
 cache or changing source files.
 

@@ -15,6 +15,7 @@ use tracing_subscriber::EnvFilter;
 mod args;
 mod automation;
 mod operations;
+mod plot;
 use args::{Cli, Command, Target};
 use clap::{CommandFactory, Parser};
 use serde_json::json;
@@ -142,6 +143,7 @@ fn run(log_dir: Option<&Path>) -> ResultCli {
                 print_output(&path.display().to_string())
             }
         }
+        Command::Plot(args) => plot::run(args),
         Command::Outline { target, scenes } => automation::outline(target, scenes),
         Command::Lint { target, dialect } => automation::lint(target, &dialect),
         Command::Export(args) => automation::export(args),

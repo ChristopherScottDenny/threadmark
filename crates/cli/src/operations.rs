@@ -106,7 +106,11 @@ pub fn history(vault: Option<PathBuf>, json: bool, action: History) -> ResultCli
 }
 
 pub fn validate(target: Target) -> ResultCli {
-    let result = index::validate(&target.root()?).map_err(fail)?;
+    let root = target.root()?;
+    let mut result = index::validate(&root).map_err(fail)?;
+    if result.document_errors.is_empty() {
+        result.document_errors.extend(super::plot::validate(&root)?);
+    }
     findings(result, target.json, "checked")
 }
 fn findings(report: RebuildReport, json: bool, verb: &str) -> ResultCli {
