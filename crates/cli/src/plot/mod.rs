@@ -2,6 +2,7 @@
 mod storage;
 use super::{args::Target, fail, print_output, report, ResultCli};
 use clap::{Args, Subcommand};
+use saphyr::{LoadableYamlNode, ScalarOwned as Scalar, YamlEmitter, YamlOwned as Yaml};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -9,7 +10,6 @@ use std::{
     path::{Path, PathBuf},
 };
 use threadmark_core::{index::DocumentError, parser::navigation_document};
-use yaml_rust2::{Yaml, YamlEmitter, YamlLoader};
 
 type Files = BTreeMap<String, String>;
 
@@ -118,15 +118,16 @@ struct Timeline {
 }
 
 fn mapping(text: &str) -> ResultCli<Yaml> {
-    let mut docs = YamlLoader::load_from_str(text).map_err(fail)?;
-    if docs.len() != 1 || docs[0].as_hash().is_none() {
+    let mut docs = Yaml::load_from_str(text).map_err(fail)?;
+    if docs.len() != 1 || docs[0].as_mapping().is_none() {
         return Err(fail("Expected a YAML mapping"));
     }
     Ok(docs.remove(0))
 }
 fn string<'a>(fields: &'a Yaml, key: &str) -> ResultCli<&'a str> {
-    fields[key]
-        .as_str()
+    fields
+        .as_mapping_get(key)
+        .and_then(Yaml::as_str)
         .filter(|s| !s.trim().is_empty() && !s.contains(['\r', '\n']))
         .ok_or_else(|| fail(format!("Expected single-line {key}")))
 }
@@ -147,14 +148,18 @@ fn identifier(fields: &Yaml) -> ResultCli<String> {
 }
 fn set(fields: &mut Yaml, key: &str, value: impl Into<String>) -> ResultCli {
     fields
-        .as_mut_hash()
+        .as_mapping_mut()
         .ok_or_else(|| fail("Invalid mapping"))?
-        .insert(Yaml::String(key.into()), Yaml::String(value.into()));
+        .insert(
+            Yaml::Value(Scalar::String(key.into())),
+            Yaml::Value(Scalar::String(value.into())),
+        );
     Ok(())
 }
 fn links(fields: &Yaml) -> ResultCli<&Vec<Yaml>> {
-    fields["beats"]
-        .as_vec()
+    fields
+        .as_mapping_get("beats")
+        .and_then(Yaml::as_sequence)
         .ok_or_else(|| fail("Expected a beats array"))
 }
 fn thread(text: &str, path: &str) -> ResultCli<Thread> {
@@ -180,7 +185,7 @@ fn thread(text: &str, path: &str) -> ResultCli<Thread> {
                 if !seen.insert(identifier(link)?) {
                     return Err(fail("Duplicate beat membership"));
                 }
-                if !link["milestone"].is_badvalue() {
+                if link.as_mapping_get("milestone").is_some() {
                     string(link, "milestone")?;
                 }
             }
@@ -198,7 +203,7 @@ fn beat_fields(value: &str) -> ResultCli<Yaml> {
     let fields = if value.starts_with(['\r', '\n']) {
         mapping(value)?
     } else {
-        let mut fields = Yaml::Hash(Default::default());
+        let mut fields = Yaml::Mapping(Default::default());
         let (label, details) = value.trim().split_once('|').unwrap_or((value, ""));
         set(&mut fields, "label", label.trim())?;
         if !details.trim().is_empty() {
@@ -207,18 +212,21 @@ fn beat_fields(value: &str) -> ResultCli<Yaml> {
         fields
     };
     string(&fields, "label")?;
-    if !fields["id"].is_badvalue() {
+    if fields.as_mapping_get("id").is_some() {
         identifier(&fields)?;
     }
     for key in ["details", "status", "location"] {
-        if !fields[key].is_badvalue() && fields[key].as_str().is_none() {
+        if fields.as_mapping_get(key).is_some()
+            && fields.as_mapping_get(key).and_then(Yaml::as_str).is_none()
+        {
             return Err(fail(format!("Invalid beat {key}")));
         }
     }
     for key in ["characters", "tags"] {
-        if !fields[key].is_badvalue()
-            && !fields[key]
-                .as_vec()
+        if fields.as_mapping_get(key).is_some()
+            && !fields
+                .as_mapping_get(key)
+                .and_then(Yaml::as_sequence)
                 .is_some_and(|v| v.iter().all(|e| e.as_str().is_some()))
         {
             return Err(fail(format!("Invalid beat {key}")));
@@ -304,7 +312,7 @@ impl Timeline {
                 {
                     match beat_fields(value) {
                         Ok(fields) => {
-                            if let Some(id) = fields["id"].as_str() {
+                            if let Some(id) = fields.as_mapping_get("id").and_then(Yaml::as_str) {
                                 if starts.insert(id.to_owned(), result.beats.len()).is_some() {
                                     result.issue(path, format!("Duplicate beat ID {id}"))
                                 }
@@ -325,8 +333,14 @@ impl Timeline {
         for (path, text) in files.iter().filter(|(p, _)| p.starts_with("Plot Threads/")) {
             match thread(text, path).and_then(|t| Ok((identifier(&t.fields)?, t))) {
                 Ok((id, t)) => {
-                    for link in t.fields["beats"].as_vec().into_iter().flatten() {
-                        if let Some(key) = link["id"].as_str() {
+                    for link in t
+                        .fields
+                        .as_mapping_get("beats")
+                        .and_then(Yaml::as_sequence)
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let Some(key) = link.as_mapping_get("id").and_then(Yaml::as_str) {
                             if !starts.contains_key(key) {
                                 result.issue(path, format!("Missing beat {key}"))
                             }
@@ -361,7 +375,7 @@ impl Timeline {
             let mut members = Vec::new();
             for m in links(&t.fields)? {
                 let key = identifier(m)?;
-                let milestone = m["milestone"].as_str();
+                let milestone = m.as_mapping_get("milestone").and_then(Yaml::as_str);
                 lines.push(format!("  {key}\t{}", milestone.unwrap_or_default()));
                 members.push(json!({"id":key,"milestone":milestone}));
             }
@@ -372,7 +386,11 @@ impl Timeline {
         for b in &self.beats {
             let reference = b.reference();
             let label = string(&b.fields, "label")?;
-            let status = b.fields["status"].as_str().unwrap_or("planned");
+            let status = b
+                .fields
+                .as_mapping_get("status")
+                .and_then(Yaml::as_str)
+                .unwrap_or("planned");
             let end = b.end.as_ref().map(|e| &e.path);
             let path = &b.start.path;
             let line = b.start.line;
@@ -380,7 +398,7 @@ impl Timeline {
                 "Beat {reference}\t{label}\t{status}\t{path}:{line}{}",
                 end.map(|s| format!(" → {s}")).unwrap_or_default()
             ));
-            beats.push(json!({"id":b.fields["id"].as_str(),"reference":reference,"label":label,"status":status,"details":b.fields["details"].as_str(),"chapter":path,"line":line,"end":end}));
+            beats.push(json!({"id":b.fields.as_mapping_get("id").and_then(Yaml::as_str),"reference":reference,"label":label,"status":status,"details":b.fields.as_mapping_get("details").and_then(Yaml::as_str),"chapter":path,"line":line,"end":end}));
         }
         if json {
             report(&json!({"threads":threads,"beats":beats,"errors":self.errors}))?

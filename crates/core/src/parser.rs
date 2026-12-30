@@ -1,9 +1,9 @@
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
+use saphyr::ScalarStyle;
+use saphyr::{ScalarOwned as Scalar, YamlOwned as Yaml};
+use saphyr_parser::{Event as YamlEvent, EventReceiver, Parser as YamlParser, Tag as YamlTag};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use yaml_rust2::parser::{Event as YamlEvent, EventReceiver, Parser as YamlParser, Tag as YamlTag};
-use yaml_rust2::scanner::TScalarStyle;
-use yaml_rust2::Yaml;
 
 use crate::entity::EntityKind;
 use crate::error::{Result, ThreadmarkError};
@@ -66,8 +66,8 @@ pub fn navigation_document(markdown: &str) -> Result<(Navigation, &str, usize)> 
     let navigation = meta
         .map(|yaml| {
             let field = |key: &str| {
-                yaml[key]
-                    .as_str()
+                yaml.as_mapping_get(key)
+                    .and_then(Yaml::as_str)
                     .map(str::trim)
                     .filter(|value| !value.is_empty())
                     .map(str::to_owned)
@@ -75,7 +75,7 @@ pub fn navigation_document(markdown: &str) -> Result<(Navigation, &str, usize)> 
             Navigation {
                 title: field("title"),
                 id: field("id"),
-                position: yaml["position"].as_i64(),
+                position: yaml.as_mapping_get("position").and_then(Yaml::as_integer),
             }
         })
         .unwrap_or_default();
@@ -142,7 +142,7 @@ pub(crate) fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> 
         if matches!(line_content(line), "---" | "...") {
             let yaml = &markdown[start..offset];
             let metadata = if yaml.trim().is_empty() {
-                Yaml::Hash(Default::default())
+                Yaml::Mapping(Default::default())
             } else {
                 if yaml.len() > MAX_FRONTMATTER_BYTES {
                     return Err(ThreadmarkError::Parse(
@@ -150,11 +150,14 @@ pub(crate) fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> 
                     ));
                 }
                 let mut loader = FrontmatterLoader::default();
-                let mut parser = YamlParser::new(yaml.chars());
+                let mut parser = YamlParser::new_from_str(yaml);
                 loop {
-                    let (event, _) = parser.next_token().map_err(|_| {
-                        ThreadmarkError::Parse("frontmatter must be valid YAML".into())
-                    })?;
+                    let (event, _) = parser
+                        .next_event()
+                        .ok_or_else(|| ThreadmarkError::Parse("unexpected end of YAML".into()))?
+                        .map_err(|_| {
+                            ThreadmarkError::Parse("frontmatter must be valid YAML".into())
+                        })?;
                     let end = event == YamlEvent::StreamEnd;
                     loader.on_event(event);
                     if loader.invalid {
@@ -167,7 +170,7 @@ pub(crate) fn split_frontmatter(markdown: &str) -> Result<(Option<Yaml>, &str)> 
                     }
                 }
                 match loader.documents.as_slice() {
-                    [Yaml::Hash(_)] => loader.documents.into_iter().next().ok_or_else(|| {
+                    [Yaml::Mapping(_)] => loader.documents.into_iter().next().ok_or_else(|| {
                         ThreadmarkError::Parse("frontmatter must contain a YAML mapping".into())
                     })?,
                     _ => {
@@ -266,12 +269,12 @@ impl FrontmatterLoader {
                 }
                 parent.depth = parent.depth.max(depth);
                 match (&mut parent.value, &mut parent.identity) {
-                    (Yaml::Array(values), NodeIdentity::Sequence(_, identities)) => {
+                    (Yaml::Sequence(values), NodeIdentity::Sequence(_, identities)) => {
                         parent.cost.add(node.cost);
                         values.push(node.value);
                         identities.push(node.identity);
                     }
-                    (Yaml::Hash(mapping), NodeIdentity::Mapping(_, identities)) => {
+                    (Yaml::Mapping(mapping), NodeIdentity::Mapping(_, identities)) => {
                         if let Some(key) = key.take() {
                             parent.cost.add(key.cost);
                             parent.cost.add(node.cost);
@@ -295,13 +298,13 @@ impl FrontmatterLoader {
     }
 }
 
-impl EventReceiver for FrontmatterLoader {
+impl EventReceiver<'_> for FrontmatterLoader {
     fn on_event(&mut self, event: YamlEvent) {
         if self.invalid {
             return;
         }
         match event {
-            YamlEvent::DocumentStart => {
+            YamlEvent::DocumentStart(_) => {
                 self.anchors.clear();
                 self.root = None;
             }
@@ -310,8 +313,8 @@ impl EventReceiver for FrontmatterLoader {
                 _ => self.invalid = true,
             },
             YamlEvent::SequenceStart(anchor, tag) => {
-                self.invalid |= incompatible_collection_tag(tag.as_ref(), "seq");
-                let tag = identity_tag(tag.as_ref());
+                self.invalid |= incompatible_collection_tag(tag.as_deref(), "seq");
+                let tag = identity_tag(tag.as_deref());
                 let cost = Cost::node(tag.as_ref().map_or(0, String::len));
                 if self.invalid || self.stack.len() >= MAX_DEPTH || !self.charge(cost) {
                     self.invalid = true;
@@ -319,7 +322,7 @@ impl EventReceiver for FrontmatterLoader {
                 }
                 self.stack.push((
                     Node {
-                        value: Yaml::Array(Vec::new()),
+                        value: Yaml::Sequence(Vec::new()),
                         identity: NodeIdentity::Sequence(tag, Vec::new()),
                         cost,
                         depth: 1,
@@ -329,8 +332,8 @@ impl EventReceiver for FrontmatterLoader {
                 ));
             }
             YamlEvent::MappingStart(anchor, tag) => {
-                self.invalid |= incompatible_collection_tag(tag.as_ref(), "map");
-                let tag = identity_tag(tag.as_ref());
+                self.invalid |= incompatible_collection_tag(tag.as_deref(), "map");
+                let tag = identity_tag(tag.as_deref());
                 let cost = Cost::node(tag.as_ref().map_or(0, String::len));
                 if self.invalid || self.stack.len() >= MAX_DEPTH || !self.charge(cost) {
                     self.invalid = true;
@@ -338,7 +341,7 @@ impl EventReceiver for FrontmatterLoader {
                 }
                 self.stack.push((
                     Node {
-                        value: Yaml::Hash(Default::default()),
+                        value: Yaml::Mapping(Default::default()),
                         identity: NodeIdentity::Mapping(tag, BTreeMap::new()),
                         cost,
                         depth: 1,
@@ -359,15 +362,15 @@ impl EventReceiver for FrontmatterLoader {
                 }
             }
             YamlEvent::Scalar(value, style, anchor, tag) => {
-                let identity_tag = identity_tag(tag.as_ref());
+                let identity_tag = identity_tag(tag.as_deref());
                 let mut cost = Cost::node(
                     value
                         .len()
                         .saturating_mul(4)
                         .saturating_add(identity_tag.as_ref().map_or(0, String::len)),
                 );
-                if (core_tag(tag.as_ref()) == Some("int")
-                    || (tag.is_none() && style == TScalarStyle::Plain))
+                if (core_tag(tag.as_deref()) == Some("int")
+                    || (tag.is_none() && style == ScalarStyle::Plain))
                     && value.len() > 19
                     && (value
                         .strip_prefix("0x")
@@ -383,7 +386,7 @@ impl EventReceiver for FrontmatterLoader {
                 if !self.charge(cost) {
                     return;
                 }
-                if let Some(value) = resolve_scalar(value, style, tag.as_ref()) {
+                if let Some(value) = resolve_scalar(value.into_owned(), style, tag.as_deref()) {
                     let identity = NodeIdentity::Scalar(value.clone(), identity_tag);
                     self.insert(
                         Node {
@@ -459,22 +462,32 @@ fn incompatible_collection_tag(tag: Option<&YamlTag>, expected: &str) -> bool {
     ) && core_tag(tag) != Some(expected)
 }
 
-fn resolve_scalar(value: String, style: TScalarStyle, tag: Option<&YamlTag>) -> Option<Yaml> {
+// Preserve exact numeric identities for duplicate keys, including integers
+// beyond i64 and decimals that round to the same f64.
+fn numeric_key(text: String) -> Yaml {
+    Yaml::Representation(text, ScalarStyle::Plain, None)
+}
+
+fn resolve_scalar(value: String, style: ScalarStyle, tag: Option<&YamlTag>) -> Option<Yaml> {
     match core_tag(tag) {
-        Some("str") => Some(Yaml::String(value)),
-        Some("null") => is_null(&value).then_some(Yaml::Null),
-        Some("bool") => parse_bool(&value).map(Yaml::Boolean),
+        Some("str") => Some(Yaml::Value(Scalar::String(value))),
+        Some("null") => is_null(&value).then_some(Yaml::Value(Scalar::Null)),
+        Some("bool") => parse_bool(&value).map(|v| Yaml::Value(Scalar::Boolean(v))),
         Some("int") => parse_integer(&value).ok().flatten(),
-        Some("float") => normalize_float(&value).map(Yaml::Real),
+        Some("float") => normalize_float(&value).map(numeric_key),
         Some("map" | "seq") => None,
-        _ if tag.is_some() || style != TScalarStyle::Plain => Some(Yaml::String(value)),
-        _ if is_null(&value) => Some(Yaml::Null),
-        _ if parse_bool(&value).is_some() => parse_bool(&value).map(Yaml::Boolean),
+        _ if tag.is_some() || style != ScalarStyle::Plain => {
+            Some(Yaml::Value(Scalar::String(value)))
+        }
+        _ if is_null(&value) => Some(Yaml::Value(Scalar::Null)),
+        _ if parse_bool(&value).is_some() => {
+            parse_bool(&value).map(|v| Yaml::Value(Scalar::Boolean(v)))
+        }
         _ => match parse_integer(&value) {
             Ok(Some(integer)) => Some(integer),
             Err(()) => None,
-            Ok(None) if is_float(&value) => normalize_float(&value).map(Yaml::Real),
-            Ok(None) => Some(Yaml::String(value)),
+            Ok(None) if is_float(&value) => normalize_float(&value).map(numeric_key),
+            Ok(None) => Some(Yaml::Value(Scalar::String(value))),
         },
     }
 }
@@ -511,12 +524,12 @@ fn parse_integer(value: &str) -> std::result::Result<Option<Yaml>, ()> {
         i64::from_str_radix(digits, radix)
     };
     if let Ok(integer) = integer {
-        return Ok(Some(Yaml::Integer(integer)));
+        return Ok(Some(Yaml::Value(Scalar::Integer(integer))));
     }
     if radix == 10 {
         let digits = digits.trim_start_matches('0');
         let sign = if value.starts_with('-') { "-" } else { "" };
-        return Ok(Some(Yaml::Real(format!("int:{sign}{digits}"))));
+        return Ok(Some(numeric_key(format!("int:{sign}{digits}"))));
     }
     let mut decimal = vec![0_u8];
     for digit in digits.bytes() {
@@ -538,7 +551,7 @@ fn parse_integer(value: &str) -> std::result::Result<Option<Yaml>, ()> {
         .rev()
         .map(|digit| char::from(b'0' + digit))
         .collect();
-    Ok(Some(Yaml::Real(format!("int:{sign}{digits}"))))
+    Ok(Some(numeric_key(format!("int:{sign}{digits}"))))
 }
 
 fn normalize_float(value: &str) -> Option<String> {
@@ -658,8 +671,8 @@ pub struct Beat {
 
 fn chapter_beats(yaml: &Yaml) -> Result<Option<Vec<Beat>>> {
     let items = match frontmatter_field(yaml, "beats") {
-        None | Some(Yaml::Null) => return Ok(None),
-        Some(Yaml::Array(items)) => items,
+        None | Some(Yaml::Value(Scalar::Null)) => return Ok(None),
+        Some(Yaml::Sequence(items)) => items,
         _ => return Err(ThreadmarkError::Parse("beats must be a list".into())),
     };
     let mut beats = Vec::with_capacity(items.len());
@@ -680,9 +693,12 @@ fn chapter_beats(yaml: &Yaml) -> Result<Option<Vec<Beat>>> {
             id,
             title: required("title")?,
             description: required("description")?,
-            position: item["position"].as_i64().ok_or_else(|| {
-                ThreadmarkError::Parse(format!("beats[{index}].position must be an integer"))
-            })?,
+            position: item
+                .as_mapping_get("position")
+                .and_then(Yaml::as_integer)
+                .ok_or_else(|| {
+                    ThreadmarkError::Parse(format!("beats[{index}].position must be an integer"))
+                })?,
             status: required("status")?,
         });
     }
@@ -760,8 +776,8 @@ pub fn parse_entity_frontmatter(markdown: &str) -> Result<Option<EntityFrontmatt
 
 pub(crate) fn optional_string(yaml: &Yaml, field: &str) -> Result<Option<String>> {
     match frontmatter_field(yaml, field) {
-        None | Some(Yaml::Null) => Ok(None),
-        Some(Yaml::String(value)) => Ok(Some(value.clone())),
+        None | Some(Yaml::Value(Scalar::Null)) => Ok(None),
+        Some(Yaml::Value(Scalar::String(value))) => Ok(Some(value.clone())),
         _ => Err(ThreadmarkError::Parse(format!(
             "frontmatter field '{field}' must be a string"
         ))),
@@ -770,11 +786,11 @@ pub(crate) fn optional_string(yaml: &Yaml, field: &str) -> Result<Option<String>
 
 pub(crate) fn optional_strings(yaml: &Yaml, field: &str) -> Result<Option<Vec<String>>> {
     match frontmatter_field(yaml, field) {
-        None | Some(Yaml::Null) => Ok(None),
-        Some(Yaml::Array(values)) => values
+        None | Some(Yaml::Value(Scalar::Null)) => Ok(None),
+        Some(Yaml::Sequence(values)) => values
             .iter()
             .map(|value| match value {
-                Yaml::String(value) => Ok(value.clone()),
+                Yaml::Value(Scalar::String(value)) => Ok(value.clone()),
                 _ => Err(ThreadmarkError::Parse(format!(
                     "frontmatter field '{field}' must be a list of strings"
                 ))),
@@ -789,7 +805,7 @@ pub(crate) fn optional_strings(yaml: &Yaml, field: &str) -> Result<Option<Vec<St
 
 pub(crate) fn frontmatter_field<'a>(yaml: &'a Yaml, field: &str) -> Option<&'a Yaml> {
     match yaml {
-        Yaml::Hash(mapping) => mapping.get(&Yaml::String(field.to_owned())),
+        Yaml::Mapping(mapping) => mapping.get(&Yaml::Value(Scalar::String(field.to_owned()))),
         _ => None,
     }
 }
@@ -993,9 +1009,9 @@ pub struct ExtractedLink {
 pub fn extract_links(content: &str) -> Result<Vec<ExtractedLink>> {
     let (metadata, _) = split_frontmatter(content)?;
     let mut links = Vec::new();
-    if let Some(Yaml::Hash(mapping)) = &metadata {
+    if let Some(Yaml::Mapping(mapping)) = &metadata {
         for (key, value) in mapping {
-            if let Yaml::String(field) = key {
+            if let Yaml::Value(Scalar::String(field)) = key {
                 if field != "entities" {
                     collect_frontmatter_links(value, field, &mut links);
                 }
@@ -1038,7 +1054,7 @@ pub fn extract_links(content: &str) -> Result<Vec<ExtractedLink>> {
 
 fn collect_frontmatter_links(value: &Yaml, field: &str, links: &mut Vec<ExtractedLink>) {
     match value {
-        Yaml::String(text) => {
+        Yaml::Value(Scalar::String(text)) => {
             for target in bracketed_targets(text) {
                 links.push(ExtractedLink {
                     target,
@@ -1049,10 +1065,10 @@ fn collect_frontmatter_links(value: &Yaml, field: &str, links: &mut Vec<Extracte
                 });
             }
         }
-        Yaml::Array(values) => values
+        Yaml::Sequence(values) => values
             .iter()
             .for_each(|value| collect_frontmatter_links(value, field, links)),
-        Yaml::Hash(mapping) => mapping
+        Yaml::Mapping(mapping) => mapping
             .values()
             .for_each(|value| collect_frontmatter_links(value, field, links)),
         _ => {}

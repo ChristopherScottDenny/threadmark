@@ -4,12 +4,6 @@ all-features = true
 [advisories]
 version = 2
 yanked = "deny"
-# Known findings in current direct dependencies; tracked for upgrade, remove when fixed.
-ignore = [
-    "RUSTSEC-2026-0183", # git2 Remote::list unsound
-    "RUSTSEC-2026-0184", # git2 BlameHunk unsound
-    "RUSTSEC-2026-0459", # bundled SQLite < 3.54 (rusqlite/libsqlite3-sys)
-]
 
 [licenses]
 version = 2
@@ -31,6 +25,8 @@ exceptions = [
     # Threadmark's own crates use AGPLv3.
     { name = "threadmark-core", allow = ["AGPL-3.0-only"] },
     { name = "threadmark-cli", allow = ["AGPL-3.0-only"] },
+    # Local inference interface in patches/burn.
+    { name = "burn", version = "=0.19.1", allow = ["AGPL-3.0-only"] },
     # Harper and its transitive dependencies. MPL text ships in THIRD_PARTY_NOTICES.md.
     { name = "colored", version = "=3.1.1", allow = ["MPL-2.0"] },
     { name = "cssparser", version = "=0.38.0", allow = ["MPL-2.0"] },

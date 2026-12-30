@@ -1,10 +1,10 @@
 //! Vault scan and orchestration: scan → parse → resolve → write → swap.
 
+use saphyr::{ScalarOwned as Scalar, YamlOwned as Yaml};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
-use yaml_rust2::Yaml;
 
 use super::{
     store, CacheStatus, DocumentError, DocumentRecord, Ensured, IndexSnapshot, RebuildReport,
@@ -196,20 +196,20 @@ pub(super) fn parse_document(path: &str, content: &str, fingerprint: String) -> 
 pub(super) fn yaml_to_json(yaml: &Yaml) -> serde_json::Value {
     use serde_json::Value;
     match yaml {
-        Yaml::Real(text) => text
+        Yaml::Representation(text, _, _) => text
             .parse::<f64>()
             .ok()
             .and_then(serde_json::Number::from_f64)
             .map_or_else(|| Value::String(text.clone()), Value::Number),
-        Yaml::Integer(number) => Value::from(*number),
-        Yaml::String(text) => Value::String(text.clone()),
-        Yaml::Boolean(flag) => Value::Bool(*flag),
-        Yaml::Array(values) => Value::Array(values.iter().map(yaml_to_json).collect()),
-        Yaml::Hash(mapping) => Value::Object(
+        Yaml::Value(Scalar::Integer(number)) => Value::from(*number),
+        Yaml::Value(Scalar::String(text)) => Value::String(text.clone()),
+        Yaml::Value(Scalar::Boolean(flag)) => Value::Bool(*flag),
+        Yaml::Sequence(values) => Value::Array(values.iter().map(yaml_to_json).collect()),
+        Yaml::Mapping(mapping) => Value::Object(
             mapping
                 .iter()
                 .filter_map(|(key, value)| match key {
-                    Yaml::String(key) => Some((key.clone(), yaml_to_json(value))),
+                    Yaml::Value(Scalar::String(key)) => Some((key.clone(), yaml_to_json(value))),
                     _ => None,
                 })
                 .collect(),
@@ -304,20 +304,41 @@ mod tests {
 
     #[test]
     fn yaml_to_json_converts_supported_values_and_ignores_non_string_keys() {
-        let mut mapping = yaml_rust2::yaml::Hash::new();
-        mapping.insert(Yaml::String("integer".into()), Yaml::Integer(3));
-        mapping.insert(Yaml::String("real".into()), Yaml::Real("1.5".into()));
-        mapping.insert(Yaml::String("non_finite".into()), Yaml::Real(".nan".into()));
-        mapping.insert(Yaml::String("string".into()), Yaml::String("text".into()));
-        mapping.insert(Yaml::String("boolean".into()), Yaml::Boolean(true));
+        let mut mapping = saphyr::MappingOwned::new();
         mapping.insert(
-            Yaml::String("array".into()),
-            Yaml::Array(vec![Yaml::Integer(1), Yaml::Null]),
+            Yaml::Value(Scalar::String("integer".into())),
+            Yaml::Value(Scalar::Integer(3)),
         );
-        mapping.insert(Yaml::Integer(9), Yaml::Boolean(false));
+        mapping.insert(
+            Yaml::Value(Scalar::String("real".into())),
+            Yaml::Representation("1.5".into(), saphyr::ScalarStyle::Plain, None),
+        );
+        mapping.insert(
+            Yaml::Value(Scalar::String("non_finite".into())),
+            Yaml::Representation(".nan".into(), saphyr::ScalarStyle::Plain, None),
+        );
+        mapping.insert(
+            Yaml::Value(Scalar::String("string".into())),
+            Yaml::Value(Scalar::String("text".into())),
+        );
+        mapping.insert(
+            Yaml::Value(Scalar::String("boolean".into())),
+            Yaml::Value(Scalar::Boolean(true)),
+        );
+        mapping.insert(
+            Yaml::Value(Scalar::String("array".into())),
+            Yaml::Sequence(vec![
+                Yaml::Value(Scalar::Integer(1)),
+                Yaml::Value(Scalar::Null),
+            ]),
+        );
+        mapping.insert(
+            Yaml::Value(Scalar::Integer(9)),
+            Yaml::Value(Scalar::Boolean(false)),
+        );
 
         assert_eq!(
-            yaml_to_json(&Yaml::Hash(mapping)),
+            yaml_to_json(&Yaml::Mapping(mapping)),
             serde_json::json!({
                 "integer": 3,
                 "real": 1.5,

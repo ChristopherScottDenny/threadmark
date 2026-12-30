@@ -6,9 +6,11 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use saphyr::{
+    LoadableYamlNode, MappingOwned as Hash, ScalarOwned as Scalar, YamlEmitter, YamlOwned as Yaml,
+};
+use saphyr_parser::{Event, EventReceiver, Parser};
 use serde::Serialize;
-use yaml_rust2::parser::{Event, EventReceiver, Parser};
-use yaml_rust2::{yaml::Hash, Yaml, YamlEmitter, YamlLoader};
 
 use crate::error::{Result, ThreadmarkError};
 use crate::parser::count_words;
@@ -102,17 +104,17 @@ fn invalid(message: impl Into<String>) -> ThreadmarkError {
 }
 
 fn key(name: &str) -> Yaml {
-    Yaml::String(name.into())
+    Yaml::Value(Scalar::String(name.into()))
 }
 
 fn mapping(text: &str, description: &str) -> Result<Hash> {
     if text.trim().is_empty() {
         return Ok(Hash::new());
     }
-    let docs = YamlLoader::load_from_str(text)
+    let docs = Yaml::load_from_str(text)
         .map_err(|e| invalid(format!("{description}: invalid YAML: {e}")))?;
     match docs.as_slice() {
-        [Yaml::Hash(map)] => Ok(map.clone()),
+        [Yaml::Mapping(map)] => Ok(map.clone()),
         _ => Err(invalid(format!("{description}: expected one YAML mapping"))),
     }
 }
@@ -127,7 +129,7 @@ pub struct ChapterGoals {
 }
 
 pub(crate) fn chapter_goals(yaml: &Yaml) -> Result<Option<ChapterGoals>> {
-    let Some(map) = yaml.as_hash() else {
+    let Some(map) = yaml.as_mapping() else {
         return Ok(None);
     };
     if !map.contains_key(&key("writing_goals")) {
@@ -144,13 +146,13 @@ fn settings(map: &Hash, chapter: bool) -> Result<Settings> {
     let Some(value) = map.get(&key("writing_goals")) else {
         return Ok(Settings::default());
     };
-    let Yaml::Hash(goals) = value else {
+    let Yaml::Mapping(goals) = value else {
         return Err(invalid("writing_goals must be a mapping"));
     };
     fn integer(map: &Hash, name: &str) -> Result<Option<u64>> {
         match map.get(&key(name)) {
             None => Ok(None),
-            Some(Yaml::Integer(n)) if *n > 0 => Ok(Some(*n as u64)),
+            Some(Yaml::Value(Scalar::Integer(n))) if *n > 0 => Ok(Some(*n as u64)),
             _ => Err(invalid(format!(
                 "writing_goals.{name} must be a positive integer"
             ))),
@@ -161,8 +163,9 @@ fn settings(map: &Hash, chapter: bool) -> Result<Settings> {
         Some(_) if chapter => {
             return Err(invalid("writing_goals.wpm is only allowed in book.yaml"))
         }
-        Some(Yaml::Integer(n)) => Some(*n as f64),
-        Some(Yaml::Real(n)) => Some(
+        Some(Yaml::Value(Scalar::Integer(n))) => Some(*n as f64),
+        Some(Yaml::Value(Scalar::FloatingPoint(n))) => Some(n.0),
+        Some(Yaml::Representation(n, _, _)) => Some(
             n.parse::<f64>()
                 .map_err(|_| invalid("invalid writing_goals.wpm"))?,
         ),
@@ -277,7 +280,7 @@ fn read_chapter(path: &Path) -> Result<(String, Hash)> {
 fn emit(map: Hash) -> Result<String> {
     let mut output = String::new();
     YamlEmitter::new(&mut output)
-        .dump(&Yaml::Hash(map))
+        .dump(&(&Yaml::Mapping(map)).into())
         .map_err(|e| invalid(format!("cannot encode YAML: {e}")))?;
     Ok(output)
 }
@@ -333,7 +336,7 @@ fn write_atomic(path: &Path, content: &[u8]) -> Result<()> {
 
 fn ensure_rewrite_safe(yaml: &str) -> Result<()> {
     struct Tags(bool);
-    impl EventReceiver for Tags {
+    impl EventReceiver<'_> for Tags {
         fn on_event(&mut self, event: Event) {
             if matches!(
                 event,
@@ -360,7 +363,7 @@ fn ensure_rewrite_safe(yaml: &str) -> Result<()> {
 fn update_map(map: &mut Hash, update: &GoalUpdate, clear: &GoalClear) -> Result<()> {
     let mut goals = match map.remove(&key("writing_goals")) {
         None => Hash::new(),
-        Some(Yaml::Hash(goals)) => goals,
+        Some(Yaml::Mapping(goals)) => goals,
         Some(_) => return Err(invalid("writing_goals must be a mapping")),
     };
     for (name, value, remove) in [
@@ -376,7 +379,7 @@ fn update_map(map: &mut Hash, update: &GoalUpdate, clear: &GoalClear) -> Result<
             if value <= 0 {
                 return Err(invalid(format!("{name} must be positive")));
             }
-            goals.insert(key(name), Yaml::Integer(value));
+            goals.insert(key(name), Yaml::Value(Scalar::Integer(value)));
         }
     }
     if clear.wpm {
@@ -386,10 +389,10 @@ fn update_map(map: &mut Hash, update: &GoalUpdate, clear: &GoalClear) -> Result<
         if !wpm.is_finite() || wpm <= 0.0 {
             return Err(invalid("wpm must be a positive number"));
         }
-        goals.insert(key("wpm"), Yaml::Real(wpm.to_string()));
+        goals.insert(key("wpm"), Yaml::Value(Scalar::FloatingPoint(wpm.into())));
     }
     if !goals.is_empty() {
-        map.insert(key("writing_goals"), Yaml::Hash(goals));
+        map.insert(key("writing_goals"), Yaml::Mapping(goals));
     }
     Ok(())
 }
@@ -531,6 +534,27 @@ pub fn report(root: &Path) -> Result<Report> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fractional_wpm_and_quoted_metadata_survive_goal_edits() {
+        let mut map = mapping(
+            "title: '001'\nextra: [true, 'null', '1.50']\nwriting_goals: {wpm: 180.5}",
+            "book",
+        )
+        .expect("parse book");
+        assert_eq!(settings(&map, false).expect("settings").wpm, Some(180.5));
+        update_map(
+            &mut map,
+            &GoalUpdate {
+                wpm: Some(201.25),
+                ..Default::default()
+            },
+            &GoalClear::default(),
+        )
+        .expect("change wpm");
+        let saved = emit(map.clone()).expect("emit book");
+        assert_eq!(mapping(&saved, "book").expect("reload book"), map);
+    }
 
     #[test]
     fn progress_reports_reading_time_overflow() {
