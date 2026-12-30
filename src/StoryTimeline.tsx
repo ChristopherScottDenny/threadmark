@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState, type DragEvent } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { orderedFiles, title } from './Explorer'
 import { Modal } from './Modal'
-import { caption } from './annotations'
-import { indexBeats, milestones, position, readThread, writeThread, type Beat, type Thread, type Threads } from './plotting'
+import { caption, statuses } from './annotations'
+import { beatFields, updateBeat, indexBeats, milestones, position, readThread, writeThread, type Beat, type Thread, type Threads } from './plotting'
 import type { PlotChange, ThreadEdit, VaultFile } from './types/vault'
 import './timeline.css'
 
@@ -18,7 +18,7 @@ type Props = {
 }
 type Arc = Thread & { name: string }
 type Move = { beat: Beat, start: number, end: number | null }
-type Panel = { type: 'thread', arc?: Arc } | { type: 'link', arc: Arc, id?: string } | { type: 'move', move: Move }
+type Panel = { type: 'inspect', beat: Beat } | { type: 'thread', arc?: Arc } | { type: 'link', arc: Arc, id?: string } | { type: 'move', move: Move }
 const width = 144
 const palette = ['#527acf', '#bb5083', '#248873', '#b87920', '#8459bf', '#bd5944']
 
@@ -70,15 +70,17 @@ export function StoryTimeline(props: Props) {
 
   function commit(change: PlotChange, reverse = false) {
     props.save(change, saved => {
-      const { thread, chapters } = change
-      if (thread) {
+      const { threads, chapters } = change
+      if (threads.length) {
         const next = { ...source }
-        if (thread.body === null) delete next[thread.name]
-        else next[thread.name] = thread.body
+        for (const thread of threads) {
+          if (thread.body === null) delete next[thread.name]
+          else next[thread.name] = thread.body
+        }
         setSource(next)
       }
       remember(reverse ? undefined : {
-        thread: thread && { name: thread.name, before: thread.body, body: thread.before },
+        threads: threads.map(({ name, before, body }) => ({ name, before: body, body: before })),
         chapters: chapters.map(c => ({ path: c.path, before: saved.find(f => f.path === c.path)!.body, body: c.before })),
       })
       show(undefined)
@@ -89,7 +91,26 @@ export function StoryTimeline(props: Props) {
   function edit(name: string, thread: Thread | null, chapters: PlotChange['chapters'] = []) {
     const before = source?.[name] ?? null
     const change: ThreadEdit = { name, before, body: thread && writeThread(thread, before ?? undefined) }
-    commit({ chapters, thread: change })
+    commit({ chapters, threads: [change] })
+  }
+
+  function inspect(beat: Beat, data: FormData) {
+    const threads: ThreadEdit[] = []
+    let id = beat.id
+    for (const arc of arcs) {
+      const choice = data.get('membership-' + arc.id)
+      const previous = arc.beats.find(b => b.id === beat.id)
+      if (typeof choice !== 'string' || choice === (previous ? previous.milestone ?? '' : 'absent')) continue
+      id ||= crypto.randomUUID()
+      const links = arc.beats.filter(b => b.id !== id)
+      if (choice !== 'absent') links.push({ ...previous, id, milestone: choice || undefined })
+      const before = source![arc.name]
+      threads.push({ name: arc.name, before, body: writeThread({ ...arc, beats: links }, before) })
+    }
+    const chapters = updateBeat(files[beat.chapter], beat, id, String(data.get('label')).trim(),
+      String(data.get('details')), String(data.get('status')))
+    if (threads.length || chapters.length) commit({ chapters, threads })
+    else show(undefined)
   }
 
   function moveTo(event: DragEvent, chapter: number) {
@@ -118,6 +139,8 @@ export function StoryTimeline(props: Props) {
       <div className="plot-label">
         {arc ? <button onClick={() => show({ type: 'link', arc, id: beat.id })}>{milestone ? caption(milestone.replace('-', ' ')) : 'Set milestone'}</button>
           : <small>Unassigned</small>}
+        <button disabled={props.busy || !source} title="Inspect beat" aria-label={'Inspect ' + beat.label}
+          onClick={() => show({ type: 'inspect', beat })}>✎</button>
         <button aria-label={'Move or resize ' + beat.label} onClick={() => show({ type: 'move', move: range })}>↔</button>
       </div>
       {files.map((file, i) => <div key={file.path} onDragOver={e => moveTo(e, i)}
@@ -134,7 +157,8 @@ export function StoryTimeline(props: Props) {
 
   function dialog(p: Panel) {
     const close = () => show(undefined)
-    const arc = p.type === 'move' ? undefined : p.arc
+    const arc = 'arc' in p ? p.arc : undefined
+    const fields = p.type === 'inspect' ? beatFields(p.beat) : undefined
     const options = files.map((f, i) => <option key={f.path} value={i}>{title(f)}</option>)
     const membership = p.type === 'link' && p.id ? p.arc.beats.find(b => b.id === p.id) : undefined
     return <Modal className="plot-dialog" onCancel={close}>
@@ -143,6 +167,7 @@ export function StoryTimeline(props: Props) {
         const data = new FormData(event.currentTarget)
         const field = (key: string) => String(data.get(key) ?? '').trim()
         try {
+          if (p.type === 'inspect') return inspect(p.beat, data)
           if (p.type === 'thread') {
             const id = arc?.id ?? crypto.randomUUID()
             if (!field('title')) throw Error('Enter a title.')
@@ -159,12 +184,33 @@ export function StoryTimeline(props: Props) {
             const { beat } = p.move
             const end = field('end') === '' ? null : Number(field('end'))
             const chapters = position(files, beat, beat.id || crypto.randomUUID(), Number(field('start')), end)
-            if (chapters.length) commit({ chapters, thread: null })
+            if (chapters.length) commit({ chapters, threads: [] })
             else close()
           }
         } catch (e) { report(String(e)) }
       }}>
-        {p.type === 'thread' ? <>
+        {p.type === 'inspect' && fields ? <>
+          <strong>Beat inspector</strong>
+          <label>Beat label<input name="label" defaultValue={fields.label} required /></label>
+          <label>Description<textarea rows={4} name="details" defaultValue={fields.details} /></label>
+          <label>Status<select name="status" defaultValue={fields.status}>
+            {[...new Set([...statuses.beat, fields.status])].map(s => <option key={s} value={s}>{caption(s)}</option>)}
+          </select></label>
+          <fieldset><legend>Thread memberships</legend>
+            {!arcs.length && <small>Create a thread to link this beat.</small>}
+            {arcs.map(a => {
+              const link = a.beats.find(b => b.id === p.beat.id)
+              return <label key={a.id}>{a.title}
+                <select name={'membership-' + a.id} defaultValue={link ? link.milestone ?? '' : 'absent'}>
+                  <option value="absent">Not linked</option>
+                  <option value="">Linked without milestone</option>
+                  {[...new Set([...milestones, ...(link?.milestone ? [link.milestone] : [])])].map(m =>
+                    <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
+                </select>
+              </label>
+            })}
+          </fieldset>
+        </> : p.type === 'thread' ? <>
           <strong>{arc ? 'Edit thread' : 'New plot thread'}</strong>
           <label>Thread title<input name="title" required autoFocus defaultValue={arc?.title} /></label>
           <label>Color<input type="color" name="color" defaultValue={arc?.color ?? palette.find(c => !arcs.some(a => a.color.toLowerCase() === c)) ?? palette[arcs.length % palette.length]} /></label>
@@ -184,7 +230,7 @@ export function StoryTimeline(props: Props) {
             {milestones.map(m => <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
           </select></label>
           {membership && <button disabled={props.busy} type="button" onClick={() => edit(p.arc.name, { ...p.arc, beats: p.arc.beats.filter(b => b.id !== p.id) })}>Unlink beat</button>}
-        </> : <>
+        </> : p.type === 'move' && <>
           <strong>Move or resize · {p.move.beat.label}</strong>
           <label>Start chapter<select name="start" defaultValue={p.move.start}>{options}</select></label>
           <label>End chapter<select name="end" defaultValue={p.move.end ?? ''}><option value="">Point only</option>{options}</select></label>

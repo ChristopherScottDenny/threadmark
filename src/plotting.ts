@@ -33,6 +33,26 @@ export function writeThread(t: Thread, previous?: string) {
   return '---\n' + doc.toString() + '---\n' + previous.slice(match[0].length)
 }
 
+export function beatFields(beat: Beat) {
+  return readAnnotation('beat', markerValue(beat.raw))!
+}
+
+function markerValue(raw: string) {
+  return raw.replace(/\r\n/g, '\n').slice('<!-- beat:'.length, -4).replace(/^ /, '')
+}
+
+export function updateBeat(file: VaultFile, beat: Beat, id: string, label: string, details: string, status: string): ChapterEdit[] {
+  if (!label || /[\r\n]/.test(label) || label.includes('--') || details.includes('--')) {
+    throw Error('Enter a single-line label and avoid double hyphens in comments.')
+  }
+  const value = markerValue(beat.raw)
+  const fields = beatFields(beat)
+  if (label === fields.label && details === fields.details && status === fields.status && id === beat.id) return []
+  const next = writeAnnotation('beat', value, { ...fields, label, details, status, id })
+  const raw = next.startsWith('\n') ? '<!-- beat:' + next + '\n-->' : '<!-- beat: ' + next + ' -->'
+  return [{ path: file.path, before: file.body, body: file.body.slice(0, beat.from) + raw + file.body.slice(beat.to) }]
+}
+
 type Mark = { from: number, to: number, raw: string, id: string, label: string, end: boolean }
 const cache = new WeakMap<VaultFile, Mark[]>()
 function marks(file: VaultFile) {
@@ -84,7 +104,7 @@ export function indexBeats(files: VaultFile[]) {
 }
 
 function identified(raw: string, id: string) {
-  const value = raw.replace(/\r\n/g, '\n').slice('<!-- beat:'.length, -4).replace(/^ /, '')
+  const value = markerValue(raw)
   const fields = readAnnotation('beat', value)!
   return '<!-- beat:' + writeAnnotation('beat', value, { ...fields, id }) + '\n-->'
 }

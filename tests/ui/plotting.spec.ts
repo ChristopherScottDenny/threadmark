@@ -44,8 +44,11 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
         if (command === 'editor_index') return { entities: [], skipped: [] }
         if (command === 'plot_files') return structuredClone(threads)
         if (command === 'save_plot') {
-          const { thread, chapters } = args
-          if (thread) threads[thread.name] = thread.body
+          const { chapters } = args
+          for (const thread of args.threads) {
+            if (thread.body === null) delete threads[thread.name]
+            else threads[thread.name] = thread.body
+          }
           const saved = chapters.map((c: any) => {
             const f = files.find((item: any) => item.path === c.path)
             if (f.body !== c.before) throw Error('stale')
@@ -80,6 +83,21 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
     await save()
   }
   const bars = timeline.locator('.plot-bar')
+  await expect(bars).toHaveCount(2)
+  await timeline.getByLabel('Inspect Reveal').first().click()
+  await form.getByLabel('Beat label').fill('Letters')
+  await form.getByLabel('Description').fill('A clue\nA secret')
+  await form.getByLabel('Status').selectOption('written')
+  await form.getByLabel('Mystery').selectOption('resolution')
+  await form.getByLabel('Romance').selectOption('absent')
+  await save()
+  await expect(bars).toHaveCount(1)
+  await expect(timeline.getByText('Resolution')).toBeVisible()
+  await timeline.getByLabel('Inspect Letters').click()
+  await expect(form.getByLabel('Description')).toHaveValue('A clue\nA secret')
+  await expect(form.getByLabel('Status')).toHaveValue('written')
+  await form.getByText('Cancel').click()
+  await timeline.getByText('Undo timeline edit').click()
   await expect(bars).toHaveCount(2)
   await bars.first().locator('[title="Resize end"]').dragTo(bars.first().locator('..').locator('.plot-cell').nth(1))
   await expect(form.getByLabel('End chapter')).toHaveValue('1')
