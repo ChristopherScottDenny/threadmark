@@ -13,8 +13,8 @@
 //!
 //! Corrections are global to the vault. Threadmark never writes this block.
 
+use saphyr::{ScalarOwned as Scalar, YamlOwned as Yaml};
 use serde::{Deserialize, Serialize};
-use yaml_rust2::Yaml;
 
 use crate::entity::EntityKind;
 use crate::error::{Result, ThreadmarkError};
@@ -47,8 +47,8 @@ pub fn parse_corrections(markdown: &str) -> Result<Vec<EntityCorrection>> {
         return Ok(Vec::new());
     };
     let entries = match frontmatter_field(&metadata, "entities") {
-        None | Some(Yaml::Null) => return Ok(Vec::new()),
-        Some(Yaml::Array(entries)) => entries,
+        None | Some(Yaml::Value(Scalar::Null)) => return Ok(Vec::new()),
+        Some(Yaml::Sequence(entries)) => entries,
         Some(_) => {
             return Err(ThreadmarkError::Parse(
                 "frontmatter field 'entities' must be a list".into(),
@@ -59,7 +59,7 @@ pub fn parse_corrections(markdown: &str) -> Result<Vec<EntityCorrection>> {
 }
 
 fn parse_entry(entry: &Yaml) -> Result<EntityCorrection> {
-    if !matches!(entry, Yaml::Hash(_)) {
+    if !matches!(entry, Yaml::Mapping(_)) {
         return Err(ThreadmarkError::Parse(
             "each 'entities' entry must be a mapping".into(),
         ));

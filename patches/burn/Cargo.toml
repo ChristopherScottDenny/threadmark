@@ -1,0 +1,14 @@
+[package]
+name = "burn"
+version = "0.19.1"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Threadmark's inference-only Burn interface for harper-pos-utils"
+
+[features]
+std = ["burn-core/std", "burn-nn/std"]
+
+[dependencies]
+burn-core = { version = "=0.19.1", default-features = false }
+burn-nn = { version = "=0.19.1", default-features = false }

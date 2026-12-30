@@ -11,7 +11,9 @@ fn newline(text: &str) -> &'static str {
 }
 fn emit(fields: &Yaml) -> ResultCli<String> {
     let mut text = String::new();
-    YamlEmitter::new(&mut text).dump(fields).map_err(fail)?;
+    YamlEmitter::new(&mut text)
+        .dump(&fields.into())
+        .map_err(fail)?;
     let yaml = text.strip_prefix("---\n").unwrap_or(&text);
     if &mapping(yaml)? != fields {
         return Err(fail("Cannot safely round-trip YAML"));
@@ -24,13 +26,19 @@ fn patch_fields(old: &str, fields: &Yaml, keys: &[&str]) -> ResultCli<String> {
     let prior = mapping(old)?;
     let mut text = old.replace("\r\n", "\n");
     for &key in keys {
-        if prior[key] == fields[key] {
+        if prior.as_mapping_get(key) == fields.as_mapping_get(key) {
             continue;
         }
-        let mut entry = yaml_rust2::yaml::Hash::new();
-        entry.insert(Yaml::String(key.into()), fields[key].clone());
-        let replacement = emit(&Yaml::Hash(entry))? + "\n";
-        if prior[key].is_badvalue() {
+        let mut entry = saphyr::MappingOwned::new();
+        entry.insert(
+            Yaml::Value(Scalar::String(key.into())),
+            fields
+                .as_mapping_get(key)
+                .ok_or_else(|| fail("Missing plot field"))?
+                .clone(),
+        );
+        let replacement = emit(&Yaml::Mapping(entry))? + "\n";
+        if prior.as_mapping_get(key).is_none() {
             if !text.ends_with('\n') {
                 text.push('\n')
             }
@@ -141,16 +149,20 @@ fn membership(
     milestone: Option<String>,
     unlink: bool,
 ) -> ResultCli {
-    let entries = t.fields["beats"]
-        .as_mut_vec()
+    let entries = t
+        .fields
+        .as_mapping_get_mut("beats")
+        .and_then(Yaml::as_sequence_mut)
         .ok_or_else(|| fail("Invalid thread"))?;
-    let index = entries.iter().position(|b| b["id"].as_str() == Some(id));
+    let index = entries
+        .iter()
+        .position(|b| b.as_mapping_get("id").and_then(Yaml::as_str) == Some(id));
     if unlink {
         entries.remove(index.ok_or_else(|| fail("Beat is not linked"))?);
     } else {
         let mut link = index
             .map(|i| entries[i].clone())
-            .unwrap_or_else(|| Yaml::Hash(Default::default()));
+            .unwrap_or_else(|| Yaml::Mapping(Default::default()));
         set(&mut link, "id", id)?;
         if let Some(m) = milestone {
             if !matches!(
@@ -160,8 +172,8 @@ fn membership(
                 return Err(fail("Unknown milestone"));
             }
             set(&mut link, "milestone", m)?;
-        } else if let Some(map) = link.as_mut_hash() {
-            map.remove(&Yaml::String("milestone".into()));
+        } else if let Some(map) = link.as_mapping_mut() {
+            map.remove(&Yaml::Value(Scalar::String("milestone".into())));
         }
         if let Some(i) = index {
             entries[i] = link
@@ -173,13 +185,14 @@ fn membership(
 }
 impl Beat {
     pub(super) fn reference(&self) -> String {
-        self.fields["id"]
-            .as_str()
+        self.fields
+            .as_mapping_get("id")
+            .and_then(Yaml::as_str)
             .map(str::to_owned)
             .unwrap_or_else(|| format!("{}:{}", self.start.path, self.start.line))
     }
     fn identify(&mut self) -> ResultCli<String> {
-        if self.fields["id"].is_badvalue() {
+        if self.fields.as_mapping_get("id").is_none() {
             set(&mut self.fields, "id", fresh())?
         }
         identifier(&self.fields)
@@ -231,14 +244,17 @@ impl Timeline {
             Action::List => unreachable!(),
             Action::NewThread { title, color } => {
                 let id = fresh();
-                let mut fields = Yaml::Hash(Default::default());
+                let mut fields = Yaml::Mapping(Default::default());
                 set(&mut fields, "id", &id)?;
                 set(&mut fields, "title", title)?;
                 set(&mut fields, "color", color)?;
                 fields
-                    .as_mut_hash()
+                    .as_mapping_mut()
                     .ok_or_else(|| fail("Invalid mapping"))?
-                    .insert(Yaml::String("beats".into()), Yaml::Array(vec![]));
+                    .insert(
+                        Yaml::Value(Scalar::String("beats".into())),
+                        Yaml::Sequence(vec![]),
+                    );
                 let path = format!("Plot Threads/{id}.md");
                 if files.contains_key(&path) {
                     return Err(fail("Thread file exists"));
@@ -278,7 +294,7 @@ impl Timeline {
                 end,
             } => {
                 let path = chapter(order, &name)?;
-                let mut fields = Yaml::Hash(Default::default());
+                let mut fields = Yaml::Mapping(Default::default());
                 let id = fresh();
                 set(&mut fields, "id", &id)?;
                 edit_fields(&mut fields, Some(label), details, status)?;
@@ -336,7 +352,7 @@ impl Timeline {
                 for t in self.threads.values_mut() {
                     if links(&t.fields)?
                         .iter()
-                        .any(|m| m["id"].as_str() == Some(&beat))
+                        .any(|m| m.as_mapping_get("id").and_then(Yaml::as_str) == Some(&beat))
                     {
                         membership(files, t, &beat, None, true)?;
                     }

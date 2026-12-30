@@ -30,7 +30,8 @@ rusqlite.workspace = true
 git2.workspace = true
 walkdir.workspace = true
 pulldown-cmark.workspace = true
-yaml-rust2.workspace = true
+saphyr.workspace = true
+saphyr-parser.workspace = true
 unicode-normalization = "0.1.26"
 toml.workspace = true
 gline-rs = { workspace = true, optional = true }
