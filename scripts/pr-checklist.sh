@@ -129,6 +129,8 @@ if [[ -f package.json ]]; then
     require_command pnpm
     run_check 'Install frontend dependencies' pnpm install --frozen-lockfile
     run_check 'Frontend type check' pnpm tsc --noEmit
+    # The no-bundle build skips the installer notice generator.
+    run_check 'Desktop license notices' node scripts/notices.mjs desktop "$(rustc -vV | sed -n 's/^host: //p')" target/pr-checklist/desktop-notices
     # Tauri runs pnpm build through beforeBuildCommand.
     run_check 'Frontend and desktop release build' env CI=true pnpm build:desktop --no-bundle
     # PW_CHANNEL=chrome uses an existing Chrome installation.

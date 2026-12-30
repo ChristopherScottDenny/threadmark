@@ -40,6 +40,7 @@ const supplements = new Map([
   ['alloc-stdlib-0.3.0', 'alloc-stdlib-0.3.0'],
   ['dlopen2_derive-0.4.3', 'dlopen2-0.8.2'],
   ['dlopen2-0.8.2', 'dlopen2-0.8.2'],
+  ['roman-numerals-rs-3.1.0', 'roman-numerals-rs-3.1.0'],
   ['number_prefix-0.4.0', 'number_prefix-0.4.0'],
   ['webview2-com-0.39.1', 'webview2-com-0.39.1'],
   ['webview2-com-macros-0.8.1', 'webview2-com-0.39.1'],
@@ -58,15 +59,19 @@ function collect(dir, refs, prefix = '') {
   }
 }
 
-// Only the reviewed Harper workspace revision is allowed outside crates.io.
+// Accept only reviewed package names at exact Git revisions.
 const harperRepo = 'https://github.com/Automattic/harper'
 const harperRev = '4814e421be2165b1704c7fc77445247496aaeb53'
+const citationbergRepo = 'https://github.com/typst/citationberg'
+const citationbergRev = 'ffb668014966f7c70cfdbb9ae1588b6b5f4d9ea4'
 for (const pkg of metadata.packages) {
   if (!included.delete(pkg.name + ' v' + pkg.version)) continue
   if (!pkg.source && pkg.name.startsWith('threadmark-')) continue
   const harper = ['harper-core', 'harper-brill', 'harper-pos-utils'].includes(pkg.name)
     && pkg.source === 'git+' + harperRepo + '?rev=' + harperRev + '#' + harperRev
-  if (!harper && pkg.source !== 'registry+https://github.com/rust-lang/crates.io-index') {
+  const citationberg = pkg.name === 'citationberg'
+    && pkg.source === 'git+' + citationbergRepo + '?rev=' + citationbergRev + '#' + citationbergRev
+  if (!harper && !citationberg && pkg.source !== 'registry+https://github.com/rust-lang/crates.io-index') {
     throw Error('Review source and notices for ' + pkg.id)
   }
   const key = pkg.name + '-' + pkg.version
@@ -74,7 +79,8 @@ for (const pkg of metadata.packages) {
   collect(dirname(pkg.manifest_path), refs)
   if (harper) refs.push('LICENSE [' + add(read(join(dirname(pkg.manifest_path), '..', 'LICENSE'))) + ']')
   if (supplements.has(key)) refs.push('upstream [' + add(read('licenses/' + supplements.get(key) + '.txt')) + ']')
-  if (/^(Apache-2.0|MIT OR Apache-2.0|Apache-2.0 OR MIT|Zlib OR Apache-2.0 OR MIT)$/.test(pkg.license)) {
+  // Older crates use / for OR. Only match a standalone Apache option.
+  if (pkg.license?.split(/ OR |\//).includes('Apache-2.0')) {
     refs.push('Apache-2.0 [' + add(read('licenses/Apache-2.0.txt')) + ']')
   }
   if (pkg.license === 'MPL-2.0') refs.push('MPL-2.0 in THIRD_PARTY_NOTICES.md')
@@ -84,6 +90,7 @@ for (const pkg of metadata.packages) {
   }
   if (!refs.some(ref => !/^(authors|notice)/i.test(ref)) || !pkg.license) throw Error('Review missing license for ' + key)
   const archive = harper ? harperRepo + '/archive/' + harperRev + '.tar.gz'
+    : citationberg ? citationbergRepo + '/archive/' + citationbergRev + '.tar.gz'
     : 'https://crates.io/api/v1/crates/' + pkg.name + '/' + pkg.version + '/download'
   index.push('', key + ' (' + pkg.license + ')', archive, ...refs)
 }
