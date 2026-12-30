@@ -42,3 +42,5 @@
 .plot-sheet[data-compact=true] .plot-cell > div { margin-inline: 5% }
 #plot .plot-sheet[data-compact=true] .plot-bar button { padding-inline: 0; min-width: 0; height: 100% }
 .plot-sheet[data-compact=true] .plot-bar { overflow: hidden; border-width: 1px 0; border-radius: 3px }
+#plot button.plot-create { border-left: 1px solid #8883; color: color-mix(in srgb, currentColor 50%, transparent); border-radius: 0 }
+#plot button.plot-create:is(:hover, :focus-visible) { color: inherit; background: #5489cf26 }
