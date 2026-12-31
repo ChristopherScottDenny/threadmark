@@ -451,8 +451,11 @@ a milestone show only their label.
    swatch or **Custom** color. The timeline adjusts marker contrast for
    the current theme while keeping the saved color unchanged.
    Use **+ Add beat** for each new beat, choose its chapter and milestone,
-   or use **Link existing beat**. **Edit** opens the same Story Beat window
-   as the manuscript. Save the thread to apply all changes together.
+   or use **Link existing beat**. Click a thread name to reopen its beat list.
+   Edit labels and milestones directly, or choose the pencil for the full
+   Story Beat window. **×** unlinks a beat without deleting it from the
+   manuscript. Save the thread to apply all changes together. Use the arrow
+   beside its name to collapse or expand the timeline rows.
    You can also save an empty thread.
 2. Choose **＋** in an empty chapter cell on the thread row. Enter *Elena
    finds the letters* as the beat label. Under **Thread memberships**, choose
