@@ -37,7 +37,7 @@ export function beatFields(beat: Beat) {
   return readAnnotation('beat', markerValue(beat.raw))!
 }
 
-function markerValue(raw: string) {
+export function markerValue(raw: string) {
   return raw.replace(/\r\n/g, '\n').slice('<!-- beat:'.length, -4).replace(/^ /, '')
 }
 
@@ -49,6 +49,10 @@ export function updateBeat(file: VaultFile, beat: Beat | undefined, id: string, 
   const fields = readAnnotation('beat', value)!
   if (beat && label === fields.label && details === fields.details && status === fields.status && id === beat.id) return []
   const next = writeAnnotation('beat', value, { ...fields, label, details, status, id })
+  return putBeat(file, beat, id, next)
+}
+
+function putBeat(file: VaultFile, beat: Beat | undefined, id: string, next: string): ChapterEdit[] {
   const raw = next.startsWith('\n') ? '<!-- beat:' + next + '\n-->' : '<!-- beat: ' + next + ' -->'
   if (!beat) {
     const separator = !file.body || /(?:\r?\n){2}$/.test(file.body) ? '' : file.body.endsWith('\n') ? '\n' : '\n\n'
@@ -154,4 +158,26 @@ export function position(files: VaultFile[], beat: Beat, id: string, start: numb
   const found = indexBeats(updated).beats.find(b => b.id === id)
   if (found?.chapter !== start || (found.stop?.chapter ?? null) !== end) throw Error('Check Markdown around the destination before moving this beat.')
   return edits
+}
+
+export type DraftBeat = { id: string, beat?: Beat, chapter: number, value: string, label: string, milestone?: string }
+
+export function prepareThread(files: VaultFile[], rows: DraftBeat[]) {
+  const pending = new Map<number, ChapterEdit>()
+  // Replace existing markers from the end so earlier offsets stay valid, then append in list order.
+  const ordered = [...rows].sort((a, b) => (b.beat?.from ?? -1) - (a.beat?.from ?? -1))
+  for (const { chapter, beat, id, value, label } of ordered) {
+    if (!label.trim() || label.includes('--')) throw Error('Enter a beat label and avoid double hyphens in comments.')
+    const fields = readAnnotation('beat', value)!
+    if (beat?.id && value === markerValue(beat.raw) && label === fields.label) continue
+    const next = writeAnnotation('beat', value, { ...fields, id, label: label.trim() })
+    const file = files[chapter]
+    const current = pending.get(chapter)?.body ?? file.body
+    const [edit] = putBeat({ ...file, body: current }, beat, id, next)
+    pending.set(chapter, { ...edit, before: file.body })
+  }
+  return {
+    beats: rows.map(({ id, milestone }) => ({ id, milestone })),
+    chapters: [...pending.values()],
+  }
 }

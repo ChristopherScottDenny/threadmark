@@ -171,8 +171,6 @@ dd { text-align: right; font-variant-numeric: tabular-nums }
 
 #workspace { display: flex; min-height: 0 }
 main { flex: 1; min-width: 0 }
-#toggle-explorer { border: 0; padding: 5px; line-height: 0 }
-#toggle-explorer[aria-expanded=true] { background: #8882 }
 #explorer {
   container-type: inline-size;
   width: min(var(--width), 46vw);
@@ -342,7 +340,7 @@ main { flex: 1; min-width: 0 }
 .beat-jump small { display: block; font-weight: 400; margin-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .beat-list .beat-add { width: 100%; border: 1px dashed #8887; gap: 5px }
 .beat-add::before { content: '+'; font-size: 16px }
-#toggle-properties[aria-expanded=true] { background: #8882 }
+#writer-header .header-actions button[aria-expanded=true] { background: #8882 }
 @media (max-width: 860px) {
   #workspace { position: relative }
   #properties { position: absolute; inset: 0 0 0 auto; z-index: 5; width: min(320px, 94vw); background: white; box-shadow: -5px 0 20px #0001 }
@@ -884,7 +882,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #explorer .search-results button.passage { display: block; font-size: 13px; line-height: 1.55; margin-bottom: 4px }
 .search-results mark { background: #edb73f65; color: inherit; border-radius: 2px }
 
-:is(.property-pills, #entities) {
+:is(.property-pills, #entities, #plot) {
   --blue: #3983df;
   --green: #49a552;
   --gold: #e09a19;
@@ -892,7 +890,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
   --purple: #9d68d8;
   --teal: #13aaa5;
 }
-:is(.nord, .nord-light) :is(.property-pills, #entities) {
+:is(.nord, .nord-light) :is(.property-pills, #entities, #plot) {
   --blue: #81a1c1;
   --green: #a3be8c;
   --gold: #ebcb8b;
@@ -1042,7 +1040,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .icon-rail { display: flex; flex-direction: column; gap: 6px; padding: 10px 5px; border-inline-end: 1px solid #8884 }
 .icon-rail:last-child { border-inline-end: none; border-inline-start: 1px solid #8884 }
 .icon-rail button { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; background: transparent; border: none; border-radius: 7px; color: inherit; cursor: pointer }
-.icon-rail button:enabled:is(:hover, :focus-visible) { background: #729c9133 }
+.icon-rail button:enabled:is(:hover, :focus-visible, [aria-expanded=true]) { background: #729c9133 }
 .icon-rail button:disabled { opacity: .35; cursor: default }
 .icon-rail button[aria-label="Settings"] { margin-top: auto }
 @media (max-width: 680px) {
