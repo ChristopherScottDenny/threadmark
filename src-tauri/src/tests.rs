@@ -1062,12 +1062,12 @@ fn search_ipc_filters_saved_and_live_chapters() -> Result<(), Box<dyn std::error
 fn named_creation_requires_a_new_child_folder() -> std::io::Result<()> {
     let tmp = tempfile::tempdir()?;
     for bad in ["", ".", "..", "a/b", "a\\b", "C:bad"] {
-        assert!(create_named_vault(tmp.path(), bad).is_err());
+        assert!(create_named_vault(tmp.path(), bad, false).is_err());
     }
-    let result = create_named_vault(tmp.path(), " My Story ").expect("new vault");
+    let result = create_named_vault(tmp.path(), " My Story ", false).expect("new vault");
     assert_eq!(result.name, "My Story");
     assert_eq!(result.resume_index, Some(0));
-    assert!(create_named_vault(tmp.path(), "My Story").is_err());
+    assert!(create_named_vault(tmp.path(), "My Story", false).is_err());
     Ok(())
 }
 
@@ -1113,5 +1113,30 @@ fn manuscript_commands_restore_chapters_and_scenes() -> Result<(), Box<dyn std::
     change(json!({"action":"restore","id":chapter["id"],"body":null}))?;
     assert!(fs::read_to_string(tmp.path().join(path))?.ends_with(&body));
     assert_eq!(trash()?, json!([]));
+    Ok(())
+}
+
+#[test]
+fn example_opens_first_chapter_with_fresh_identity() -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    let mut first = create_named_vault(tmp.path(), "Janus", true)?;
+    assert_eq!(
+        first.files[first.resume_index.expect("first chapter")].path,
+        "Chapters/01.md"
+    );
+    assert_eq!(first.files.len(), 27);
+    assert!(first.root.join("book.yaml").is_file());
+    assert_eq!(fs::read_dir(first.root.join("Plot Threads"))?.count(), 5);
+    assert!(!first.root.join(".threadmark/config.json").exists());
+    vaults::prepare(&mut first)?;
+    let mut second = create_named_vault(tmp.path(), "Janus 2", true)?;
+    vaults::prepare(&mut second)?;
+    let id = |vault: &VaultSnapshot| -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+        let config: serde_json::Value =
+            serde_json::from_slice(&fs::read(vault.root.join(".threadmark/config.json"))?)?;
+        Ok(config["id"].clone())
+    };
+    assert_ne!(id(&first)?, id(&second)?);
+    assert!(create_named_vault(tmp.path(), "Janus", true).is_err());
     Ok(())
 }

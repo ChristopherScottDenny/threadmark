@@ -621,7 +621,7 @@ fn create_vault(root: &Path) -> Result<VaultSnapshot, String> {
     Ok(vault)
 }
 
-fn create_named_vault(parent: &Path, name: &str) -> Result<VaultSnapshot, String> {
+fn create_named_vault(parent: &Path, name: &str, example: bool) -> Result<VaultSnapshot, String> {
     let name = name.trim();
     if name.is_empty()
         || name.ends_with('.')
@@ -639,7 +639,16 @@ fn create_named_vault(parent: &Path, name: &str) -> Result<VaultSnapshot, String
         }
         _ => e.to_string(),
     })?;
-    create_vault(&root)
+    if !example {
+        return create_vault(&root);
+    }
+    threadmark_core::Vault::init_with_example(&root).map_err(|e| e.to_string())?;
+    let mut vault = read_vault(&root)?;
+    vault.resume_index = vault
+        .files
+        .iter()
+        .position(|file| file.path == "Chapters/01.md");
+    Ok(vault)
 }
 
 fn quick_parent<R: tauri::Runtime>(
@@ -726,6 +735,7 @@ fn close_vault(
 #[tauri::command]
 async fn open_vault<R: tauri::Runtime>(
     create: Option<bool>,
+    example: Option<bool>,
     name: Option<String>,
     recent: Option<PathBuf>,
     locate: Option<PathBuf>,
@@ -755,7 +765,7 @@ async fn open_vault<R: tauri::Runtime>(
         }
         let vault = match folder {
             Some(dir) if create => match name {
-                Some(name) => create_named_vault(dir.path(), &name)?,
+                Some(name) => create_named_vault(dir.path(), &name, example.unwrap_or(false))?,
                 None => create_vault(dir.path())?,
             },
             Some(dir) => read_vault(dir.path())?,

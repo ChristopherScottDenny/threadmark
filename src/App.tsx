@@ -54,7 +54,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'example' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
@@ -469,7 +469,7 @@ export function App() {
   async function openVault(name?: string) {
     const create = !!name
     try {
-      const result = await invoke<VaultSnapshot | null>('open_vault', { create, name })
+      const result = await invoke<VaultSnapshot | null>('open_vault', { create, name, example: modal === 'example' })
       if (result) enterVault(result, create)
     } catch (reason) {
       if (welcome || create || modal === 'vaults') setError(String(reason))
@@ -483,12 +483,12 @@ export function App() {
   function run(action: string) {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
-    if (welcome && !['create', 'open', 'quick-start', 'guide', 'about', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
+    if (welcome && !['create', 'example', 'open', 'quick-start', 'guide', 'about', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
     if (!current && ['diff', 'properties'].includes(action)) return
     if (action === 'typewriter') return setTypewriter(value => !value)
     if (desktop && !current && action === 'focus') return
     if (action === 'focus') return setFocused(value => !value)
-    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'quick-start', 'new-chapter'].includes(action)) setFocused(false)
+    if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'example', 'quick-start', 'new-chapter'].includes(action)) setFocused(false)
     switch (action) {
       case 'back':
       case 'forward': {
@@ -582,7 +582,8 @@ export function App() {
           setNavigation({ entries: [], cursor: -1 })
           setFocused(false)
         })
-      case 'create': return setModal('create')
+      case 'create':
+      case 'example': return setModal(action)
       case 'open':
         return transition(() => openVault())
       case 'split':
@@ -865,16 +866,19 @@ export function App() {
       <VaultManager busy={busy} select={selectRecent} message={error} run={run} close={close}
         rename={name => setVault(v => v && { ...v, name })} />
     </Modal>}
-    {modal === 'create' && <Modal id="create-vault" aria-label="Create vault" onCancel={close}>
-      <h2>Create a vault</h2>
+    {(modal === 'create' || modal === 'example') && <Modal id="create-vault" aria-label={modal === 'example' ? 'Start with an example' : 'Create vault'} onCancel={close}>
+      <h2>{modal === 'example' ? 'Start with an example' : 'Create a vault'}</h2>
+      {modal === 'example' && <p>Explore <em>The Dead Man’s Key</em>, a five-chapter mystery with a linked Story Bible and five plot threads.</p>}
       <form onSubmit={event => {
         event.preventDefault()
         const name = String(new FormData(event.currentTarget).get('name')).trim()
         if (!name) return
         void transition(() => openVault(name))
       }}>
-        <label>Vault name<input name="name" required autoFocus pattern=".*\S.*" disabled={busy} /></label>
-        <p>Choose a parent folder next. Threadmark will create a new folder with this name and a blank chapter inside.</p>
+        <label>Vault name<input name="name" defaultValue={modal === 'example' ? "The Dead Man's Key" : ''} required autoFocus pattern=".*\S.*" disabled={busy} /></label>
+        <p>{modal === 'example'
+          ? 'Choose a parent folder for your own editable copy. The story opens at chapter one.'
+          : 'Choose a parent folder next. Threadmark will create a new folder with this name and a blank chapter inside.'}</p>
         {error && <p role="alert">{error}</p>}
         <button type="button" disabled={busy} onClick={close}>Cancel</button>
         <button disabled={busy}>Choose parent folder…</button>

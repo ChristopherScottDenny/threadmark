@@ -140,6 +140,8 @@ pub mod index;
 /// Local Git snapshots and prose word-count diffs.
 pub mod git_store;
 
+mod example;
+
 /// A vault is a local directory containing Threadmark story files and metadata.
 ///
 /// Initialize a vault with [`Vault::init`] to create the standard directory structure

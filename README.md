@@ -26,7 +26,10 @@ for available builds or [run Threadmark from source](docs/DEVELOPMENT.md#run-loc
 3. Open the [command palette](docs/WRITING.md#find-a-command) with
    **Cmd+Shift+P** on macOS or **Ctrl+Shift+P** on Windows and Linux.
 
-Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#open-a-project).
+Prefer to explore an existing project? [Try the sample chapter](docs/WRITING.md#open-a-project)
+or choose **Start with an example** in the Vault Manager for an editable
+copy of [*The Dead Man's Key*](examples/README.md), a five-chapter Nolan Voss
+mystery with linked Story Bible entries and five plot threads.
 
 ## Writing with Threadmark
 
