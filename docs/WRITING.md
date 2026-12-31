@@ -422,13 +422,38 @@ Focus mode and printing hide them, and they do not add to the word count.
 
 ## Story Timeline
 
-Open **Story Timeline** below the editor in a vault. Each column is a chapter
+In a vault, use the three panel buttons at the top right to toggle the file
+explorer, Story Timeline, and document properties, from left to right. You can also toggle
+the timeline from the **Story Timeline** icon in the compact left sidebar.
+Each column is a chapter
 in Explorer order, including chapters you haven’t written yet. Select a
 chapter heading to open it.
 
+### Track character and place mentions
+
+Collapse **Plot threads**, **Characters**, or **Places** independently.
+Character and place rows show saved chapter mentions, including aliases,
+using the colors from Properties. A solid circle counts explicit links and a
+hollow circle counts detected names. Hover over a marker for scene counts.
+A character can be mentioned without being present in the scene.
+
+### Customize milestone markers
+
+Choose **Milestone markers** in the timeline toolbar. By default, ● marks
+an introduction, ■ development, ◆ a turning point, ★ a climax, and ○ a
+resolution. Choose a different shape or **None** for any milestone, then
+save. These preferences apply to all vaults on this device. Beats without
+a milestone show only their label.
+
 ### Plot a beat across chapters
 
-1. Choose **+ Thread**, name it *The missing prince*, pick a color, and save.
+1. Choose **+ Thread**, name it *The missing prince*, and choose a theme
+   swatch or **Custom** color. The timeline adjusts marker contrast for
+   the current theme while keeping the saved color unchanged.
+   Use **+ Add beat** for each new beat, choose its chapter and milestone,
+   or use **Link existing beat**. **Edit** opens the same Story Beat window
+   as the manuscript. Save the thread to apply all changes together.
+   You can also save an empty thread.
 2. Choose **＋** in an empty chapter cell on the thread row. Enter *Elena
    finds the letters* as the beat label. Under **Thread memberships**, choose
    **Turning point** for *The missing prince* and save. The beat goes at
@@ -464,7 +489,8 @@ and leaves the beats in your chapters.
   chapter and a moved end goes at the bottom. The prose stays in place.
 - Use **−** and **+** to zoom, **Fit manuscript** to see the whole draft,
   or the percentage to return to 100%. At narrow widths, use **↔** to
-  adjust a range by keyboard. The slider changes the panel height.
+  adjust a range by keyboard. Drag the timeline’s top edge to resize it,
+  or focus the edge and use the Up and Down arrow keys.
 - **Undo timeline edit** reverses the most recent timeline change while
   the saved files still match. Save a Git revision before larger changes.
 - Beats live in chapter comments. Thread memberships live in Markdown files

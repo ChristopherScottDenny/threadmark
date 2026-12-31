@@ -60,6 +60,8 @@ export function App() {
   const [restoring, setRestoring] = useState(desktop)
   const [vault, setVault] = useState<VaultSnapshot | null>(null)
   const welcome = desktop && !vault
+  const [timeline, setTimeline] = useState(false)
+  const toggleTimeline = () => setTimeline(open => !open)
   const [vaultSession, setVaultSession] = useState(0)
   const replace = useCallback((index: number, file: VaultFile) => {
     if (file.path.startsWith('StoryBible/')) setLive({ delay: readDelay() })
@@ -858,7 +860,8 @@ export function App() {
         <VaultManager busy={busy} select={selectRecent} run={run} message={error} />}
     </main> : modal === 'diff' && file.current && index !== null ?
       <DiffReview initialRevision={reviewRevision} editor={file.current} index={index} close={close} /> :
-      <WriterHeader canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
+      <WriterHeader timeline={timeline} toggleTimeline={toggleTimeline}
+        canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
         split={split} canSplit={canSplit} hasVault={!!vault} file={current} files={vault?.files ?? []} select={select} jumpToScene={jumpToScene}
         scene={pane.scene} sceneTitles={pane.sceneTitles} sceneCount={chapter ? sceneCount : 0} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
     {modal === 'vaults' && <Modal id="vault-manager" aria-label="Switch vault" onCancel={close}>
@@ -912,9 +915,10 @@ export function App() {
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
     {!welcome && <>
     <div id="workspace">
-      {desktop && explorerBar.mode === 'icons' && modal !== 'diff' && <Sidebar actions={{
+      {desktop && explorerBar.mode === 'icons' && modal !== 'diff' && <Sidebar timeline={timeline} actions={{
         Chapters: vault ? () => browseFolder('chapters') : undefined,
         'Story Bible': vault ? () => browseFolder('bible') : undefined,
+        'Story Timeline': vault ? toggleTimeline : undefined,
         Search: vault ? () => run('search') : undefined,
         History: vault ? showHistory : undefined,
         Settings: () => run('settings'),
@@ -1028,7 +1032,7 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
-    {vault && !focused && modal !== 'diff' && <StoryTimeline key={vaultSession} files={vault.files} active={current}
+    {vault && !focused && modal !== 'diff' && <StoryTimeline entities={catalog.entities} indexWarning={catalog.warning} nord={nord} dark={dark} expanded={timeline} key={vaultSession} files={vault.files} active={current}
       busy={busy || dirty} open={(entry, beat) => select(entry, undefined, undefined, undefined, beat)}
       create={chapter && !busy ? () => { if (file.current) insertBeat(file.current.view) } : undefined}
       refresh={() => void transition(async () => {

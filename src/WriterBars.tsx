@@ -21,6 +21,8 @@ interface HeaderProps {
   sceneTitles: string[]
   files: VaultFile[]
   select: (file: VaultFile) => void
+  timeline: boolean
+  toggleTimeline(): void
   explorer: boolean
   properties: boolean
   dark: boolean
@@ -72,15 +74,15 @@ function Breadcrumb({ id, label, current, busy, options }: BreadcrumbProps) {
   </>
 }
 
-function SidebarIcon({ right = false }) {
+function PanelIcon({ right = false, bottom = false }) {
   return <svg width="19" height="17" viewBox="0 0 20 18" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
     <rect x="1" y="1" width="18" height="16" rx="3"/>
     <path fill="currentColor" stroke="none" transform={right ? 'translate(20 0) scale(-1 1)' : undefined}
-      d="M7 1H4a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h3Z"/>
+      d={bottom ? "M1 11h18v3a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z" : "M7 1H4a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h3Z"}/>
   </svg>
 }
 
-export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, sceneTitles, explorer, properties, dark, busy, run }: HeaderProps) {
+export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, sceneTitles, timeline, toggleTimeline, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
   const actions = {
@@ -105,10 +107,6 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
 
   return <header id="writer-header" data-tauri-drag-region={macTitlebar ? 'deep' : undefined}>
     <div>
-      {desktop && <button id="toggle-explorer" aria-label="Toggle file explorer" aria-controls="explorer"
-        aria-expanded={explorer} onClick={() => run('explorer')} title={`File explorer (${mod}\\)`}>
-        <SidebarIcon />
-      </button>}
       {hasVault && <>
         <button aria-label="Back" title={`Back (${mod}[)`} disabled={busy || !canBack} onClick={() => run('back')}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M11 2 5 8l6 6"/></svg>
@@ -142,16 +140,24 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
           <path d="M10 1v16" />
         </svg>
       </button>}
-      {file && <button id="toggle-properties" aria-expanded={properties} aria-controls="properties"
-        title="Document properties" aria-label="Toggle document properties" onClick={() => run('properties')}>
-        <SidebarIcon right />
-      </button>}
       <Appearance />
       <button id="more" aria-label="More actions" title="More actions" popoverTarget="actions" disabled={busy}>
         <svg width="20" height="16" fill="currentColor" aria-hidden="true">
           {[3,10,17].map(x => <circle key={x} cx={x} cy="8" r="1.6"/>)}
         </svg>
       </button>
+      {desktop && <button id="toggle-explorer" aria-label="Toggle file explorer" aria-controls="explorer"
+        aria-expanded={explorer} onClick={() => run('explorer')} title={`File explorer (${mod}\\)`}>
+        <PanelIcon />
+      </button>}
+      {hasVault && <button id="toggle-timeline" aria-expanded={timeline} aria-controls="plot"
+        title="Story Timeline" aria-label="Toggle Story Timeline" onClick={toggleTimeline}>
+        <PanelIcon bottom />
+      </button>}
+      {file && <button id="toggle-properties" aria-expanded={properties} aria-controls="properties"
+        title="Document properties" aria-label="Toggle document properties" onClick={() => run('properties')}>
+        <PanelIcon right />
+      </button>}
     </div>
     <div id="actions" ref={menu} popover="auto" role="group" aria-label="Document actions"
       onKeyDown={navigateMenu}>
