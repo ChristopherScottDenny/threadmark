@@ -1067,7 +1067,7 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
-    {vault && !focused && modal !== 'diff' && <StoryTimeline entities={catalog.entities} indexWarning={catalog.warning} nord={nord} dark={dark} expanded={timeline} key={vaultSession} files={vault.files} active={current}
+    {vault && !focused && modal !== 'diff' && <StoryTimeline preferenceKey={vault.preference_key} entities={catalog.entities} indexWarning={catalog.warning} nord={nord} dark={dark} expanded={timeline} key={vaultSession} files={vault.files} active={current}
       busy={busy || dirty} open={(entry, beat) => select(entry, undefined, undefined, undefined, beat)}
       create={chapter && !busy ? () => { if (file.current) insertBeat(file.current.view) } : undefined}
       refresh={() => void transition(async () => {

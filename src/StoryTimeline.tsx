@@ -12,6 +12,7 @@ import { loadMarkers, milestoneSymbol, MilestoneMarkers } from './MilestoneMarke
 import './timeline.css'
 
 type Props = {
+  preferenceKey: string
   entities: EditorEntity[]
   indexWarning: string
   nord: boolean
@@ -459,7 +460,7 @@ export function StoryTimeline(props: Props) {
           {!arcs.length && !!files.length && <p>Create a thread, then use ＋ beside its name to link a beat.</p>}
         </>}
         {props.indexWarning && <p role="status">{props.indexWarning}</p>}
-        <TimelineEntities entities={props.entities} files={files} />
+        <TimelineEntities preferenceKey={props.preferenceKey} entities={props.entities} files={files} />
       </div>
     </div>
     {panel && dialog(panel)}

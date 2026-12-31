@@ -49,7 +49,7 @@ async function mockPlot(page: import('@playwright/test').Page) {
     Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } }, transformCallback: () => 1,
       async invoke(command: string, args: any) {
-        if (command === 'restore_vault') return structuredClone({ name: 'Book', files, resume_index: 0, wpm: 240 })
+        if (command === 'restore_vault') return structuredClone({ preference_key: sessionStorage.getItem('vaultKey') ?? 'first', name: 'Book', files, resume_index: 0, wpm: 240 })
         if (command === 'editor_index') return { entities: JSON.parse(sessionStorage.getItem('mentions') ?? '[]'), skipped: [] }
         if (command === 'plot_files') return structuredClone(threads)
         if (command === 'save_plot') {
@@ -73,6 +73,59 @@ async function mockPlot(page: import('@playwright/test').Page) {
     } })
   })
 }
+
+test('appearance heatmap uses shared chapter totals and restores row colors', async ({ page }) => {
+  await mockPlot(page)
+  await page.goto('/')
+  await page.evaluate(() => {
+    const entities = [0, 1, 2, 3, 5, 6, 9, 10, 11].map(n => ({
+      kind: n % 2 ? 'person' : 'place', name: 'Name' + n, key: 'name' + n, aliases: [], links: [],
+      appearances: Array.from({ length: n + 1 }, (_, ordinal) => ({
+        path: ordinal ? 'Chapters/First.md' : 'Chapters/Last.md',
+        scene: 1, line: 2, text: 'Name' + n, ordinal, linked: ordinal % 2 === 0, excerpt: '',
+      })),
+    }))
+    sessionStorage.setItem('mentions', JSON.stringify(entities))
+  })
+  await page.reload()
+  await page.getByLabel('Toggle Story Timeline').click()
+  const plot = page.locator('#plot')
+  const toggle = plot.getByRole('checkbox', { name: 'Appearance heatmap' })
+  const cell = (n: number) => plot.getByRole('img', { name: 'Name' + n + ' — First' })
+  const color = (n: number) => cell(n).evaluate(el => getComputedStyle(el).backgroundColor)
+  const original = await color(3)
+  await toggle.press('Space')
+  await expect(plot.getByText('Mentions per chapter', { exact: false }).first()).toBeVisible()
+  await expect(cell(0)).toHaveCount(0)
+  await expect(cell(3)).toHaveAccessibleName(/1 linked, 2 detected — Scene 1/)
+  const colors = await Promise.all([1, 3, 6, 10].map(color))
+  expect(new Set(colors).size).toBe(4)
+  expect(await Promise.all([2, 5, 9, 11].map(color))).toEqual(colors)
+  expect(await color(3)).not.toBe(original)
+  const slider = plot.getByRole('slider', { name: 'Heatmap sensitivity' })
+  const auto = plot.getByRole('button', { name: 'Auto', exact: true })
+  const legend = plot.locator('.heat-key b')
+  await expect(auto).toHaveAttribute('aria-pressed', 'true')
+  await expect(legend).toHaveText(['1–2', '3–5', '6–9', '10+'])
+  await slider.press('Home')
+  await expect(legend).toHaveText(['1–10', '11–25', '26–49', '50+'])
+  expect(await color(10)).toBe(colors[0])
+  await slider.press('End')
+  await expect(legend).toHaveText(['1', '2', '3–4', '5+'])
+  expect(await color(5)).toBe(colors[3])
+  await expect(cell(3)).toHaveAccessibleName(/1 linked, 2 detected/)
+  for (const vault of ['second', 'first']) {
+    await page.evaluate(key => sessionStorage.setItem('vaultKey', key), vault)
+    await page.reload()
+    await page.getByLabel('Toggle Story Timeline').click()
+    await toggle.check()
+    await expect(legend.last()).toHaveText(vault === 'second' ? '10+' : '5+')
+  }
+  await auto.click()
+  await expect(legend.last()).toHaveText('10+')
+  await toggle.uncheck()
+  expect(await color(3)).toBe(original)
+})
 
 test('timeline groups saved mentions and follows chapter order', async ({ page }) => {
   await mockPlot(page)

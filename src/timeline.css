@@ -63,7 +63,13 @@
 .mention-heading { background: #8881 }
 #plot .plot-row > button.plot-label { font-weight: 600; padding-left: 14px; background: var(--paper) }
 #plot .plot-row > button.plot-label:hover { text-decoration: underline }
-.mention-key { position: sticky; left: 0; width: fit-content; max-width: 90vw; padding: 8px 14px; opacity: .85 }
+#plot .heat-controls button[aria-pressed=true] { background: #348aca35; font-weight: 600 }
+.heat-controls input[type=range] { width: 110px; margin: 0; cursor: pointer }
+.heat-controls, .mention-key, .mention-key label, .heat-key { display: flex; align-items: center; gap: 5px }
+.heat-key b { padding: 3px 6px; border-radius: 3px }
+.heat-key b, .mentions[data-heatmap=true] .mention-cell { background: color-mix(in srgb, #348aca var(--heat), transparent) }
+.mentions[data-heatmap=true] .mention-cell span { color: inherit }
+.mention-key { flex-wrap: wrap; column-gap: 16px; position: sticky; left: 0; width: fit-content; max-width: 90vw; padding: 8px 14px }
 .mention-row .plot-label i { background: var(--tone); width: 9px; height: 9px; border-radius: 50%; flex: none; margin: 0 8px }
 .mention-row .plot-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .mention-row .plot-label small { text-align: right }
