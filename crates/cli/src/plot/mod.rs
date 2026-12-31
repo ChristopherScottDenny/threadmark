@@ -96,6 +96,7 @@ enum Action {
 
 #[derive(Clone)]
 struct Location {
+    scene: usize,
     path: String,
     range: Range<usize>,
     line: usize,
@@ -236,7 +237,8 @@ fn beat_fields(value: &str) -> ResultCli<Yaml> {
 }
 
 // Restrict edits to top-level HTML blocks. Inline examples, quotes and code are prose.
-fn comments(body: &str) -> Vec<Range<usize>> {
+fn comments(body: &str) -> Vec<(usize, Range<usize>)> {
+    let mut scene = 1;
     use pulldown_cmark::{Event, Parser, Tag};
     let mut depth = 0;
     let mut ranges = Vec::new();
@@ -251,12 +253,13 @@ fn comments(body: &str) -> Vec<Range<usize>> {
                         && !value[..value.len() - 3].contains("-->")
                     {
                         let start = range.start + raw.len() - raw.trim_start().len();
-                        ranges.push(start..start + value.len());
+                        ranges.push((scene, start..start + value.len()));
                     }
                 }
                 depth += 1;
             }
             Event::End(_) => depth -= 1,
+            Event::Rule if depth == 0 => scene += 1,
             _ => {}
         }
     }
@@ -285,12 +288,13 @@ impl Timeline {
             let prefix = text.len() - body.len();
             let mut line = 1;
             let mut last = 0;
-            for range in comments(body) {
+            for (scene, range) in comments(body) {
                 let raw = &body[range.clone()];
                 let start = prefix + range.start;
                 line += text[last..start].bytes().filter(|c| *c == b'\n').count();
                 last = start;
                 let loc = Location {
+                    scene,
                     path: path.clone(),
                     line,
                     range: start..prefix + range.end,
@@ -398,7 +402,7 @@ impl Timeline {
                 "Beat {reference}\t{label}\t{status}\t{path}:{line}{}",
                 end.map(|s| format!(" → {s}")).unwrap_or_default()
             ));
-            beats.push(json!({"id":b.fields.as_mapping_get("id").and_then(Yaml::as_str),"reference":reference,"label":label,"status":status,"details":b.fields.as_mapping_get("details").and_then(Yaml::as_str),"chapter":path,"line":line,"end":end}));
+            beats.push(json!({"id":b.fields.as_mapping_get("id").and_then(Yaml::as_str),"reference":reference,"label":label,"status":status,"details":b.fields.as_mapping_get("details").and_then(Yaml::as_str),"chapter":path,"scene":b.start.scene,"line":line,"end":end}));
         }
         if json {
             report(&json!({"threads":threads,"beats":beats,"errors":self.errors}))?

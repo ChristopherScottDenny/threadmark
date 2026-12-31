@@ -1,6 +1,7 @@
+import { sceneLabel, identifiedScene, sceneId } from './scenes'
 import { parseItems } from './listItems'
 import { caption, priorities, readAnnotation, statuses, writeAnnotation, type AnnotationKind } from './annotations'
-import { closeHistory } from '@milkdown/kit/prose/history'
+import { closeHistory, isHistoryTransaction } from '@milkdown/kit/prose/history'
 import { $node, $prose, $remark } from '@milkdown/kit/utils'
 import { Plugin, TextSelection } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
@@ -38,7 +39,7 @@ function marker(kind: Kind | 'beat-end') {
       if (kind === 'beat-end') {
         el.hidden = true
       } else if (kind === 'scene') {
-        el.textContent = value
+        el.textContent = sceneLabel(value)
       } else {
         const content = document.createElement('span')
         const fields = readAnnotation(kind, value)
@@ -101,7 +102,8 @@ function marker(kind: Kind | 'beat-end') {
 }
 
 export function editBeat(view: EditorView, pos: number, value: string, end = pos, kind: Kind = 'beat') {
-  showMarkerDialog(kind, value, text => {
+  showMarkerDialog(kind, kind === 'scene' ? sceneLabel(value) : value, text => {
+    if (kind === 'scene' && view.dom.dataset.chapter) text = identifiedScene(text, sceneId(value))
     if (view.isDestroyed) return
     const { tr, schema } = view.state
     if (value) tr.setNodeMarkup(pos, undefined, { value: text })
@@ -165,7 +167,7 @@ export function showMarkerDialog(kind: Kind, value: string, save: (text: string)
         return input === displayList(original) ? original : parseItems(input).values
       }
       text = writeAnnotation(kind, value, {
-        ...fields, ...(beat && !value && chapter ? { id: crypto.randomUUID() } : {}), label: text, details: control('details').value, status: control('status').value,
+        ...fields, ...(beat && !fields.id && chapter ? { id: crypto.randomUUID() } : {}), label: text, details: control('details').value, status: control('status').value,
         tags: list('tags', fields.tags),
         ...(beat ? { characters: list('characters', fields.characters), location: control('location').value.trim() }
           : { priority: control('priority').value }),
@@ -202,6 +204,43 @@ const clicks = $prose(() => new Plugin({
       editBeat(view, pos, node.attrs.value, pos, node.type.name.split('_')[0] as Kind)
       return true
     },
+  },
+}))
+
+// Apply identity changes in the same undo step as a structural edit.
+// Ordinary typing and opening a legacy chapter leave the source alone.
+export const sceneIdentity = $prose(() => new Plugin({
+  appendTransaction(transactions, previous, state) {
+    if (!transactions.some(t => t.docChanged) || transactions.some(isHistoryTransaction)) return
+    const { hr, scene_marker } = state.schema.nodes
+    const { doc, tr } = state
+    const starts = [0]
+    let oldCount = 1
+    previous.doc.forEach(node => { if (node.type === hr) oldCount++ })
+    doc.forEach((node, pos) => { if (node.type === hr) starts.push(pos + node.nodeSize) })
+    if (oldCount === starts.length) return
+    if (oldCount > starts.length) {
+      // A deleted divider can leave its header inside the preceding scene.
+      const formerHeaders = new Set<string>()
+      let first = true
+      previous.doc.forEach(node => {
+        if (first && node.type === scene_marker) formerHeaders.add(node.attrs.value)
+        first = node.type === hr
+      })
+      const orphans: number[] = []
+      doc.forEach((node, pos) => {
+        if (node.type === scene_marker && formerHeaders.has(node.attrs.value) && !starts.includes(pos)) orphans.push(pos)
+      })
+      for (const pos of orphans.reverse()) tr.delete(pos, pos + 1)
+    } else {
+      for (const pos of starts.reverse()) {
+        const node = doc.nodeAt(pos)
+        if (node?.type === scene_marker) {
+          if (!sceneId(node.attrs.value)) tr.setNodeMarkup(pos, undefined, { value: identifiedScene(node.attrs.value) })
+        } else tr.insert(pos, scene_marker.create({ value: identifiedScene('') }))
+      }
+    }
+    return tr.docChanged ? tr : undefined
   },
 }))
 

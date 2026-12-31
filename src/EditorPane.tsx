@@ -7,7 +7,7 @@ import { commands, consumeQuery, StoryDialog, type StoryCommand } from './StoryC
 import type { EditorEntity } from './types/vault'
 import { editedProse } from './proseSerialization'
 import { readAnnotation, type Marker, type Annotation } from './annotations'
-import { beats, insertBeat } from './beats'
+import { beats, insertBeat, sceneIdentity } from './beats'
 import { memo, useState, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@milkdown/kit/prose/model'
 import { CrepeBuilder } from '@milkdown/crepe/builder'
@@ -18,7 +18,7 @@ import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { editorViewCtx, parserCtx, serializerCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
 import { hrSchema } from '@milkdown/kit/preset/commonmark'
-import { TextSelection } from '@milkdown/kit/prose/state'
+import { NodeSelection, TextSelection, type Selection } from '@milkdown/kit/prose/state'
 import { manuscript, proseInput, runFormat } from './manuscript'
 
 export interface EditorHandle {
@@ -39,7 +39,7 @@ interface Props {
   initial: string
   createChapter?: () => void
   chapter?: boolean
-  onScene?: (scene: number) => void
+  onScene?: (scene: number, beat?: number) => void
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
   onAnnotations?: (items: Marker[]) => void
   onReady?: () => void
@@ -96,6 +96,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       })
     editor.editor.config(ctx => ctx.set(listenerConfigCtx, { debounce: 500 }))
     editor.editor.use(beats)
+    if (chapter) editor.editor.use(sceneIdentity)
     editor.editor.use(typewriter)
     editor.editor.use(localFind)
     editor.editor.use(proofing(names, fail))
@@ -156,13 +157,26 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
     const changed = () => markdown() !== baseline
     let sceneDoc: Node | undefined
     let positions: number[] = []
+    let boundaries: { pos: number, beat?: number }[] = []
     function sceneStarts() {
       const doc = ref.current?.view.state.doc
       if (doc && doc === sceneDoc) return positions
       sceneDoc = doc
       const starts = [0]
-      if (chapter) ref.current?.view.state.doc.forEach((node, offset) => {
-        if (node.type.name === 'hr') starts.push(offset + node.nodeSize)
+      boundaries = []
+      let activeId: string | undefined
+      if (chapter) doc?.forEach((node, offset) => {
+        if (node.type.name === 'hr') {
+          starts.push(offset + node.nodeSize)
+          boundaries.push({ pos: offset + node.nodeSize })
+          activeId = undefined
+        } else if (node.type.name === 'beat_marker') {
+          boundaries.push({ pos: offset, beat: offset })
+          activeId = (annotations.get(node) ?? readAnnotation('beat', node.attrs.value))?.id
+        } else if (node.type.name === 'beat-end_marker' && node.attrs.value === activeId) {
+          boundaries.push({ pos: offset })
+          activeId = undefined
+        }
       })
       positions = starts
       return starts
@@ -172,27 +186,34 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       if (disposed || !ref.current) return
       if (onAnnotations) {
         const items: Marker[] = []
-        ref.current.view.state.doc.descendants((node, pos) => {
+        let scene = 1
+        ref.current.view.state.doc.forEach((node, pos) => {
+          if (node.type.name === 'hr') scene++
           if (node.type.name !== 'beat_marker' && node.type.name !== 'note_marker') return
           const kind = node.type.name === 'beat_marker' ? 'beat' : 'note'
           const value: string = node.attrs.value
           const fields = annotations.get(node) ?? readAnnotation(kind, value)
           if (fields) {
             annotations.set(node, fields)
-            items.push({ pos, kind, value, fields })
+            items.push({ pos, kind, value, fields, scene })
           }
         })
         onAnnotations(items)
       }
       const doc = ref.current.view.state.doc
       const text = doc.textBetween(0, doc.content.size, ' ', ' ')
-      reportScene(ref.current.view.state.selection.head)
+      reportScene(ref.current.view.state.selection)
       update(text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0, changed(), sceneStarts().length)
     }
-    function reportScene(head: number) {
-      if (chapter && !disposed && ref.current) onScene?.(sceneStarts().filter(pos => pos <= head).length)
+    function reportScene(selection: Selection) {
+      const head = selection instanceof NodeSelection ? selection.from : selection.head
+      if (!chapter || disposed || !ref.current) return
+      const scene = sceneStarts().filter(pos => pos <= head).length
+      let i = boundaries.length - 1
+      while (i >= 0 && boundaries[i].pos > head) i--
+      onScene?.(scene, boundaries[i]?.beat)
     }
-    editor.on(listener => listener.updated(notify).selectionUpdated((_, selection) => reportScene(selection.head)))
+    editor.on(listener => listener.updated(notify).selectionUpdated((_, selection) => reportScene(selection)))
     const ready = editor.create().then(() => {
       if (disposed) return
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))

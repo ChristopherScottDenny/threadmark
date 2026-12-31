@@ -130,7 +130,7 @@ test.describe('vault tools', () => {
             signal('ready')
             return data
           }
-          if (command === 'save_file') return 1
+          if (command === 'save_file') return { body: Reflect.get(args, 'body'), words: 1 }
           if (command === 'save_properties') return { ...file, frontmatter: args.frontmatter }
           if (command === 'preview_revision') return { token: '1', files: [{ path: file.path, change: 'modified' }] }
           return null

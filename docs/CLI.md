@@ -75,6 +75,8 @@ threadmark export my-novel --format docx --output submission.docx
 `outline` lists direct Markdown children of `Chapters/` by position, breaking
 ties in natural filename order. It includes word counts and uses chapter
 titles when present. Add `--scenes` for one-based scene numbers and names.
+JSON includes stable chapter and scene IDs when present. An implicit first
+scene has number 1 even when it has no ID.
 
 `search [VAULT] QUERY` accepts the desktop search language. Quote the entire
 expression as one argument. Narrow results with `--scope Chapters/` or
@@ -117,14 +119,15 @@ because line numbers can change.
   `remove-beat BEAT_ID` removes the comment, its end and all memberships.
   Preview changes with `--dry-run` and use a Git snapshot for recovery.
 - Add `--json` for scripts. List results contain `threads`, `beats` and
-  `errors`. Changes report `id`, `files` and `dry_run`. A preview ID is
+  `errors`. Each beat includes the one-based `scene` containing its start.
+  Changes report `id`, `files` and `dry_run`. A preview ID is
   temporary. No files are written during a preview. Edits can reformat YAML
   in changed fields. The CLI reads saved Markdown without rebuilding SQLite.
 
 ### Validation and proofing
 
 `validate` checks book, chapter and Story Bible metadata, duplicate document
-IDs and conflicting entity corrections. It also reports duplicate plot IDs,
+and scene IDs and conflicting entity corrections. It also reports duplicate plot IDs,
 missing beat references and invalid end markers. A wikilink can introduce a new entity
 before its sheet exists. This is valid. Validation runs without writing the
 cache or changing source files.
@@ -163,7 +166,7 @@ ordinals are zero-based in JSON and one-based in terminal output.
 
 | Command | JSON fields |
 | --- | --- |
-| `outline` | `words`, `chapters[]` with `path`, `title`, nullable `position`, `words` and optional `scenes[]` with `number`, `title` |
+| `outline` | `words`, `chapters[]` with `path`, nullable `id`, `title`, nullable `position`, `words` and optional `scenes[]` with `number`, nullable `id`, `title` |
 | `search` | `files[]` with `path` and `passages[]` containing `ordinal`, `text`, `ranges` and `approximate` range indices, plus top-level `skipped[]` |
 | `validate`, `index rebuild` | Counts for `documents`, `entities`, `links`, plus `document_errors[]` and `conflicts[]` |
 | `lint` | `findings[]` with `path`, `paragraph`, `text`, `start`, `end`, `category`, `rule`, `message`, `replacements` |

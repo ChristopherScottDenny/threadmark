@@ -21,6 +21,10 @@ pub(super) struct Position {
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub(super) enum Change {
+    Append {
+        title: Option<String>,
+        positions: Vec<Position>,
+    },
     Insert {
         frontmatter: String,
         body: String,
@@ -90,16 +94,93 @@ fn write_new(path: &Path, text: &str) -> Result<(), String> {
     Ok(())
 }
 
+// Startup, the palette, triple Enter and Explorer all append through here.
+pub(super) fn append(
+    vault: &mut VaultSnapshot,
+    title: Option<String>,
+    positions: Vec<Position>,
+) -> Result<(), String> {
+    vaults::validate(&vault.root)?;
+    let disk = read_vault(&vault.root)?;
+    let reserved = list(vault)?;
+    let files = disk.files.iter().chain(&vault.files);
+    let mut number = files
+        .clone()
+        .filter(|f| f.path.starts_with("Chapters/"))
+        .filter_map(|f| f.navigation.position)
+        .max()
+        .unwrap_or(0)
+        .max(0);
+    for update in &positions {
+        let candidate = format!("---\n{}\n---\n", update.frontmatter.trim_end());
+        let nav = super::navigation_document(&candidate)
+            .map_err(|e| e.to_string())?
+            .0;
+        number = number.max(nav.position.ok_or("Missing chapter position")?);
+    }
+    // Keep the last chapter's position available even for UUID filenames.
+    for entry in reserved.iter().filter(|entry| entry.record.scene.is_none()) {
+        let removed = read_file(entry.dir.join("chapter.md"), entry.record.path.clone())?;
+        number = number.max(removed.navigation.position.unwrap_or(0));
+    }
+    let name = loop {
+        number = number
+            .checked_add(1)
+            .filter(|n| *n <= 9_007_199_254_740_991)
+            .ok_or("No available chapter position.")?;
+        let stem = format!("chapter-{number:03}");
+        let path = format!("Chapters/{stem}.md");
+        if !files
+            .clone()
+            .any(|f| f.path == path || f.navigation.id.as_deref() == Some(&stem))
+            && !reserved.iter().any(|e| {
+                e.record.scene.is_none()
+                    && (e.record.path == path || e.record.chapter_id.as_deref() == Some(&stem))
+            })
+            && !vault.root.join(&path).exists()
+        {
+            break format!("{stem}.md");
+        }
+    };
+    let title = match title {
+        Some(text) if text.trim().is_empty() => return Err("Enter a chapter title.".into()),
+        Some(text) => serde_json::to_string(text.trim()).map_err(|e| e.to_string())?,
+        None => format!("Chapter {number}"),
+    };
+    let frontmatter = format!(
+        "id: {}\ntitle: {title}\nposition: {number}\nstatus: draft\n",
+        Uuid::new_v4()
+    );
+    insert_named(vault, frontmatter, String::new(), positions, name, disk)
+}
+
 fn insert(
     vault: &mut VaultSnapshot,
     frontmatter: String,
     body: String,
     positions: Vec<Position>,
 ) -> Result<(), String> {
-    vaults::validate(&vault.root)?;
+    let disk = read_vault(&vault.root)?;
+    insert_named(
+        vault,
+        frontmatter,
+        body,
+        positions,
+        format!("chapter-{}.md", Uuid::new_v4()),
+        disk,
+    )
+}
+
+fn insert_named(
+    vault: &mut VaultSnapshot,
+    frontmatter: String,
+    body: String,
+    positions: Vec<Position>,
+    name: String,
+    disk: VaultSnapshot,
+) -> Result<(), String> {
     let dir = vault.root.join("Chapters");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let disk = read_vault(&vault.root)?;
     let newline = if frontmatter.ends_with('\n') {
         ""
     } else {
@@ -118,11 +199,24 @@ fn insert(
         return Err("Invalid chapter or duplicate chapter ID".into());
     }
     threadmark_core::parser::parse_chapter_frontmatter(&text).map_err(|e| e.to_string())?;
-    let name = format!("chapter-{}.md", Uuid::new_v4());
     let path = dir.join(&name);
+    let mut seen = std::collections::HashSet::new();
     for update in &positions {
         verify(vault, update.index)?;
+        if !seen.insert(update.index) {
+            return Err("Duplicate chapter position update".into());
+        }
         let candidate = format!("---\n{}\n---\n", update.frontmatter.trim_end());
+        let updated = super::navigation_document(&candidate)
+            .map_err(|e| e.to_string())?
+            .0;
+        let original = &vault.files[update.index].navigation;
+        if updated.id != original.id
+            || updated.title != original.title
+            || updated.position.is_none()
+        {
+            return Err("Chapter identity or title changed while updating positions".into());
+        }
         threadmark_core::parser::parse_chapter_frontmatter(&candidate)
             .map_err(|e| e.to_string())?;
     }
@@ -251,16 +345,6 @@ fn list(vault: &VaultSnapshot) -> Result<Vec<Removed>, String> {
     Ok(entries)
 }
 
-// The legacy New chapter command also allocates sequential filenames and IDs.
-// Reserve these while a removed chapter may still be restored.
-pub(super) fn reserved(vault: &VaultSnapshot) -> Result<Vec<(String, Option<String>)>, String> {
-    Ok(list(vault)?
-        .into_iter()
-        .filter(|entry| entry.record.scene.is_none())
-        .map(|entry| (entry.record.path, entry.record.chapter_id))
-        .collect())
-}
-
 fn restore(vault: &mut VaultSnapshot, id: &str, body: Option<String>) -> Result<(), String> {
     let entry = list(vault)?
         .into_iter()
@@ -326,6 +410,7 @@ pub(super) async fn manage_manuscript(
 ) -> Result<VaultSnapshot, String> {
     with_vault(&state, move |vault| {
         match change {
+            Change::Append { title, positions } => append(vault, title, positions)?,
             Change::Insert {
                 frontmatter,
                 body,
@@ -414,9 +499,67 @@ mod tests {
     }
 
     #[test]
+    fn append_reserves_trashed_positions_and_quotes_named_titles(
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let mut vault = super::super::create_vault(tmp.path())?;
+        insert(
+            &mut vault,
+            "id: second\nposition: 2\ntitle: Second\n".into(),
+            "Original".into(),
+            vec![],
+        )?;
+        remove(&mut vault, 1, None)?;
+        append(&mut vault, Some("Part: Three #1".into()), vec![])?;
+        let named = &vault.files[1];
+        assert_eq!(named.navigation.title.as_deref(), Some("Part: Three #1"));
+        assert_eq!(named.navigation.position, Some(3));
+        assert!(named.frontmatter.contains("status: draft"));
+        Uuid::parse_str(named.navigation.id.as_deref().ok_or("missing id")?)?;
+        let item = list(&vault)?.remove(0);
+        restore(&mut vault, &item.id, None)?;
+        append(&mut vault, None, vec![])?;
+        let chapters = threadmark_core::manuscript::chapters(tmp.path(), false)?;
+        assert_eq!(
+            chapters
+                .iter()
+                .map(|c| c.title.as_str())
+                .collect::<Vec<_>>(),
+            ["Chapter 1", "Second", "Part: Three #1", "Chapter 4"]
+        );
+        assert_eq!(vault.files[2].body, "Original");
+        Ok(())
+    }
+
+    #[test]
+    fn shifts_cannot_replace_an_existing_chapter_id() -> Result<(), Box<dyn std::error::Error>> {
+        let tmp = tempfile::tempdir()?;
+        let mut vault = super::super::create_vault(tmp.path())?;
+        let original = vault.files[0].original.clone();
+        let update = Position {
+            index: 0,
+            frontmatter: "id: different\ntitle: Chapter 1\nposition: 2\n".into(),
+        };
+        assert!(insert(
+            &mut vault,
+            "id: intro\nposition: 1\n".into(),
+            String::new(),
+            vec![update]
+        )
+        .is_err());
+        let disk = read_vault(tmp.path())?;
+        assert_eq!(disk.files.len(), 1);
+        assert_eq!(disk.files[0].original, original);
+        Ok(())
+    }
+
+    #[test]
     fn insertion_checks_disk_before_shifting() -> Result<(), Box<dyn std::error::Error>> {
         let tmp = tempfile::tempdir()?;
         let mut vault = super::super::create_vault(tmp.path())?;
+        let shifted = vault.files[0]
+            .frontmatter
+            .replace("position: 1", "position: 2");
         let before = |vault: &mut VaultSnapshot| {
             insert(
                 vault,
@@ -424,7 +567,7 @@ mod tests {
                 String::new(),
                 vec![Position {
                     index: 0,
-                    frontmatter: "id: chapter-001\nposition: 2\n".into(),
+                    frontmatter: shifted.clone(),
                 }],
             )
         };

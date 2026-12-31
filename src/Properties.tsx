@@ -80,8 +80,8 @@ export function Properties({ wpm = 240, entities, files, editor, markers, tab, o
       <button onClick={close} aria-label="Close properties">×</button></div>
     <small>{file.path}</small>
     {tab === 'entities' ? results : tab === 'annotations'
-      ? <Annotations editor={editor} markers={markers} files={files} open={open} /> : <>
-    {chapter && <Annotations summary editor={editor} markers={markers} files={files} open={open} />}
+      ? <Annotations editor={editor} path={file.path} markers={markers} files={files} open={open} /> : <>
+    {chapter && <Annotations summary editor={editor} path={file.path} markers={markers} files={files} open={open} />}
     {!canEdit(doc, chapter) ? <p>This YAML structure can’t be edited here. Edit the frontmatter in the Markdown file.</p> : <>
       {field('Title', 'title')}
       {chapter ? <>

@@ -68,7 +68,7 @@ test.beforeEach(async ({ page }) => {
             if (disk !== baseline) throw 'File changed on disk'
             saves.push(args.body)
             disk = baseline = args.body
-            return args.body.trim().split(/\s+/).length
+            return { body: args.body, words: args.body.trim().split(/\s+/).length }
           }
           if (command === 'save_properties') {
             properties.push(args.frontmatter)

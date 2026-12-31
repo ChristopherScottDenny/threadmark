@@ -33,6 +33,25 @@ Keep document changes, selection and undo history inside Crepe. Use the
 editor handle for saves and formatting commands. The Rust backend manages
 vault access and YAML frontmatter.
 
+### Format changes before 1.0
+
+Test the current format and update fixtures and examples when it changes.
+Before 1.0, avoid tests whose only purpose is reading a superseded format.
+Starting with 1.0, review changes against released formats and add
+compatibility or migration tests when changing persisted data.
+
+### Manuscript consistency checks
+
+When adding a shortcut or menu item, follow the same save and refresh path as
+the existing action. Test the saved Markdown and the state after reopening.
+
+| Action | Shared behavior | Regression coverage |
+| --- | --- | --- |
+| Create a chapter from the menu, palette, editor or Explorer | Flush pending edits before computing positions. Use `createChapter` and `manage_manuscript`. Reserve filenames and positions for chapters in Trash. | `tests/ui/explorer.spec.ts`, `src-tauri/src/manuscript.rs` |
+| Rename a chapter or edit scene details | Use `saveDocument` and keep the returned body as the baseline for subsequent edits. Check the title in Properties and Explorer, and check linked characters and places in YAML. | `tests/ui/explorer.spec.ts`, `tests/ui/manuscript.spec.ts`, `src-tauri/src/tests.rs` |
+| Trash or restore a chapter or scene | Use `manage_manuscript`. Check both panes after file indices shift. Keep plot references so restoring the original IDs reconnects them. | `tests/ui/manuscript.spec.ts`, `src-tauri/src/manuscript.rs` |
+| Edit or remove a beat | Preserve IDs across edits. Check thread membership and range ends before panel removal. Timeline edits spanning chapters and threads use the separate `save_plot` transaction. | `tests/ui/plotting.spec.ts`, `tests/ui/manuscript.spec.ts` |
+
 ## Test locally
 
 ```bash

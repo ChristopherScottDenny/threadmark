@@ -19,6 +19,9 @@ interface HeaderProps {
   scene: number
   sceneCount: number
   sceneTitles: string[]
+  beat?: { pos: number, label: string }
+  beats: { pos: number, label: string }[]
+  jumpToBeat: (pos: number) => void
   files: VaultFile[]
   select: (file: VaultFile) => void
   timeline: boolean
@@ -82,7 +85,7 @@ function PanelIcon({ right = false, bottom = false }) {
   </svg>
 }
 
-export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, sceneTitles, timeline, toggleTimeline, explorer, properties, dark, busy, run }: HeaderProps) {
+export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, file, files, select, jumpToScene, scene, sceneCount, sceneTitles, beat, beats, jumpToBeat, timeline, toggleTimeline, explorer, properties, dark, busy, run }: HeaderProps) {
   const menu = useRef<HTMLDivElement>(null)
   const groups = commandGroups({ desktop, hasVault, inFile: !!file, split, canSplit })
   const actions = {
@@ -124,11 +127,18 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
             choose: () => item.path === file.path ? jumpToScene(0) : select(item),
           }))} /> :
         <strong id="document-title" title={file?.path}>{file ? title(file) : desktop ? 'Select a file' : 'Local draft'}</strong>}
-      {(sceneCount > 1 || sceneTitles[0]) && <>
+      {(sceneCount > 0 && sceneTitles.length > 0) && <>
         <span aria-hidden="true">›</span>
         <Breadcrumb id="scene-title" label="Scenes" current={sceneTitles[scene - 1] || `Scene ${scene}`} busy={busy}
           options={() => Array.from({ length: sceneCount }, (_, i) => ({
             key: String(i), label: sceneTitles[i] || `Scene ${i + 1}`, current: scene === i + 1, choose: () => jumpToScene(i),
+          }))} />
+      </>}
+      {beat && <>
+        <span aria-hidden="true">›</span>
+        <Breadcrumb id="beat-title" label="Beats" current={beat.label} busy={busy}
+          options={() => beats.map(item => ({
+            key: String(item.pos), label: item.label, current: item.pos === beat.pos, choose: () => jumpToBeat(item.pos),
           }))} />
       </>}
     </div>

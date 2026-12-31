@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
         if (command === 'save_file') {
           if (args.index !== 0 || args.body.trim() !== 'Saved sunrise') throw 'Save blocked'
           sessionStorage.setItem('savedChapter', args.body)
-          return 2
+          return { body: args.body, words: 2 }
         }
         if (command === 'search_vault') {
           const r = args.request

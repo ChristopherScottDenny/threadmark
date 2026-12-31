@@ -617,6 +617,37 @@ fn fuzzy_search_marks_only_approximate_ranges_in_saved_and_live_text() {
 }
 
 #[test]
+#[ignore = "manual scene validation timings"]
+fn benchmark_scene_validation() {
+    let dir = TestDir::new();
+    let prose = "The door slammed as she ran down the stairs into the garden.\n\n".repeat(20);
+    for n in 1..=100 {
+        let mut body = format!("---\ntitle: Chapter {n}\nposition: {n}\n---\n\n");
+        for scene in 0..5 {
+            if scene > 0 {
+                body.push_str("---\n\n");
+            }
+            let id = format!("00000000-0000-4000-8000-{:012}", n * 5 + scene);
+            body.push_str(&format!(
+                "<!-- scene: Title: Arrival | ID: {id} -->\n\n{prose}"
+            ));
+        }
+        write(&dir.0, &format!("Chapters/{n}.md"), &body);
+    }
+    let start = std::time::Instant::now();
+    for _ in 0..10 {
+        let report = index::validate(&dir.0).unwrap();
+        assert!(
+            report.document_errors.is_empty(),
+            "{:?}",
+            report.document_errors
+        );
+        assert_eq!(report.documents, 100);
+    }
+    eprintln!("500 scenes validation: {:?}", start.elapsed() / 10);
+}
+
+#[test]
 #[ignore = "manual search timings"]
 fn benchmark_vault_search() {
     use std::time::Instant;

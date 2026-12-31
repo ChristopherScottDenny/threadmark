@@ -1,3 +1,4 @@
+import { identifyScenes, splitScenes } from './scenes'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { parseDocument, stringify } from 'yaml'
 import { readAnnotation, writeAnnotation } from './annotations'
@@ -65,26 +66,39 @@ function putBeat(file: VaultFile, beat: Beat | undefined, id: string, next: stri
   return [{ path: file.path, before: file.body, body: file.body.slice(0, beat.from) + raw + file.body.slice(beat.to) }]
 }
 
-type Mark = { from: number, to: number, raw: string, id: string, label: string, end: boolean }
+type Mark = { scene: number, sceneId?: string, sceneName?: string, from: number, to: number, raw: string, id: string, label: string, end: boolean }
 const cache = new WeakMap<VaultFile, Mark[]>()
 function marks(file: VaultFile) {
   const saved = cache.get(file)
   if (saved) return saved
   const list: Mark[] = []
-  if (file.body.includes('<!-- beat')) for (const block of fromMarkdown(file.body).children) {
+  if (!file.body.includes('<!-- beat')) return list
+  const root = fromMarkdown(file.body)
+  const scenes = splitScenes(file.body, root)
+  let scene = 1
+  for (const block of root.children) {
+    if (block.type === 'thematicBreak') scene++
     if (block.type !== 'html') continue
     const from = block.position!.start.offset!, to = block.position!.end.offset!
+    const current = scenes[scene - 1]
+    const location = { from, to, scene, sceneId: current.id,
+      sceneName: scenes.length > 1 || current.label ? current.name : undefined }
     const raw = file.body.slice(from, to)
     const text = raw.replace(/\r\n/g, '\n')
     const end = /^<!-- beat-end: ([\w.-]+) -->$/.exec(text)
-    if (end) list.push({ from, to, raw, id: end[1], label: '', end: true })
+    if (end) list.push({ ...location, raw, id: end[1], label: '', end: true })
     const match = /^<!-- beat:(?: (.+) |(\n[\s\S]+)\n)-->$/.exec(text)
     if (!match) continue
     const fields = readAnnotation('beat', match[2] ?? match[1])
-    if (fields) list.push({ from, to, raw, id: fields.id ?? '', label: fields.label, end: false })
+    if (fields) list.push({ ...location, raw, id: fields.id ?? '', label: fields.label, end: false })
   }
   cache.set(file, list)
   return list
+}
+
+export function hasExternalBeatEnd(files: VaultFile[], path: string, id: string) {
+  return files.some(file => file.path !== path && file.path.startsWith('Chapters/') &&
+    file.body.includes(id) && marks(file).some(mark => mark.end && mark.id === id))
 }
 
 type Anchor = Mark & { chapter: number }
@@ -125,12 +139,11 @@ export function copyChapter(file: VaultFile) {
   const ids = new Map(marks(file).filter(m => !m.end && m.id).map(m => [m.id, crypto.randomUUID()]))
   let body = file.body
   for (const m of [...marks(file)].reverse()) {
-    if (!m.id) continue
-    const id = ids.get(m.id)
+    const id = m.id ? ids.get(m.id) : crypto.randomUUID()
     const raw = m.end ? (id ? '<!-- beat-end: ' + id + ' -->' : '') : identified(m.raw, id!)
     body = body.slice(0, m.from) + raw + body.slice(m.to)
   }
-  return body
+  return identifyScenes(body, true)
 }
 
 // Slice only whole standalone comments. Unchanged anchors retain their exact prose position.

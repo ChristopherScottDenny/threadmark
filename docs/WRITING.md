@@ -224,6 +224,20 @@ command palette. At the end of a paragraph in a chapter, press Enter twice
 for a scene break. Press Enter a third time immediately to replace that
 break with a new chapter file.
 
+Edit the title above the prose or in **Properties**. Both update the same
+chapter title in the explorer and header. Press Enter in the title to return
+to the prose.
+
+Every chapter starts with one scene. Its row stays hidden until you add a
+break or enter scene details. Choose **Edit first scene** from the chapter
+menu to set a title, goal, POV or location without adding a break.
+At the beginning of the first paragraph after a divider, press Backspace to
+merge into the preceding scene. This keeps the preceding scene’s details and
+both scenes’ prose and beats. Undo restores the divider and its details.
+Cut and paste a scene with its header to move it. The first paste after a
+cut keeps the IDs. Copying or pasting again creates new IDs, so the original
+beat keeps its plot thread links.
+
 ## Edit two files at once
 
 To keep a character’s notes beside your draft, open a chapter in a vault
@@ -248,9 +262,11 @@ Use the arrows on either pane title to swap sides or the × to close that pane.
 Use Back and Forward beside the explorer button to revisit files in this vault
 session. The shortcuts are Cmd+[ and Cmd+] on macOS, Ctrl+[ and Ctrl+] elsewhere.
 Click the chapter title beside those buttons to choose a chapter in manuscript
-order. In a chapter with multiple scenes, click the scene number to choose a
-scene. A checkmark shows your current location. Select the checked item to
-jump to its start.
+order. Click the scene name or number to choose a scene. After a beat marker,
+the header also shows the beat label. Use it to jump between beats in this
+scene. The label clears at the next scene or a matching beat end, and changes
+when you reach the next beat. A checkmark shows your current location.
+Select the checked item to jump to its start.
 
 To keep a reference beside your draft, check **Read only** before choosing a
 file. You can also right-click a file in the explorer and choose **Open read-only
@@ -530,7 +546,12 @@ chapter or scene, or select **•••** beside its name, to insert above or
 below, duplicate, rename or delete it. Choose **Edit scene details** to
 name a scene, including the opening scene. Unnamed scenes show their number.
 
-New chapters start as drafts. Duplicating a chapter copies its prose and
+Explorer, the command palette and triple Enter all append a draft after
+the last chapter. Explorer lets you supply a title. The other shortcuts
+assign a numbered title that you can edit above the prose. Appending keeps
+positions reserved for chapters in Trash, so numbering can skip a number.
+
+Duplicating a chapter copies its prose and
 properties into a new file with a separate ID. Renaming changes the title
 in its frontmatter and keeps the filename. Inserting a chapter updates
 positions as needed. Scene copies include their beats and editorial notes.
@@ -542,6 +563,14 @@ Restore the chapter first if both were removed. If you edited the chapter
 after deleting a scene, the scene returns at its former number or at the
 end if there are fewer scenes. Otherwise the original chapter body returns.
 Trash and recovery copies stay in this vault and are excluded from Git revisions.
+Plot threads retain their links during deletion. Restoring the original
+chapter or scene reconnects its beats. Use **Missing beat → Review** in the
+timeline to unlink a beat you no longer plan to restore.
+
+Removing an individual beat in **Annotations** also removes its end marker
+in the same chapter, leaving the prose intact. Undo restores both markers.
+For a beat linked to a thread, unlink it in Story Timeline first. For a range
+ending in another chapter, choose **Point only** before removing the beat.
 
 ## Navigate scenes
 

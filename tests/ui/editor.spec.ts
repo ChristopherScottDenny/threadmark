@@ -42,7 +42,7 @@ test('vault totals, cancellation and errors preserve the active workspace', asyn
         if (command === 'save_file') {
           if (args.index === 0) throw 'File changed on disk'
           if (args.index !== 1 || !args.body.includes('Today')) throw 'Wrong file or body'
-          return 6
+          return { body: args.body, words: 6 }
         }
         if (command !== 'open_vault') throw Error(command)
         if (++calls === 1) return null

@@ -1,5 +1,5 @@
 import { expect, test } from './fixture'
-import { copyChapter, indexBeats, position, readThread, updateBeat, writeThread } from '../../src/plotting'
+import { hasExternalBeatEnd, copyChapter, indexBeats, position, readThread, updateBeat, writeThread } from '../../src/plotting'
 
 const file = (body: string, path = 'Chapters/one.md') => ({ body, path, words: 1, frontmatter: '',
   navigation: { id: null, title: null, position: null } })
@@ -13,13 +13,13 @@ test('timeline creation preserves prose and rejects swallowed comments', () => {
 })
 
 test('stable markers survive reindex, duplication and overlapping ranges', () => {
-  const one = file('Start\n\n<!-- beat: Lost | A clue -->\n\n~~~\n<!-- beat: Code -->\n~~~')
+  const one = file('Start\n\n<!-- beat:\nid: lost\nlabel: Lost\ndetails: A clue\n-->\n\n~~~\n<!-- beat: Code -->\n~~~')
   const two = file('Finale', 'Chapters/two.md')
   const { beats } = indexBeats([one, two])
   expect(beats).toHaveLength(1)
   const edits = position([one, two], beats[0], 'lost', 0, 1)
-  const files = edits.map(e => file(e.body, e.path))
-  expect(files[0].body).toContain('A clue')
+  expect(edits.map(edit => edit.path)).toEqual([two.path])
+  const files = [one, file(edits[0].body, two.path)]
   const rebuilt = indexBeats(files)
   expect(rebuilt.beats[0].stop?.chapter).toBe(1)
   expect(indexBeats([...files].reverse()).errors).toHaveLength(1)
@@ -43,7 +43,7 @@ async function mockPlot(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     const files = JSON.parse(sessionStorage.getItem('chapters') ?? 'null') ?? ['First','Middle','Last'].map((title, i) => ({
       path: 'Chapters/' + title + '.md', navigation: { title, position: i, id: title }, words: 1, frontmatter: '',
-      body: title + (i ? '' : '\n\n<!-- beat: Reveal | Discovery -->\n\nAfter')
+      body: title + (i ? '' : '\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter')
     }))
     const threads = JSON.parse(sessionStorage.getItem('arcs') ?? '{}')
     Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
@@ -216,7 +216,7 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   expect(await savedChapter()).toContain('clue')
   await timeline.getByText('Undo timeline edit').click()
   await expect(timeline.getByText('Investigation')).toHaveCount(0)
-  expect(await savedChapter()).toBe('First\n\n<!-- beat: Reveal | Discovery -->\n\nAfter')
+  expect(await savedChapter()).toBe('First\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter')
   for (const name of ['Mystery', 'Romance']) {
     await timeline.getByText('+ Thread').click()
     await form.getByLabel('Thread title').fill(name)
@@ -241,6 +241,7 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await form.getByLabel('Mystery').selectOption('resolution')
   await form.getByLabel('Romance').selectOption('absent')
   await save()
+  expect(await savedChapter()).toContain('id: 7fe52f3b-8cb2-4092-9108-aebd97144652')
   await expect(bars).toHaveCount(1)
   await expect(timeline.getByText('Resolution')).toBeVisible()
   await timeline.getByLabel('Inspect Letters').click()
@@ -328,4 +329,37 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await toggle.click()
   await expect(timeline.getByLabel('Inspect Arrival')).toBeVisible()
   await expect(page.locator('#preview [data-beat]')).toContainText('Arrival')
+})
+
+test('timeline derives beat ownership from scene boundaries independently of thread ranges', () => {
+  const source = file([
+    '<!-- beat:\nid: a\nlabel: Opening\n-->',
+    '> ***',
+    '~~~\n***\n~~~',
+    '<!-- beat:\nid: b\nlabel: Still here\n-->',
+    '***',
+    '<!-- scene: Title: Arrival | ID: station -->',
+    '<!-- beat:\nid: c\nlabel: Next\n-->',
+    '<!-- beat-end: a -->',
+  ].join('\n\n'))
+  const { beats, errors } = indexBeats([source])
+  expect(errors).toEqual([])
+  expect(beats.map(b => b.scene)).toEqual([1, 1, 2])
+  expect(beats[0].stop?.sceneId).toBe('station')
+  expect(beats[2].sceneName).toBe('Arrival')
+  expect(beats[2].sceneId).toBe('station')
+  expect(indexBeats([file('<!-- beat:\nid: solo\nlabel: Solo\n-->')]).beats[0].sceneName).toBeUndefined()
+  const copied = indexBeats([file(copyChapter(source))]).beats
+  expect(copied[2].sceneId).not.toBe('station')
+  expect(copied[2].sceneId).toBe(copied[0].stop?.sceneId)
+  expect(copied[0].stop?.id).toBe(copied[0].id)
+  expect(new Set(copied.map(b => b.id)).size).toBe(3)
+})
+
+test('beat removal detects a range ending in another chapter but ignores examples and local ends', () => {
+  const start = file('Start')
+  const end = file('<!-- beat-end: clue -->', 'Chapters/two.md')
+  const example = file('~~~\n<!-- beat-end: clue -->\n~~~', 'Chapters/example.md')
+  expect(hasExternalBeatEnd([start, end], start.path, 'clue')).toBe(true)
+  expect(hasExternalBeatEnd([start, end, example], end.path, 'clue')).toBe(false)
 })
