@@ -38,7 +38,7 @@ export function scan(block: Node) {
   return links
 }
 
-export function InlineLinks({ editor, entities, files, open, highlights, choose, createSheet, removeAlias, focused }: {
+export function InlineLinks({ editor, entities, files, open, openBeside, highlights, choose, createSheet, removeAlias, focused }: {
   focused: boolean
   removeAlias: (file: VaultFile, alias: string) => void
   createSheet: (target: string) => void
@@ -47,6 +47,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
   editor: RefObject<EditorHandle | null>
   entities: EditorEntity[]
   files: VaultFile[]
+  openBeside: (file: VaultFile) => void
   open: (file: VaultFile) => void
 }) {
   useLayoutEffect(() => {
@@ -120,7 +121,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
               Decoration.inline(start, end, {
                 class: 'wiki-reference wiki-' + kind,
                 'data-reference': String(start),
-                title: focused ? '' : [entity?.name ?? link.target, preview, sheet ? '⌘ / Ctrl + click to open' : 'Click to create a sheet'].filter(Boolean).join('\n'),
+                title: focused ? '' : [entity?.name ?? link.target, preview, sheet ? '⌘ / Ctrl + click to open\n⌘ / Ctrl + Shift + click to open beside' : 'Click to create a sheet'].filter(Boolean).join('\n'),
               }),
               Decoration.inline(end, to, syntax),
             )
@@ -133,21 +134,26 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
     // A caret inside a wikilink reveals its delimiters and moves the caption
     // before click fires. Keep the caption under the pointer through mouseup.
     function keepCaption(event: MouseEvent) {
-      if (!focused && view?.editable && event.button === 0 && !event.shiftKey && locate(event)) {
+      if (!focused && view?.editable && event.button === 0 && (!event.shiftKey || event.ctrlKey || event.metaKey) && locate(event)) {
         event.preventDefault()
       }
     }
     function selectName(event: MouseEvent) {
-      if (!view?.editable || focused || event.shiftKey) return
+      if (!view?.editable || focused) return
       const link = locate(event)
       const span = (event.target as HTMLElement).closest<HTMLElement>('[data-mention]')
       const mention = span && mentions.get(span.dataset.mention!)
       if (!link && !mention) return
       if (event.type === 'click' && (event.ctrlKey || event.metaKey) && link) {
         const sheet = sheetFor(link)
-        if (sheet) open(sheet)
+        if (sheet) {
+          event.preventDefault()
+          if (event.shiftKey) openBeside(sheet)
+          else open(sheet)
+        }
         return
       }
+      if (event.shiftKey) return
       if (!link && event.type === 'click' && !view.state.selection.empty) return
       event.preventDefault()
       const from = link ? link.from + link.offset : mention!.from
@@ -253,7 +259,7 @@ export function InlineLinks({ editor, entities, files, open, highlights, choose,
       view.dom.removeEventListener('click', selectName)
       view.dom.removeEventListener('contextmenu', selectName)
     }
-  }, [editor, entities, files, open, highlights, choose, createSheet, removeAlias, focused])
+  }, [editor, entities, files, open, openBeside, highlights, choose, createSheet, removeAlias, focused])
 
   return null
 }

@@ -154,6 +154,19 @@ test('completes an alias, saves a wikilink and follows a backlink', async ({ pag
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('Ada Lovelace')
 })
 
+test('opens a wikilink beside its source and reuses the other pane', async ({ page }) => {
+  await page.locator('#explorer').getByText('Departure').click()
+  const source = page.locator('main[aria-label="Chapters/b.md"]')
+  const link = source.locator('.wiki-person')
+  await expect(link).toHaveAttribute('title', /Shift .*open beside/)
+  for (let i = 0; i < 2; i++) {
+    await link.click({ modifiers: ['ControlOrMeta', 'Shift'] })
+    await expect(page.locator('main[data-active=true] .ProseMirror')).toHaveText('Mathematician and writer.')
+    await expect(link).toBeVisible()
+    await expect(page.locator('main:visible')).toHaveCount(2)
+  }
+})
+
 test('renders and edits references without exposing delimiters while reading', async ({ page }) => {
   await page.locator('#explorer').getByText('Departure').click()
   const editor = page.locator('#preview .ProseMirror')

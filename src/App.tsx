@@ -428,6 +428,8 @@ export function App() {
     })
   }, [vault, transition, current, rightActive, index, other.index, other.open, pane.open, other.file, file, left.scroll])
 
+  const openBeside = useCallback((entry: VaultFile) => select(entry, undefined, undefined, 'split'), [select])
+
   function jumpToScene(scene: number) {
     file.current?.jumpToScene(scene)
     if (matchMedia('(max-width: 680px)').matches) setVisible(false)
@@ -906,7 +908,7 @@ export function App() {
       <InlineLinks key={`links-${target.index}:${editorVersion}`} editor={target.file}
         createSheet={createSheet} removeAlias={removeAlias} focused={focused}
         highlights={target.analysis.highlights} choose={chooseEntity}
-        entities={catalog.entities} files={vault.files} open={select} />)}
+        entities={catalog.entities} files={vault.files} open={select} openBeside={target === pane ? openBeside : select} />)}
     {!focused && current && vault && <LinkCompletion key={`${index}:${editorVersion}`} editor={file}
       entities={catalog.entities} files={vault.files} open={select} create={createLinkedSheet} />}
     {focused && <Focus key={`focus-${index}:${editorVersion}`} editor={active} mode={highlight} change={setHighlight} exit={() => setFocused(false)} />}
