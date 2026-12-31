@@ -33,7 +33,8 @@ const outlines = new WeakMap<VaultFile, string[]>()
 function savedTitles(file: VaultFile) {
   let labels = outlines.get(file)
   if (!labels) {
-    labels = splitScenes(file.body).map(scene => scene.name)
+    const scenes = splitScenes(file.body)
+    labels = scenes.length === 1 && !scenes[0].label ? [] : scenes.map(scene => scene.name)
     outlines.set(file, labels)
   }
   return labels
@@ -139,7 +140,7 @@ function Tree({ changes, manuscript, sheets, folder: section, vault, active, sel
           <summary aria-label={'Toggle ' + title(chapter)}>{actions(chapter, row(chapter))}</summary>
           {titles.map((value, i) => {
             const label = value || 'Scene ' + (i + 1)
-            return actions(chapter, <button className="scene-row" aria-current={selected && sceneCount > 1 && scene === i + 1 ? 'location' : undefined}
+            return actions(chapter, <button className="scene-row" aria-current={selected && sceneCount > 0 && scene === i + 1 ? 'location' : undefined}
               onClick={() => selected ? jumpToScene(i) : manuscript.open(chapter, i)}><span>{label}</span></button>, label, i)
           })}
           <button className="append-scene" onClick={() => manuscript.manage({ operation: 'add', path: chapter.path })}>+ Add scene</button>
@@ -190,6 +191,10 @@ function Tree({ changes, manuscript, sheets, folder: section, vault, active, sel
       {isChapter && <>
         <button onClick={() => manage('above')}>New {kind} above</button>
         <button onClick={() => manage('below')}>New {kind} below</button>
+        {!isScene && <button onClick={() => {
+          manuscript.manage({ operation: 'rename', path: menu.file.path, scene: 0 })
+          setMenu(undefined)
+        }}>Edit first scene</button>}
         {!isScene && <button onClick={() => manage('add')}>Add scene</button>}
         <button onClick={() => manage('rename')}>{isScene ? 'Edit scene details' : 'Rename chapter'}</button>
         <button onClick={() => manage('duplicate')}>Duplicate {kind}</button>

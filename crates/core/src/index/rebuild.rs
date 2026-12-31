@@ -248,7 +248,18 @@ pub(crate) fn inspect(root: &Path, strict: bool) -> Result<(IndexSnapshot, Vec<D
                     } else if relative.starts_with("StoryBible/") {
                         parser::parse_entity_frontmatter(content)?;
                     }
-                    if let Some(id) = parser::navigation_document(content)?.0.id {
+                    let (navigation, body, _) = parser::navigation_document(content)?;
+                    let scenes =
+                        if relative.starts_with("Chapters/") && body.contains("<!-- scene:") {
+                            crate::manuscript::scenes(body)
+                        } else {
+                            Vec::new()
+                        };
+                    for id in navigation
+                        .id
+                        .into_iter()
+                        .chain(scenes.into_iter().filter_map(|s| s.id))
+                    {
                         if let Some(previous) = ids.insert(id.clone(), relative.clone()) {
                             return Err(ThreadmarkError::Parse(format!(
                                 "duplicate id {id} also in {previous}"

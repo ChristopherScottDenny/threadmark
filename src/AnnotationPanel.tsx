@@ -1,7 +1,9 @@
+import { invoke } from '@tauri-apps/api/core'
+import { hasExternalBeatEnd, readThread, type Threads } from './plotting'
 import { useMemo, useState, type RefObject } from 'react'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { NodeSelection } from '@milkdown/kit/prose/state'
-import { caption, statuses, writeAnnotation, type AnnotationKind, type Marker } from './annotations'
+import { caption, readAnnotation, statuses, writeAnnotation, type AnnotationKind, type Marker } from './annotations'
 import { editBeat, insertBeat } from './beats'
 import type { EditorHandle } from './EditorPane'
 import type { VaultFile } from './types/vault'
@@ -10,18 +12,20 @@ import { nameKey, sheetNames } from './storySheets'
 interface Props {
   markers: Marker[]
   editor: RefObject<EditorHandle | null>
+  path: string
   files: VaultFile[]
   open: (file: VaultFile) => void
   summary?: boolean
 }
 
-export function Annotations({ markers, editor, files, open, summary }: Props) {
+export function Annotations({ markers, editor, path, files, open, summary }: Props) {
+  const [issue, setIssue] = useState('')
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const sheets = useMemo(() => summary ? [] : files.filter(file => file.path.startsWith('StoryBible/'))
     .map(file => ({ file, names: sheetNames(file).map(nameKey) })), [files, summary])
 
-  function access(marker: Marker, action: 'jump' | 'edit' | 'remove' | 'status', status?: string) {
+  async function access(marker: Marker, action: 'jump' | 'edit' | 'remove' | 'status', status?: string) {
     const { pos, kind, value, fields } = marker
     const view = editor.current?.view
     const node = view?.state.doc.nodeAt(pos)
@@ -29,12 +33,40 @@ export function Annotations({ markers, editor, files, open, summary }: Props) {
     const { tr, doc } = view.state
     if (action === 'edit') return editBeat(view, pos, value, pos, kind)
     if (action === 'status' && status) {
-      const next = writeAnnotation(kind, value, { ...fields, status })
+      const id = kind === 'beat' && !fields.id ? crypto.randomUUID() : fields.id
+      const next = writeAnnotation(kind, value, { ...fields, status, id })
       view.dispatch(closeHistory(tr).setNodeMarkup(pos, undefined, { value: next }))
       return
     }
-    if (action === 'remove') closeHistory(tr).delete(pos, pos + 1)
-    else tr.setSelection(NodeSelection.create(doc, pos))
+    if (action === 'remove') {
+      setIssue('')
+      if (kind === 'beat' && fields.id) {
+        const id = fields.id
+        if (hasExternalBeatEnd(files, path, id)) {
+          return setIssue('This beat ends in another chapter. Set its end to Point only in Story Timeline before removing it.')
+        }
+        try {
+          const threads = await invoke<Threads>('plot_files')
+          const linked = Object.values(threads ?? {}).map(readThread).filter(t => t.beats.some(b => b.id === id))
+          if (linked.length) return setIssue('Unlink this beat from ' + linked.map(t => t.title).join(', ') + ' in Story Timeline first.')
+        } catch (error) {
+          return setIssue('Could not check plot links. ' + String(error))
+        }
+        if (view.isDestroyed || editor.current?.view !== view || view.state.doc !== doc) return
+        // Keep paired markers in one undo step, without deleting the intervening prose.
+        const ends: number[] = []
+        let starts = 0
+        doc.forEach((block, offset) => {
+          if (block.type.name === 'beat-end_marker' && block.attrs.value === id) ends.push(offset)
+          if (block.type.name === 'beat_marker' && readAnnotation('beat', block.attrs.value)?.id === id) starts++
+        })
+        if (starts !== 1 || ends.length > 1 || ends.some(end => end < pos)) {
+          return setIssue('Check duplicate or reversed beat markers in Markdown before removing this beat.')
+        }
+        if (ends.length) tr.delete(ends[0], ends[0] + 1)
+      }
+      closeHistory(tr).delete(pos, pos + 1)
+    } else tr.setSelection(NodeSelection.create(doc, pos))
     view.dispatch(tr.scrollIntoView())
     view.focus()
   }
@@ -85,7 +117,7 @@ export function Annotations({ markers, editor, files, open, summary }: Props) {
         </li>
       })}
     </ol>
-    if (summary) return <details className="beat-list"><summary>Beats ({all.length})</summary>{list}{add}</details>
+    if (summary) return <details className="beat-list"><summary>Beats ({all.length})</summary>{issue && <p role="alert">{issue}</p>}{list}{add}</details>
     if (filter !== 'all' && filter !== kind && !statuses[kind].includes(filter)) return null
     return <section className="beat-list">
       <h3>{caption(kind)}s <small>{kind === 'beat' ? `${done} / ${total} written` : `${total - done} unresolved`}</small></h3>
@@ -105,6 +137,7 @@ export function Annotations({ markers, editor, files, open, summary }: Props) {
         {statuses[kind].map(status => <option key={status} value={status}>{caption(status)}</option>)}
       </optgroup>)}
     </select>
+    {issue && <p role="alert">{issue}</p>}
     {group('beat')}
     {group('note')}
   </section>

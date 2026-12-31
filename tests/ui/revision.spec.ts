@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
         ] }
         if (command === 'save_file' && args.body.trim() === 'New opening') {
           saved = true
-          return 2
+          return { body: args.body, words: 2 }
         }
         if (command === 'revision_status') return saved && !committed ? [{ path: 'Chapters/a.md', change: 'Edited' }] : []
         if (command === 'preview_revision') {

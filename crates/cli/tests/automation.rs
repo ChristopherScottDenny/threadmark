@@ -23,7 +23,7 @@ fn json(v: &TestVault, args: &[&str], code: i32) -> Value {
 }
 fn novel() -> TestVault {
     let v = TestVault::new();
-    fs::write(v.0.join("Chapters/open.md"),"---\ntitle: Opening\nposition: 1\npov: Ada\n---\nAda ran home.\n\n> ---\n\n***\n\n<!-- scene: POV: Ada | Title: Arrival -->\n\nShe slept.").unwrap();
+    fs::write(v.0.join("Chapters/open.md"),"---\nid: opening\ntitle: Opening\nposition: 1\npov: Ada\n---\nAda ran home.\n\n> ---\n\n***\n\n<!-- scene: POV: Ada | Title: Arrival | ID: station -->\n\nShe slept.").unwrap();
     fs::write(v.0.join("Chapters/10.md"), "The end.").unwrap();
     fs::write(v.0.join("Chapters/2.md"), "Night fell.").unwrap();
     v
@@ -33,6 +33,9 @@ fn outline_and_search_follow_saved_changes() {
     let v = novel();
     let o = json(&v, &["outline", "--scenes"], 0);
     assert_eq!(o["chapters"][0]["title"], "Opening");
+    assert_eq!(o["chapters"][0]["id"], "opening");
+    assert!(o["chapters"][0]["scenes"][0]["id"].is_null());
+    assert_eq!(o["chapters"][0]["scenes"][1]["id"], "station");
     assert_eq!(o["chapters"][1]["title"], "2");
     assert_eq!(o["chapters"][0]["scenes"][1]["title"], "Arrival");
     assert!(run(&v, &["outline", "..", "--scenes"], 0).contains("Arrival"));
@@ -256,6 +259,7 @@ fn plot_shared_beats_round_trip() {
         0,
     );
     let b = beat["id"].as_str().unwrap();
+    assert_eq!(json(&v, &["plot"], 0)["beats"][0]["scene"], 2);
     assert!(fs::read_to_string(&opening).unwrap().starts_with(&before));
     json(&v, &["plot", "link", u, b, "--milestone", "climax"], 0);
     json(
@@ -305,13 +309,15 @@ fn plot_shared_beats_round_trip() {
     assert_eq!(result["threads"][0]["beats"], serde_json::json!([]));
 }
 #[test]
-fn plot_legacy_and_invalid_references() {
+fn plot_link_preserves_identity_and_rejects_invalid_ranges() {
     let v = novel();
     let path = v.0.join("Chapters/open.md");
-    let prose="---\r\ntitle: Opening\r\nposition: 1\r\n---\r\n~~~\r\n<!-- beat: Code -->\r\n~~~\r\n\r\n<!-- beat: Legacy | Notes -->\r\n";
-    fs::write(&path, prose).unwrap();
+    let beat_id = "7fe52f3b-8cb2-4092-9108-aebd97144652";
+    let prose = format!("---\r\ntitle: Opening\r\nposition: 1\r\n---\r\n~~~\r\n<!-- beat: Code -->\r\n~~~\r\n\r\n<!-- beat:\r\nid: {beat_id}\r\nlabel: Discovery\r\ndetails: Notes\r\n-->\r\n");
+    fs::write(&path, &prose).unwrap();
     let list = json(&v, &["plot"], 0);
     assert_eq!(list["beats"].as_array().unwrap().len(), 1);
+    assert_eq!(list["beats"][0]["scene"], 1);
     assert_eq!(fs::read_to_string(&path).unwrap(), prose);
     let t = json(&v, &["plot", "new-thread", "Plot"], 0);
     let saved = json(
@@ -325,10 +331,9 @@ fn plot_legacy_and_invalid_references() {
         0,
     );
     let id = saved["id"].as_str().unwrap();
+    assert_eq!(id, beat_id);
     let text = fs::read_to_string(&path).unwrap();
-    assert!(
-        text.contains(id) && text.contains("Notes") && !text.replace("\r\n", "").contains('\n')
-    );
+    assert_eq!(text, prose);
     run(
         &v,
         &["plot", "move", id, "--start", "10.md", "--end", "open.md"],
@@ -393,4 +398,16 @@ fn plot_rejects_hidden_markers_and_unsafe_paths() {
     run(&v, &["plot", "new-beat", "open.md", "Invalid -- marker"], 1);
     assert_eq!(fs::read_to_string(p).unwrap(), "~~~\nexample");
     assert!(!v.0.join("book.yaml").exists());
+}
+
+#[test]
+fn scene_identity_is_unique_and_only_top_level_markers_count() {
+    let v = novel();
+    let path = v.0.join("Chapters/second.md");
+    let example = "    <!-- scene: ID: station -->\n\n~~~\n<!-- scene: ID: station -->\n~~~\n\n> ***\n\n<!-- beat: Still first -->";
+    fs::write(&path, example).unwrap();
+    assert_eq!(json(&v, &["plot"], 0)["beats"][0]["scene"], 1);
+    run(&v, &["validate"], 0);
+    fs::write(&path, "<!-- scene: ID: station -->\n\nOther").unwrap();
+    assert!(run(&v, &["validate"], 3).contains("duplicate id station"));
 }

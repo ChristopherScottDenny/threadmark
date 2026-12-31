@@ -1,7 +1,7 @@
 import { isMap, isSeq, parseDocument } from 'yaml'
 
 export type AnnotationKind = 'beat' | 'note'
-export type Marker = { pos: number, kind: AnnotationKind, value: string, fields: Annotation }
+export type Marker = { scene: number, pos: number, kind: AnnotationKind, value: string, fields: Annotation }
 export const statuses = {
   beat: ['planned', 'in progress', 'written', 'revised', 'dropped'],
   note: ['open', 'in progress', 'resolved'],

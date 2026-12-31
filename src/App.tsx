@@ -1,3 +1,4 @@
+import { canEdit } from './WritingGoal'
 import { ReferencePane } from './ReferencePane'
 import type { Beat } from './plotting'
 import { StoryTimeline } from './StoryTimeline'
@@ -5,7 +6,7 @@ import { insertBeat } from './beats'
 import { readAnnotation } from './annotations'
 import { NodeSelection } from '@milkdown/kit/prose/state'
 import { ExportDialog } from './ExportDialog'
-import { Manuscript, type ManuscriptAction, type Outcome } from './ManuscriptDialog'
+import { createChapter, Manuscript, type ManuscriptAction, type Outcome } from './ManuscriptDialog'
 import { DeleteSheet, SheetTrash } from './SheetTrash'
 import type { SheetKind, SheetReferences } from './types/vault'
 import { chapterCatalog } from './chapterLinks'
@@ -45,6 +46,7 @@ import { FilePicker } from './FilePicker'
 import { AnalysisStatus, ModelSettings } from './Entities'
 import { Properties, type InspectorTab } from './Properties'
 import { readDelay, settingsChanged } from './liveAnalysis'
+import { saveDocument } from './saveDocument'
 import { useFilePane } from './useFilePane'
 import { Palette } from './Palette'
 import { desktop, macTitlebar, useCommands } from './useCommands'
@@ -58,8 +60,8 @@ type Dialog = 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' |
 
 export function App() {
   const [restoring, setRestoring] = useState(desktop)
-  const [vault, setVault] = useState<VaultSnapshot | null>(null)
-  const welcome = desktop && !vault
+  const [savedVault, setVault] = useState<VaultSnapshot | null>(null)
+  const welcome = desktop && !savedVault
   const [timeline, setTimeline] = useState(false)
   const toggleTimeline = () => setTimeline(open => !open)
   const [vaultSession, setVaultSession] = useState(0)
@@ -75,9 +77,17 @@ export function App() {
     window.addEventListener(settingsChanged, refresh)
     return () => window.removeEventListener(settingsChanged, refresh)
   }, [])
-  const sheets = useMemo(() => chapterCatalog(vault?.files ?? []), [vault?.files])
-  const left = useFilePane(vault, replace, live, sheets)
-  const right = useFilePane(vault, replace, live, sheets)
+  const sheets = useMemo(() => chapterCatalog(savedVault?.files ?? []), [savedVault?.files])
+  const left = useFilePane(savedVault, replace, live, sheets)
+  const right = useFilePane(savedVault, replace, live, sheets)
+  // Keep the same file objects in the panes and browser for selection by identity.
+  const vault = useMemo(() => {
+    if (!savedVault || (!left.metadata && !right.metadata)) return savedVault
+    const files = savedVault.files.slice()
+    if (left.index !== null && left.current) files[left.index] = left.current
+    if (right.index !== null && right.current) files[right.index] = right.current
+    return { ...savedVault, files }
+  }, [savedVault, left.index, left.current, left.metadata, right.index, right.current, right.metadata])
   const [rightActive, setRightActive] = useState(false)
   const [swapped, setSwapped] = useState(false)
   const pane = rightActive ? right : left
@@ -184,9 +194,9 @@ export function App() {
   const [autosaving, setAutosaving] = useState(false)
   const busy = locked || autosaving || refreshing.length > 0
   const [externalSignal, setExternalSignal] = useState(0)
-  const catalog = useVaultLinks(vault, externalSignal, vaultSession)
+  const catalog = useVaultLinks(savedVault, externalSignal, vaultSession)
   const [leftPanel, setLeftPanel] = useState<{ seed?: string } | 'history' | null>(null)
-  const revisionStatus = useRevisionStatus(vault, externalSignal, modal === 'revision')
+  const revisionStatus = useRevisionStatus(savedVault, externalSignal, modal === 'revision')
   const historyOpen = leftPanel === 'history'
   function showHistory() {
     setVisible(true)
@@ -272,16 +282,16 @@ export function App() {
     if (changed) saveDraft()
   }, [saveDraft])
   // Navigation locks the editor. Background writes leave the live selection alone.
-  const transition = useCallback(async (next: () => void | Promise<void>, background = false, explicit = false) => {
+  const transition = useCallback(async (next: (saved: VaultFile[]) => void | Promise<void>, background = false, explicit = false) => {
     if (operation.current) return
     operation.current = true
     const setSaving = background ? setAutosaving : setBusy
     flushSync(() => setSaving(true))
     try {
-      await left.save(explicit && !rightActive)
-      await right.save(explicit && rightActive)
+      const first = await left.save(explicit && !rightActive)
+      const second = await right.save(explicit && rightActive)
       setError('')
-      await next()
+      await next([first, second].filter((entry): entry is VaultFile => !!entry))
     } catch (reason) {
       setError(String(reason))
     } finally {
@@ -294,7 +304,7 @@ export function App() {
     if (!current || !dirty || busy || error || modal === 'export' || modal === 'diff') return
     const timer = window.setTimeout(() => {
       const control = document.activeElement
-      const editingProperties = !!metadata && control instanceof HTMLElement && !!control.closest('#properties, #writing-summary')
+      const editingProperties = !!metadata && control instanceof HTMLElement && !!control.closest('#properties, #writing-summary, .chapter-title')
       if (editingProperties) restoreFocus.current = control
       void transition(() => {}, !editingProperties)
     }, 1000)
@@ -399,10 +409,11 @@ export function App() {
     })
   }, [editorVersion, current, file])
 
-  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, mode?: 'split' | 'reference' | 'promote', beat?: Beat) => {
+  const select = useCallback((entry: VaultFile, link?: Backlink | Appearance | SearchHit, historyCursor?: number, mode?: 'split' | 'reference' | 'promote', beat?: Beat, scene?: number) => {
     if (!vault) return
     void transition(async () => {
-      const next = vault.files.indexOf(entry)
+      const next = vault.files.findIndex(file => file.path === entry.path)
+      if (next < 0) throw new Error('This file is no longer in the vault.')
       const switchPane = (mode === 'split' && !!current && next !== index) || next === other.index
       const target = switchPane ? other : pane
       const refreshed = await invoke<VaultFile | null>('refresh_file', { index: next })
@@ -416,6 +427,7 @@ export function App() {
       }
       if (historyCursor !== undefined) setNavigation(previous => ({ ...previous, cursor: historyCursor }))
       if (switchPane) setRightActive(!rightActive)
+      pendingScene.current = scene === undefined ? null : { path: entry.path, scene }
       pendingBeat.current = beat ? { path: entry.path, beat } : null
       if (beat) setEditorVersion(v => v + 1)
       pendingLink.current = link ?? null
@@ -439,6 +451,8 @@ export function App() {
 
   function enterVault(result: VaultSnapshot, resume = true) {
     pendingLink.current = null
+    pendingScene.current = null
+    pendingBeat.current = null
     const next = resume ? result.resume_index : null
     right.open(null)
     setReferencePath(null)
@@ -503,12 +517,8 @@ export function App() {
       }
       case 'new-chapter':
         if (!vault) return setError('Open a vault to create a chapter.')
-        return transition(async () => {
-          const created = await invoke<VaultFile>('create_chapter')
-          setVault(previous => previous && { ...previous, files: [...previous.files, created] })
-          pane.open(vault.files.length, created)
-          if (matchMedia('(max-width: 680px)').matches) setVisible(false)
-        })
+        return runManuscript(saved => createChapter(vault.files.map(file =>
+          saved.find(entry => entry.path === file.path) ?? file)))
       case 'export': return setModal('export')
       case 'book': return vault && setModal('book')
       case 'templates':
@@ -600,7 +610,7 @@ export function App() {
         })
       case 'quick-start':
         return transition(async () => enterVault(await invoke<VaultSnapshot>('quick_start')))
-      case 'files': return transition(vault ? () => { setPickerError(''); setModal('files') } : openVault)
+      case 'files': return transition(vault ? () => { setPickerError(''); setModal('files') } : () => openVault())
       case 'save':
         if (current) return transition(() => {}, false, true)
         if (!desktop) saveDraft()
@@ -697,10 +707,10 @@ export function App() {
     }))
     setRecentFiles(files => files.filter(recent => recent !== path))
   }
-  function runManuscript(work: () => Promise<Outcome>) {
+  function runManuscript(work: (saved: VaultFile[]) => Promise<Outcome>) {
     if (busy) return
-    void transition(async () => {
-      const result = await work()
+    void transition(async saved => {
+      const result = await work(saved)
       const { open, removed, scene } = result
       if (removed !== undefined && vault) {
         removeFromPanes(removed, vault.files[removed].path)
@@ -783,9 +793,7 @@ export function App() {
         if (isSeq(aliases)) aliases.add(discovery)
         else if (!yaml.has('aliases')) yaml.set('aliases', yaml.createNode([discovery]))
         else throw new Error('Check the aliases in sheet properties.')
-        const saved = await invoke<VaultFile>('save_properties', {
-          index, body: null, frontmatter: yaml.toString({ lineWidth: 0 }),
-        })
+        const saved = await saveDocument(index, sheet, null, yaml)
         replace(index, saved)
       }
       if (!insertEntityLinks(targets, title)) {
@@ -809,9 +817,7 @@ export function App() {
     if (position < 0) return setError('This alias has already changed.')
     aliases.delete(position)
     void transition(async () => {
-      const saved = await invoke<VaultFile>('save_properties', {
-        index, body: null, frontmatter: doc.toString({ lineWidth: 0 }),
-      })
+      const saved = await saveDocument(index, sheet, null, doc)
       replace(index, saved)
       close()
     })
@@ -866,6 +872,12 @@ export function App() {
       <WriterHeader timeline={timeline} toggleTimeline={toggleTimeline}
         canBack={navigation.cursor > 0} canForward={navigation.cursor + 1 < navigation.entries.length}
         split={split} canSplit={canSplit} hasVault={!!vault} file={current} files={vault?.files ?? []} select={select} jumpToScene={jumpToScene}
+        beat={pane.beat} beats={pane.beats} jumpToBeat={pos => {
+          const view = file.current?.view
+          if (!view || view.state.doc.nodeAt(pos)?.type.name !== 'beat_marker') return
+          view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, pos)).scrollIntoView())
+          view.focus()
+        }}
         scene={pane.scene} sceneTitles={pane.sceneTitles} sceneCount={chapter ? sceneCount : 0} explorer={visible} properties={properties} dark={dark} busy={busy} run={run} />}
     {modal === 'vaults' && <Modal id="vault-manager" aria-label="Switch vault" onCancel={close}>
       <VaultManager busy={busy} select={selectRecent} message={error} run={run} close={close}
@@ -937,7 +949,7 @@ export function App() {
         },
         open: (entry, scene) => {
           if (entry === current) jumpToScene(scene)
-          else { pendingScene.current = { path: entry.path, scene }; select(entry) }
+          else select(entry, undefined, undefined, undefined, undefined, scene)
         },
       }} sheets={{
         create: kind => {
@@ -1015,6 +1027,23 @@ export function App() {
           </section>}
           {reading && <ReferencePane key={entry?.path} editor={file} version={editorVersion} liveVersion={reading && entry === current && pane.dirty ? editVersion : null} body={entry === current ? undefined : entry?.body} />}
           {!reading && entry && <section id={selected ? 'preview' : undefined} aria-label="Vault file" inert={readOnly || modal === 'diff'}>
+            {isChapter && <div className="chapter-heading">
+              <input className="chapter-title" aria-label="Chapter title" placeholder={title(entry)}
+                readOnly={!canEdit(target.yaml, true)} value={String(target.yaml.get('title') ?? '')}
+                onChange={event => {
+                  const next = target.yaml.clone()
+                  if (event.target.value) next.set('title', event.target.value)
+                  else next.delete('title')
+                  target.setMetadata(next)
+                  setError('')
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault()
+                    target.file.current?.focus()
+                  }
+                }} />
+            </div>}
             <EditorPane onCommand={run} entities={catalog.entities} key={target.reloadVersion} ref={target.file}
               onAnnotations={isChapter ? target.setAnnotations : undefined} onReady={editorReady} createChapter={() => run('new-chapter')}
               chapter={isChapter} initial={entry.body} onScene={target.setScene} onUpdate={target.updateFile} onError={setError} />

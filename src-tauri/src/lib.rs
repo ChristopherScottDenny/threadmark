@@ -180,72 +180,13 @@ async fn refresh_file(
     vault_io(&state, move |state| refresh_selected(state, index)).await
 }
 
-#[tauri::command]
-async fn create_chapter(state: tauri::State<'_, VaultState>) -> Result<VaultFile, String> {
-    vault_io(&state, move |state| {
-        let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
-        append_chapter(guard.as_mut().ok_or("Open a vault first")?)
-    })
-    .await
-}
-
 fn append_chapter(vault: &mut VaultSnapshot) -> Result<VaultFile, String> {
-    let dir = vault.root.join("Chapters");
-    if dir.is_symlink() || vault.root.canonicalize().map_err(|e| e.to_string())? != vault.root {
-        return Err("Cannot create a chapter in a linked folder".into());
-    }
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    // Include chapters added outside the editor without changing open file indices.
-    let disk = read_vault(&vault.root)?;
-    let reserved = manuscript::reserved(vault)?;
-    let files = disk.files.iter().chain(&vault.files);
-    let mut number = files
-        .clone()
-        .filter(|f| f.path.starts_with("Chapters/"))
-        .filter_map(|f| f.navigation.position)
-        .max()
-        .unwrap_or(0)
-        .max(0);
-    loop {
-        number = number
-            .checked_add(1)
-            .ok_or("No chapter positions available")?;
-        let id = format!("chapter-{number:03}");
-        let path = format!("Chapters/{id}.md");
-        if files
-            .clone()
-            .any(|f| f.path == path || f.navigation.id.as_deref() == Some(&id))
-            || reserved
-                .iter()
-                .any(|(p, key)| p == &path || key.as_ref() == Some(&id))
-        {
-            continue;
-        }
-        let disk_path = vault.root.join(&path);
-        let frontmatter =
-            format!("id: {id}\ntitle: Chapter {number}\nposition: {number}\nstatus: draft\n");
-        let original = format!("---\n{frontmatter}---\n");
-        let (navigation, _, words) = navigation_document(&original).map_err(|e| e.to_string())?;
-        let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
-        tmp.write_all(original.as_bytes())
-            .map_err(|e| e.to_string())?;
-        match tmp.persist_noclobber(&disk_path) {
-            Ok(_) => (),
-            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(e.to_string()),
-        }
-        let file = VaultFile {
-            disk_path,
-            original,
-            frontmatter,
-            navigation,
-            path,
-            words,
-            body: String::new(),
-        };
-        vault.files.push(file.clone());
-        return Ok(file);
-    }
+    manuscript::append(vault, None, vec![])?;
+    vault
+        .files
+        .last()
+        .cloned()
+        .ok_or("Missing new chapter".into())
 }
 
 impl VaultFile {
@@ -354,23 +295,33 @@ async fn save_properties(
     .await
 }
 
+#[derive(serde::Serialize)]
+struct SavedProse {
+    body: String,
+    words: usize,
+}
+
 #[tauri::command]
 async fn save_file(
     state: tauri::State<'_, VaultState>,
     index: usize,
     body: String,
-) -> Result<usize, String> {
+) -> Result<SavedProse, String> {
     vault_io(&state, move |state| save_selected(state, index, &body)).await
 }
 
-fn save_selected(state: &VaultState, index: usize, body: &str) -> Result<usize, String> {
-    state
-        .lock()
-        .map_err(|_| "Vault unavailable")?
+fn save_selected(state: &VaultState, index: usize, body: &str) -> Result<SavedProse, String> {
+    let mut guard = state.lock().map_err(|_| "Vault unavailable")?;
+    let file = guard
         .as_mut()
         .and_then(|vault| vault.files.get_mut(index))
-        .ok_or("Select a vault file first")?
-        .save(body)
+        .ok_or("Select a vault file first")?;
+    file.save(body)?;
+    // The on-disk newline convention can differ from editor Markdown.
+    Ok(SavedProse {
+        body: file.body.clone(),
+        words: file.words,
+    })
 }
 
 #[derive(serde::Serialize)]
@@ -906,7 +857,6 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             about::read_notice,
             startup_theme,
             restore_vault,
-            create_chapter,
             plotting::plot_files,
             plotting::save_plot,
             manuscript::manage_manuscript,

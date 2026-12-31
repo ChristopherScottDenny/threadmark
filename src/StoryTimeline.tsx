@@ -151,12 +151,11 @@ export function StoryTimeline(props: Props) {
     const beat = panel.type === 'inspect' ? panel.beat : undefined
     const chapter = panel.type === 'create' ? panel.chapter : panel.beat.chapter
     const threads: ThreadEdit[] = []
-    let id = beat?.id ?? crypto.randomUUID()
+    const id = beat?.id || crypto.randomUUID()
     for (const arc of arcs) {
       const choice = data.get('membership-' + arc.id)
       const previous = arc.beats.find(b => b.id === id)
       if (typeof choice !== 'string' || choice === (previous ? previous.milestone ?? '' : 'absent')) continue
-      id ||= crypto.randomUUID()
       const links = arc.beats.filter(b => b.id !== id)
       if (choice !== 'absent') links.push({ ...previous, id, milestone: choice || undefined })
       const before = source![arc.name]
@@ -215,7 +214,7 @@ export function StoryTimeline(props: Props) {
       <div className="plot-bar" style={{ left: labelWidth + inset + width * beat.chapter, width: width * ((beat.stop?.chapter ?? beat.chapter) - beat.chapter + 1) - 2 * inset,
         borderColor: color, background: 'color-mix(in srgb, ' + color + ' 18%, var(--paper))' }}>
         {!compact && beat.stop && <span title="Resize start" {...handle('start')}>┃</span>}
-        <button {...handle('move')} title={[beat.label, milestone && caption(milestone.replace('-', ' ')), 'Open beat'].filter(Boolean).join(' · ')} onClick={() => props.open(files[beat.chapter], beat)}>
+        <button {...handle('move')} title={[beat.label, beat.sceneName, milestone && caption(milestone.replace('-', ' ')), 'Open beat'].filter(Boolean).join(' · ')} onClick={() => props.open(files[beat.chapter], beat)}>
           {symbol && <b aria-hidden="true" style={{ color }}>{symbol} </b>}{beat.label}</button>
         {!compact && <span title="Resize end" {...handle('end')}>┃</span>}
       </div>

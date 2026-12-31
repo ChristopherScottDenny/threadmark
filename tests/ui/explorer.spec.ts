@@ -75,15 +75,30 @@ test.beforeEach(async ({ page }) => {
           if (sessionStorage.getItem('chosen') === 'missing') throw 'Folder unavailable'
           return sessionStorage.getItem('chosen') ? { name: 'Novel', files, wpm: 180, resume_index: 3 } : null
         }
-        if (command === 'create_chapter') return {
-          path: 'Chapters/chapter-005.md', navigation: { title: 'Chapter 5', position: 5 }, words: 0, body: '',
+        if (command === 'plot_files') return {}
+        if (command === 'manage_manuscript') {
+          const change = Reflect.get(args, 'change')
+          if (change.action !== 'append') throw 'Expected chapter append'
+          const empty = sessionStorage.getItem('empty')
+          const next = empty ? 1 : 6
+          if (!empty && !change.positions.some((p: {index: number, frontmatter: string}) =>
+            p.index === 4 && p.frontmatter.includes('position: 5'))) throw 'Unpositioned chapter skipped'
+          const previous = empty ? [] : files.map((file, index) => index === 4
+            ? { ...file, navigation: { ...file.navigation, position: 5 } } : file)
+          return { name: 'Novel', wpm: 180, files: [...previous, {
+            path: 'Chapters/new.md', navigation: { title: 'Chapter ' + next, position: next }, words: 0, body: '',
+          }] }
         }
         if (command === 'save_file' && args.index === 3 && args.body.includes('<!-- note:')) {
           files[3].body = args.body
-          return 2
+          return { body: args.body, words: 2 }
         }
         if (command === 'save_file' && args.body.trim() === 'Unsaved') throw 'Save blocked'
-        if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') return 1
+        if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') {
+          files[0].body = args.body
+          files[0].words = 1
+          return { body: args.body, words: 1 }
+        }
         if (command === 'save_properties') {
           const yaml = args.frontmatter
           if (sessionStorage.getItem('metadata')) {
@@ -117,10 +132,12 @@ test.beforeEach(async ({ page }) => {
           return args.revision === 'abc1234' ? 'Night breaks fast' : 'Day breaks'
         }
         if (command === 'save_file' && args.index === 0) {
-          if (args.body.trim() !== 'First\n\n---\n\nNew Second\n\n---\n\nThird') throw JSON.stringify(args.body)
-          return 4
+          const ids = [...args.body.matchAll(/<!-- scene: ID: ([a-f0-9-]{36}) -->\n\n/g)]
+          if (new Set(ids.map(match => match[1])).size !== 3) throw 'Missing or duplicate scene IDs'
+          if (args.body.replace(/<!-- scene: ID: [a-f0-9-]{36} -->\n\n/g, '').trim() !== 'First\n\n---\n\nNew Second\n\n---\n\nThird') throw JSON.stringify(args.body)
+          return { body: args.body, words: 4 }
         }
-        if (command === 'save_file' && args.index === 3 && args.body.trim() === 'Day breaks slowly') return 3
+        if (command === 'save_file' && args.index === 3 && args.body.trim() === 'Day breaks slowly') return { body: args.body, words: 3 }
         throw 'Save blocked'
       },
     } })
@@ -366,7 +383,14 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await expect(panel.getByLabel('Title', {exact: true})).toHaveValue('Morning')
   await expect(panel.getByLabel('ID', {exact: true})).toHaveCount(0)
   await expect(panel.getByLabel('Position', {exact: true})).toHaveCount(0)
+  const heading = page.getByRole('textbox', { name: 'Chapter title' })
+  await expect(heading).toHaveValue('Morning')
+  await heading.fill('Dawn')
+  await expect(panel.getByLabel('Title', {exact: true})).toHaveValue('Dawn')
+  await expect(page.locator('.file-row').filter({hasText: 'Dawn'})).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('#document-title')).toHaveText('Chapter 2 · Dawn')
   await panel.getByLabel('Title', {exact: true}).fill('Sunrise')
+  await expect(heading).toHaveValue('Sunrise')
   await panel.getByLabel('Word target').fill('2400')
   await page.locator('#count').click()
   await expect(page.getByRole('progressbar')).toHaveAttribute('max', '2400')
@@ -462,7 +486,7 @@ for (const source of ['palette', 'triple Enter']) {
     } else {
       for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
     }
-    await expect(page.locator('#explorer [aria-current]').filter({ hasText: 'Chapter 5' })).toBeVisible()
+    await expect(page.locator('#explorer [aria-current]').filter({ hasText: 'Chapter 6' })).toBeVisible()
     await expect(editor).toBeFocused()
     await expect(editor).toHaveText('')
     await page.getByText('Finale').click()
@@ -1099,7 +1123,7 @@ test('Story Bible deletion preserves the other editor and supports restore and c
         return { path, navigation: { title: 'Ada' }, words: 2, body: 'A character', frontmatter: 'title: Ada' }
       }
       if (command === 'purge_sheet' && args.id === 'slot') { trashed = false; return }
-      if (command === 'save_file') { Reflect.set(window, 'savedIndex', args.index); return 2 }
+      if (command === 'save_file') { Reflect.set(window, 'savedIndex', args.index); return { body: Reflect.get(args, 'body'), words: 2 } }
       return original(command, args)
     }
   })
@@ -1292,3 +1316,17 @@ for (const format of ['pdf', 'epub']) {
     })
   })
 }
+
+test('chapter title autosaves independently of prose and Enter returns to writing', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  const heading = page.getByRole('textbox', { name: 'Chapter title' })
+  await heading.fill('First Light')
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('Chapters/d.md'))).toContain('title: First Light # note')
+  await expect(heading).toBeFocused()
+  await heading.press('Enter')
+  const prose = page.locator('#preview .ProseMirror')
+  await expect(prose).toBeFocused()
+  await expect(prose).toHaveText('Day breaks')
+})

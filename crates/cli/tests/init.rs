@@ -85,11 +85,19 @@ fn example_chapter_preserves_edits_on_reinitialization() {
     assert!(run(&args).status.success());
     let chapter = root.join("Chapters/chapter-001.md");
     let content = fs::read_to_string(&chapter).unwrap();
-    assert!(content.contains("id: chapter-001"));
+    let ids: std::collections::HashSet<_> = content
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("id: ")
+                .or_else(|| line.strip_prefix("<!-- scene: ID: ")?.strip_suffix(" -->"))
+        })
+        .map(|id| uuid::Uuid::parse_str(id).expect("valid UUID"))
+        .collect();
+    assert_eq!(ids.len(), 5);
     assert!(!content.contains("\nbeats:"));
-    assert!(content.contains("<!-- beat: Establish the setting |"));
-    assert!(content.contains("<!-- beat: The missed calls |"));
-    assert!(content.contains("doors.\n\n---\n\n<!-- beat:"));
+    assert!(content.contains("label: Establish the setting"));
+    assert!(content.contains("label: The missed calls"));
+    assert!(content.contains("doors.\n\n---\n\n<!-- scene: ID:"));
     assert!(!root.join("Scenes").exists());
     fs::write(&chapter, "My edits").unwrap();
     assert!(run(&args).status.success());
@@ -126,6 +134,33 @@ fn bundled_example_is_offline_and_never_replaces_a_draft() -> Result<(), Box<dyn
     assert!(run(&["validate".as_ref(), path.as_os_str()])
         .status
         .success());
+    let chapters = threadmark_core::manuscript::chapters(&path, true)?;
+    assert_eq!(chapters[0].title, "A Valid Signature");
+    let mut ids = std::collections::HashSet::new();
+    for chapter in chapters {
+        assert!(!chapter.title.starts_with("Chapter "));
+        assert!(ids.insert(uuid::Uuid::parse_str(
+            chapter.id.as_deref().ok_or("missing chapter ID")?
+        )?));
+        let scenes = chapter.scenes.ok_or("missing scenes")?;
+        assert_eq!(scenes.len(), 2);
+        for scene in scenes {
+            assert!(!scene.title.contains(" | ID:"));
+            assert!(ids.insert(uuid::Uuid::parse_str(
+                scene.id.as_deref().ok_or("missing scene ID")?
+            )?));
+        }
+    }
+    for folder in ["Characters", "Places", "Items"] {
+        for entry in fs::read_dir(path.join("StoryBible").join(folder))? {
+            let text = fs::read_to_string(entry?.path())?;
+            let (nav, _, _) = threadmark_core::parser::navigation_document(&text)?;
+            assert!(ids.insert(uuid::Uuid::parse_str(
+                nav.id.as_deref().ok_or("missing sheet ID")?
+            )?));
+        }
+    }
+    assert_eq!(ids.len(), 37);
     let chapter = path.join("Chapters/01.md");
     assert!(fs::read_to_string(&chapter)?.contains("The dead rarely asked for help"));
     fs::write(&chapter, "my edits")?;

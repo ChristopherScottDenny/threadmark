@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
           return { path:'StoryBible/Characters/ada.md', navigation:{ title:'Ada Lovelace' }, words:2,
             frontmatter, body:'Mathematician and writer.' }
         }
-        if (command === 'save_file') { Object.assign(window, { saved: Reflect.get(args, 'body') }); return 2 }
+        if (command === 'save_file') { Object.assign(window, { saved: Reflect.get(args, 'body') }); return { body: Reflect.get(args, 'body'), words: 2 } }
         if (command === 'editor_index') return { skipped: [], entities: [
           { name:'Ada Lovelace', kind:'person', key:'ada lovelace', aliases:['Countess'], appearances:[
             { path:'Chapters/a.md', scene:1, line:4, text:'Ada', linked:false, ordinal:0, excerpt:'Ada arrived.' },

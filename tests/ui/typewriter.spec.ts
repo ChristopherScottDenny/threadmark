@@ -68,8 +68,8 @@ test('settings shares theme, focus and typography controls', async ({ page }) =>
   await expect(page.getByLabel('Focus mode highlight')).toHaveValue('paragraph')
 })
 
-test('legacy Nord preferences keep the dark palette', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.themeChoice', 'nord'))
+test('saved Nord dark preference supports switching to light', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('threadmark.themeChoice', 'nord-dark'))
   await page.goto('/')
   await expect(page.locator('body')).toHaveClass(/dark/)
   await page.keyboard.press('Control+Shift+d')

@@ -1,3 +1,4 @@
+import { identifiedScene, sceneId } from './scenes'
 import { readAnnotation, writeAnnotation } from './annotations'
 import { Fragment, Slice, type Node } from '@milkdown/kit/prose/model'
 import { closeHistory, undo, redo } from '@milkdown/kit/prose/history'
@@ -74,21 +75,24 @@ function formatShortcut(event: KeyboardEvent, view: EditorView) {
 // Keep the schema intact for existing documents. Intercept creation before
 // Milkdown's code and LaTeX input rules and clipboard plugin run.
 // Preserve IDs on the first paste after a cut, including between split panes.
-let cutBeatIds = new Set<string>()
+let cutIds = new Set<string>()
 
-function beatIds(content: Fragment) {
+function markerIds(content: Fragment) {
   const ids = new Set<string>()
   content.forEach(node => {
     if (node.type.name === 'beat_marker') {
       const id = readAnnotation('beat', node.attrs.value)?.id
+      if (id) ids.add(id)
+    } else if (node.type.name === 'scene_marker') {
+      const id = sceneId(node.attrs.value)
       if (id) ids.add(id)
     }
   })
   return ids
 }
 
-function copiedBeats(slice: Slice) {
-  const ids = beatIds(slice.content)
+function copiedMarkers(slice: Slice) {
+  const ids = markerIds(slice.content)
   const replacements = new Map([...ids].map(id => [id, crypto.randomUUID()]))
   const nodes: Node[] = []
   slice.content.forEach(node => {
@@ -99,6 +103,8 @@ function copiedBeats(slice: Slice) {
         const id = replacements.get(fields.id ?? '') ?? crypto.randomUUID()
         node = node.type.create({ value: writeAnnotation('beat', value, { ...fields, id }) })
       }
+    } else if (node.type.name === 'scene_marker') {
+      node = node.type.create({ value: identifiedScene(value, crypto.randomUUID()) })
     } else if (node.type.name === 'beat-end_marker') {
       const id = replacements.get(value)
       if (!id) return
@@ -149,19 +155,31 @@ export function proseInput(view: EditorView, parse: (text: string) => Node) {
     // Milkdown parses raw Markdown and VS Code clipboard data after transformPasted.
     handleDOMEvents: {
       cut(editor) {
-        cutBeatIds = beatIds(editor.state.selection.content().content)
+        cutIds = markerIds(editor.state.selection.content().content)
         return false
       },
-      copy() { cutBeatIds.clear(); return false },
+      copy() { cutIds.clear(); return false },
     },
     handlePaste: (editor, event, slice) => {
       const data = event.clipboardData
       if (!data || editor.state.selection.$from.parent.type.spec.code) return false
-      if (data.getData('text/html') && slice.content.content.some(n => n.type.name === 'beat_marker')) {
-        const moving = [...beatIds(slice.content)].some(id => cutBeatIds.has(id))
-        cutBeatIds.clear()
-        const result = moving ? slice : copiedBeats(slice)
-        editor.dispatch(editor.state.tr.replaceSelection(result).setMeta('paste', true).scrollIntoView())
+      if (data.getData('text/html') && slice.content.content.some(n => ['beat_marker', 'scene_marker'].includes(n.type.name))) {
+        const ids = markerIds(slice.content)
+        const existing = cutIds.size ? markerIds(editor.state.doc.content) : new Set<string>()
+        const moving = ids.size > 0 && [...ids].every(id => cutIds.has(id) && !existing.has(id))
+        cutIds.clear()
+        const result = moving ? slice : copiedMarkers(slice)
+        const tr = editor.state.tr.replaceSelection(result)
+        // A selection beginning at a scene header may omit the preceding divider.
+        const header = result.content.firstChild
+        if (editor.dom.dataset.chapter && header?.type === schema.nodes.scene_marker) {
+          let start = -1
+          tr.doc.forEach((node, pos) => { if (node === header) start = pos })
+          if (start > 0 && tr.doc.resolve(start).nodeBefore?.type !== schema.nodes.hr) {
+            tr.insert(start, schema.nodes.hr.create())
+          }
+        }
+        editor.dispatch(tr.setMeta('paste', true).scrollIntoView())
         return true
       }
       const text = data.getData('text/plain')
@@ -185,7 +203,7 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
   const listeners = new AbortController()
   view.dom.spellcheck = false
   // Track the exact document so a later edit cannot replace an existing scene.
-  let scene: { doc: typeof view.state.doc, pos: number } | undefined
+  let scene: { doc: Node, before: Node, pos: number } | undefined
   view.dom.addEventListener('keydown', event => {
     if (event.isComposing || formatShortcut(event, view) || event.metaKey || event.ctrlKey || event.altKey) return
     const { doc, selection, schema, tr } = view.state
@@ -201,17 +219,26 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
       view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 2)).scrollIntoView())
       return
     }
-    if (event.repeat || event.key !== 'Enter' || event.shiftKey || $from.parent.content.size) return
     const pos = $from.before()
-    if (!pos) return
-    const afterBreak = doc.resolve(pos).nodeBefore?.type === schema.nodes.hr
+    if (!pos || (event.key !== 'Backspace' && event.key !== 'Enter')) return
+    const before = doc.resolve(pos).nodeBefore
+    const rule = before?.type === schema.nodes.scene_marker ? pos - before.nodeSize : pos
+    const afterBreak = doc.resolve(rule).nodeBefore?.type === schema.nodes.hr
+    if (singleChapter && afterBreak && event.key === 'Backspace' && !$from.parentOffset && !event.repeat) {
+      // Remove the divider and its hidden header together, keeping both scenes' prose.
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      view.dispatch(closeHistory(tr.delete(rule - 1, pos)).scrollIntoView())
+      return
+    }
+    if (event.repeat || event.key !== 'Enter' || event.shiftKey || $from.parent.content.size) return
     const chapter = afterBreak && previous?.doc === doc && previous.pos === pos
     if (singleChapter && afterBreak) {
       event.preventDefault()
       event.stopImmediatePropagation()
       if (chapter) {
-        // Remove only the provisional scene break from the second Enter.
-        view.dispatch(tr.delete(pos - 1, pos))
+        // Revert the provisional divider and any IDs created by the second Enter.
+        view.dispatch(tr.replaceWith(0, doc.content.size, previous.before.content))
         createChapter?.()
       }
       return
@@ -223,7 +250,7 @@ export function manuscript(view: EditorView, singleChapter = false, createChapte
     tr.replaceWith(start, pos, divider)
     tr.setSelection(TextSelection.create(tr.doc, start + divider.nodeSize + 1))
     view.dispatch(tr.scrollIntoView())
-    if (!chapter) scene = { doc: view.state.doc, pos: start + divider.nodeSize }
+    if (!chapter) scene = { doc: view.state.doc, before: doc, pos: view.state.selection.$from.before() }
   }, { capture: true, signal: listeners.signal })
 
   view.dom.addEventListener('beforeinput', event => {

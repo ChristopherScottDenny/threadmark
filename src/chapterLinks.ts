@@ -49,16 +49,17 @@ function references(value: unknown) {
   return Array.from(value.matchAll(/(?<![\\!])\[\[([^\[\]\n|#]+)(?:[|#][^\[\]\n]*)?\]\]/g), match => match[1])
 }
 
-export function chapterLinks(doc: Node | undefined, yaml: Document, catalog: Catalog) {
+export function chapterLinks(doc: Node | undefined, yaml: Document, catalog: Catalog, sceneFields: string[] = []) {
   const locked = { characters: new Set<string>(), places: new Set<string>() }
   let added: Document | undefined
-  if (!doc || !catalog.size || !canEdit(yaml, true)) return { locked, added }
+  if ((!doc && !sceneFields.length) || !catalog.size || !canEdit(yaml, true)) return { locked, added }
   const required = new Set<Sheet>()
   function include(target: string) {
     const sheet = catalog.get(nameKey(target))
     if (sheet?.field) required.add(sheet)
   }
-  doc.descendants(block => {
+  sceneFields.flatMap(references).forEach(include)
+  doc?.descendants(block => {
     if (!block.isTextblock && !block.isLeaf) return true
     blockTargets(block).forEach(include)
     return false

@@ -11,6 +11,8 @@ use std::{fs, path::Path};
 #[derive(serde::Serialize)]
 /// Saved chapter with optional scene detail.
 pub struct Chapter {
+    /// Stable frontmatter identity, when present.
+    pub id: Option<String>,
     /// Vault-relative path.
     pub path: String,
     /// Frontmatter title or filename stem.
@@ -29,13 +31,15 @@ pub struct Chapter {
 #[derive(serde::Serialize)]
 /// A scene in reading order.
 pub struct Scene {
+    /// Stable scene marker identity, absent for implicit and legacy scenes.
+    pub id: Option<String>,
     /// One-based index within the chapter.
     pub number: usize,
     /// Marker title or a numbered fallback.
     pub title: String,
 }
 
-fn scenes(body: &str) -> Vec<Scene> {
+pub(crate) fn scenes(body: &str) -> Vec<Scene> {
     let mut starts = vec![0];
     let mut depth = 0;
     for (event, range) in Parser::new(body).into_offset_iter() {
@@ -51,20 +55,35 @@ fn scenes(body: &str) -> Vec<Scene> {
         .enumerate()
         .map(|(i, start)| {
             let number = i + 1;
-            let title = body[start..]
-                .trim_start_matches(['\r', '\n', ' ', '\t'])
+            let header = body[start..]
                 .lines()
-                .next()
+                .find(|line| !line.trim_matches([' ', '\t']).is_empty())
                 .and_then(|line| {
-                    line.trim_end()
+                    let marker = line.trim_start_matches(' ');
+                    if line.len() - marker.len() > 3 {
+                        return None; // Indented code, not a scene header.
+                    }
+                    marker
+                        .trim_end()
                         .strip_prefix("<!-- scene: ")?
                         .strip_suffix(" -->")
+                });
+            let id = header
+                .and_then(|fields| fields.rsplit(" | ").next())
+                .and_then(|field| field.strip_prefix("ID: "))
+                .filter(|id| {
+                    !id.is_empty()
+                        && id
+                            .bytes()
+                            .all(|c| c.is_ascii_alphanumeric() || b"_.-".contains(&c))
                 })
+                .map(str::to_owned);
+            let title = header
                 .and_then(|fields| fields.split(" | ").find_map(|f| f.strip_prefix("Title: ")))
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned)
                 .unwrap_or_else(|| format!("Scene {number}"));
-            Scene { number, title }
+            Scene { id, number, title }
         })
         .collect()
 }
@@ -116,6 +135,7 @@ fn read_chapters(
                 .into_owned()
         });
         chapters.push(Chapter {
+            id: nav.id,
             path,
             title,
             words,
