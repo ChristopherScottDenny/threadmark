@@ -15,7 +15,7 @@
 .plot-row { position: relative; height: 34px; border-bottom: 1px solid #8882 }
 .plot-label, .plot-cell { box-sizing: border-box; flex: none; height: 100%; padding: 0 8px }
 .plot-label { width: var(--label-width); background: var(--paper); position: sticky; left: 0; z-index: 1 }
-.plot-label button:first-child { text-align: left; flex: 1 }
+.plot-label button:first-child:not([aria-expanded]), .plot-label .thread-title { text-align: left; flex: 1 }
 .plot-label small { flex: 1; padding-left: 8px }
 .plot-cell { width: var(--chapter-width); align-content: center; border-left: 1px solid #8883 }
 .plot-head { position: sticky; top: 0; z-index: 2; background: var(--paper); font-weight: 600 }

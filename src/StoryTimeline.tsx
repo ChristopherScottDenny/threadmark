@@ -222,6 +222,14 @@ export function StoryTimeline(props: Props) {
     </div>
   }
 
+  function openThread(arc: Arc) {
+    const rows = arc.beats.flatMap(({ id, milestone }) => {
+      const beat = beats.find(b => b.id === id)
+      return beat ? [{ id, milestone, beat, chapter: beat.chapter, label: beat.label, value: markerValue(beat.raw) }] : []
+    })
+    show({ type: 'thread', arc, rows })
+  }
+
   function threadBeats(p: Extract<Panel, { type: 'thread' }>) {
     const { rows } = p
     function add(beat?: Beat) {
@@ -244,9 +252,9 @@ export function StoryTimeline(props: Props) {
           value={row.label} onChange={e => change(row, { label: e.target.value })} />
         <select aria-label="Milestone" value={row.milestone ?? ''} onChange={e => change(row, { milestone: e.target.value || undefined })}>
           <option value="">No milestone</option>
-          {milestones.map(m => <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
+          {[...new Set([...milestones, ...(row.milestone ? [row.milestone] : [])])].map(m => <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
         </select>
-        <button type="button" onClick={() => details(row)}>Edit</button>
+        <button type="button" title="Edit beat details" aria-label={'Edit beat details: ' + (row.label || (i + 1))} onClick={() => details(row)}>✎</button>
         <button type="button" aria-label="Remove from list" onClick={() => show({ ...p, rows: rows.filter(r => r !== row) })}>×</button>
         {row.beat ? <small>{title(files[row.chapter])} · Shared edits apply to the manuscript</small> :
           <select aria-label="Chapter" value={row.chapter} onChange={e => change(row, { chapter: Number(e.target.value) })}>
@@ -282,7 +290,14 @@ export function StoryTimeline(props: Props) {
             const id = arc?.id ?? crypto.randomUUID()
             if (!field('title')) throw Error('Enter a title.')
             const draft = prepareThread(files, p.rows)
-            edit(arc?.name ?? id + '.md', { id, title: field('title'), color: field('color'), beats: arc?.beats ?? draft.beats }, draft.chapters)
+            // Keep unresolved links and custom membership fields when editing a thread.
+            const links = arc?.beats.flatMap(link => {
+              const row = draft.beats.find(b => b.id === link.id)
+              if (row) return [{ ...link, ...row }]
+              return beats.some(b => b.id === link.id) ? [] : [link]
+            }) ?? []
+            links.push(...draft.beats.filter(row => !arc?.beats.some(link => link.id === row.id)))
+            edit(arc?.name ?? id + '.md', { id, title: field('title'), color: field('color'), beats: links }, draft.chapters)
           } else if (p.type === 'link') {
             const beat = beats[Number(field('beat'))]
             if (!p.id && !beat) throw Error('Choose a beat first.')
@@ -327,7 +342,7 @@ export function StoryTimeline(props: Props) {
           <strong>{arc ? 'Edit thread' : 'New plot thread'}</strong>
           <label>Thread title<input name="title" required autoFocus defaultValue={arc?.title} /></label>
           <ThreadColor colors={theme.colors} current={arc?.color} used={arcs.map(a => a.color.toLowerCase())} />
-          {!arc && threadBeats(p)}
+          {threadBeats(p)}
           {arc && <button type="button" onClick={() => {
             if (confirm('Remove ' + arc.title + ' and its thread file? Manuscript beats will remain.')) edit(arc.name, null)
           }}>Remove thread</button>}
@@ -424,8 +439,8 @@ export function StoryTimeline(props: Props) {
             return <div key={arc.id}>
               <div className="plot-row plot-group">
                 <div className="plot-label" style={{ borderLeft: '4px solid ' + color }}>
-                  <button aria-expanded={!closed} onClick={() => fold(closed ? folded.filter(id => id !== arc.id) : [...folded, arc.id])}>{closed ? '▸ ' : '▾ '}{arc.title}</button>
-                  <button aria-label={'Edit ' + arc.title} onClick={() => show({ type: 'thread', arc, rows: [] })}>•••</button>
+                  <button aria-label={(closed ? 'Expand ' : 'Collapse ') + arc.title} aria-expanded={!closed} onClick={() => fold(closed ? folded.filter(id => id !== arc.id) : [...folded, arc.id])}>{closed ? '▸' : '▾'}</button>
+                  <button aria-label={'Edit ' + arc.title} className="thread-title" onClick={() => openThread(arc)}>{arc.title}</button>
                   <button disabled={props.busy} aria-label={'Link beat to ' + arc.title} onClick={() => show({ type: 'link', arc })}>＋</button>
                 </div>
                 {files.map((f, i) => rows.some(b => b.chapter <= i && (b.stop?.chapter ?? b.chapter) >= i)
