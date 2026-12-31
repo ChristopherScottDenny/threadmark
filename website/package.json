@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node ../scripts/frontend-notices.mjs",
+    "build": "node versions.mjs",
     "preview": "astro preview"
   },
   "devDependencies": {

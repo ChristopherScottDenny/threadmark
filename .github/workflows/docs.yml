@@ -2,11 +2,13 @@ name: Documentation
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
+    tags: ['v*.*.*']
     paths:
       - ".github/workflows/docs.yml"
       - "docs/**"
       - "website/**"
+      - "scripts/frontend-notices.mjs"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -28,6 +30,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
@@ -47,6 +51,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build documentation
+        env:
+          DOCS_NEXT_REF: refs/remotes/origin/develop
         run: pnpm docs:build
 
       - name: Upload Pages artifact

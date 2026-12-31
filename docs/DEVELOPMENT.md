@@ -150,7 +150,16 @@ models and artwork separately.
 
 The public documentation site is built with Astro Starlight from the guides in
 `docs/`. Preview it locally with `pnpm docs:dev`; verify a production build
-with `pnpm docs:build`. The GitHub Pages workflow deploys updates from `main`.
+with `pnpm docs:build`. Run `pnpm --filter @threadmark/docs preview` to try the
+version selector at `/threadmark/`. The dev server shows only the working copy.
+
+The Pages build uses the highest stable `vX.Y.Z` tag for each minor series.
+The latest series lives at `/threadmark/`, older ones at paths like
+`/threadmark/v0.4/`, and Next at `/threadmark/next/`. Next uses the working
+copy locally and `origin/develop` in CI. Fetch tags before building locally.
+Without tags, the working copy is the only version. Pushing a release tag
+or changing the docs on `develop` or `main` rebuilds the site. Allow those
+branches and release tags in the GitHub Pages environment deployment rules.
 Enable **Settings → Pages → Build and deployment → GitHub Actions** in the
 repository before the first deployment.
 
