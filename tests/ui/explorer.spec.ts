@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
-      async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, index: number, body: string, revision: string, frontmatter: string }) {
+      async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, example?: boolean, name?: string, index: number, body: string, revision: string, frontmatter: string }) {
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
         if (command === 'export_manuscript') {
@@ -57,6 +57,11 @@ test.beforeEach(async ({ page }) => {
         if (command === 'open_vault') {
           if (sessionStorage.getItem('empty')) return { name: 'Empty', files: [], resume_index: null, wpm: 180 }
           if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', files, resume_index: 4, wpm: 180 }
+          if (args.create && args.example) {
+            sessionStorage.setItem('exampleName', args.name ?? '')
+            if (sessionStorage.getItem('cancelExample')) return null
+            return { name: args.name, files: [{ ...files[0], body: 'The dead rarely asked for help' }], resume_index: 0, wpm: 240 }
+          }
           if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
           if (sessionStorage.getItem('rankTitles')) {
             files[1].navigation.title = 'Mornign'
@@ -496,6 +501,25 @@ test('first run offers both vault actions and creates directly into the editor',
   await expect(page.locator('#preview .ProseMirror')).toBeEditable()
   await expect(page.locator('#welcome')).toBeHidden()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('example vault supports renaming, picker cancellation and retry', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start with an example' }).click()
+  const name = page.getByLabel('Vault name')
+  await expect(name).toHaveValue("The Dead Man's Key")
+  await name.fill('My Janus')
+  await page.evaluate(() => sessionStorage.setItem('cancelExample', 'yes'))
+  const choose = page.getByText('Choose parent folder…')
+  await choose.click()
+  await expect(name).toBeEnabled()
+  await expect(name).toHaveValue('My Janus')
+  await page.evaluate(() => sessionStorage.removeItem('cancelExample'))
+  await choose.click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('The dead rarely asked for help')
+  expect(await page.evaluate(() => sessionStorage.getItem('exampleName'))).toBe('My Janus')
+  await page.keyboard.press('ControlOrMeta+Shift+o')
+  await page.getByRole('button', { name: 'Start with an example' }).click()
+  await expect(name).toHaveValue("The Dead Man's Key")
 })
 
 test('New vault in the command palette opens a blank chapter', async ({ page }) => {

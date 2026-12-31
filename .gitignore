@@ -3,6 +3,8 @@ node_modules/
 dist/
 .astro/
 .threadmark/
+# Only the tracked manuscript belongs here. Vault-local rules can unignore metadata.
+/examples/janus/
 /models/
 .DS_Store
 *.swp

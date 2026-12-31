@@ -13,7 +13,7 @@
   - Save the whole manuscript or selected chapters as one editable Word document, offline. Include current edits from both panes, preserve chapter order and formatting, and keep private notes, beats, frontmatter and Story Bible sheets out of the exported copy.
   - [Compile the manuscript](https://github.com/ChristopherScottDenny/threadmark/issues/165) in Rust and [write DOCX files](https://github.com/ChristopherScottDenny/threadmark/issues/166) without requiring Word or Pandoc. Reuse the manuscript model for later formats.
   - Choose [Standard Manuscript or Reading Copy](https://github.com/ChristopherScottDenny/threadmark/issues/167) in the [desktop export dialog](https://github.com/ChristopherScottDenny/threadmark/issues/168). Use Book Properties for an optional title page, customize scene separators and include running headers and page numbers.
-  - [Validate both presets](https://github.com/ChristopherScottDenny/threadmark/issues/169) in Word and LibreOffice and document the workflow before release.
+  - [Validate both presets](DOCX_VALIDATION.md) in Word and LibreOffice and document the workflow before release.
 - **[v0.5 — Export & Revision](https://github.com/ChristopherScottDenny/threadmark/milestone/5)** includes drag-and-drop scene ordering, project-wide Find & Replace, `%% comments %%`, EPUB and Typst PDF export.
 - **v1.0 — Public Open-Core Release:** Bundled quantized ONNX NER (`ort` + `tokenizers`), GitHub Actions cross-platform installers (`.dmg`, `.msi`, `.AppImage`), and optional paid signed auto-updates / cloud Git sync.
 

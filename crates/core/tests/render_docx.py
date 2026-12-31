@@ -36,22 +36,23 @@ class RenderDocx(unittest.TestCase):
             cover = MODE == "reading"
             self.assertEqual(len(pages), 3 if cover else 2)
             if cover:
-                self.assertEqual(pages[0], "Novel A <story> A & B")
+                self.assertEqual(pages[0], "Last Ferry A <story> A & B")
             first, second = pages[-2:]
             for number, page in enumerate((first, second), 1):
-                self.assertIn(f"A & B / Novel / {number}", page)
-            first = first.replace("A & B / Novel / 1", "").strip()
-            second = second.replace("A & B / Novel / 2", "").strip()
-            self.assertTrue(first.startswith("First & <one> Arrival"), first)
-            self.assertIn("Éva — bold and italic", first)
-            self.assertRegex(first, r"3\.\s*Cedar\s+4\.\s*Fourth\s+•\s*Child")
+                self.assertIn(f"A & B / Last Ferry / {number}", page)
+            first = first.replace("A & B / Last Ferry / 1", "").strip()
+            second = second.replace("A & B / Last Ferry / 2", "").strip()
+            self.assertTrue(first.startswith("Fog & <static> Arrival"), first)
+            self.assertIn("Last sailing — midnight", first)
+            self.assertRegex(first, r"3\.\s*Duck under the chain\.\s+4\.\s*Flash your torch\.\s+•\s*Twice for home")
             self.assertIn("* * *" if cover else "#", first)
             self.assertIn("a < b & c", first)
             self.assertIn("Éva folded the tide chart.", first)
             self.assertIn("¿Dónde está el faro?", first)
             self.assertIn("Follow the gulls, said Mara.", first)
-            self.assertIn("A lamp blinked twice.", first)
-            self.assertEqual(second, "Second Mara waved from the quay. “Bienvenue à bord !”")
+            self.assertIn("a lamp blinked twice.", first)
+            self.assertTrue(second.startswith("The Return Mara waved from the quay. “Bienvenue à bord !”"), second)
+            self.assertIn("Nolan dialed Adrian again.", second)
             self.assertNotIn("private", first)
             links = [
                 annotation.get_object().get("/A", {}).get("/URI")

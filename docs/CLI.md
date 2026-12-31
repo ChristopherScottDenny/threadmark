@@ -35,6 +35,23 @@ threadmark init my-novel
 
 Creates `Chapters/`, `StoryBible/Characters/`, `StoryBible/Places/`, `StoryBible/Items/`, `.threadmark/` and a `.gitignore` entry for the cache. Re-running is safe and preserves existing files.
 
+To explore a complete book offline, initialize a new or empty folder with
+the bundled example *The Dead Man’s Key*.
+
+```bash
+threadmark init janus --with-example --dry-run --json
+threadmark init janus --with-example
+```
+
+The example includes five chapters, five plot threads, Story Bible sheets
+and book metadata. Open the folder in the desktop app to give it a fresh
+vault identity. Choose either `--with-example` or `--with-example-chapter`.
+
+For an existing manuscript, copy the chapters, Story Bible, plot threads and
+`book.yaml` into the destination first. Run `threadmark init` with that folder
+as the path. Leave out `.threadmark/` so a new copy gets its own identity
+when opened in the desktop app.
+
 Add `--with-example-chapter` to create `Chapters/chapter-001.md` if missing.
 See the [writer’s guide](https://christopherscottdenny.github.io/threadmark/writing/)
 for a walkthrough.
@@ -151,7 +168,7 @@ ordinals are zero-based in JSON and one-based in terminal output.
 | `validate`, `index rebuild` | Counts for `documents`, `entities`, `links`, plus `document_errors[]` and `conflicts[]` |
 | `lint` | `findings[]` with `path`, `paragraph`, `text`, `start`, `end`, `category`, `rule`, `message`, `replacements` |
 | `export` | `output`, `format`, `bytes`, `chapters` count and `dry_run` |
-| `init`, `logs` | `path`, plus `dry_run` and `with_example_chapter` for initialization |
+| `init`, `logs` | `path`, plus `dry_run`, `with_example` and `with_example_chapter` for initialization |
 | `goal set`, `goal clear` | `vault`, nullable `chapter` and `dry_run` |
 | `history status`, `history diff` | `files[]` with `path` and `kind`, or `diffs[]` with `path`, `added_words` and `deleted_words` |
 | `history snapshot` | `dry_run` with a preview of `files[]` or the resulting `commit` |

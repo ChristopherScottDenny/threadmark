@@ -96,3 +96,44 @@ fn example_chapter_preserves_edits_on_reinitialization() {
     assert_eq!(fs::read_to_string(chapter).unwrap(), "My edits");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn bundled_example_is_offline_and_never_replaces_a_draft() -> Result<(), Box<dyn std::error::Error>>
+{
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("My Janus");
+    let mut args = vec![
+        "init".as_ref(),
+        path.as_os_str(),
+        "--with-example".as_ref(),
+        "--json".as_ref(),
+        "--dry-run".as_ref(),
+    ];
+    let preview = run(&args);
+    assert!(preview.status.success());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&preview.stdout)?["with_example"],
+        true
+    );
+    assert!(!path.exists());
+    args.pop();
+    assert!(run(&args).status.success());
+    assert!(path.join(".gitignore").is_file());
+    assert!(path.join(".threadmark").is_dir());
+    assert!(!path.join(".threadmark/config.json").exists());
+    assert_eq!(fs::read_dir(path.join("Chapters"))?.count(), 5);
+    assert_eq!(fs::read_dir(path.join("Plot Threads"))?.count(), 5);
+    assert!(run(&["validate".as_ref(), path.as_os_str()])
+        .status
+        .success());
+    let chapter = path.join("Chapters/01.md");
+    assert!(fs::read_to_string(&chapter)?.contains("The dead rarely asked for help"));
+    fs::write(&chapter, "my edits")?;
+    assert!(!run(&args).status.success());
+    args.push("--dry-run".as_ref());
+    assert!(!run(&args).status.success());
+    assert_eq!(fs::read_to_string(chapter)?, "my edits");
+    args.push("--with-example-chapter".as_ref());
+    assert_eq!(run(&args).status.code(), Some(2));
+    Ok(())
+}
