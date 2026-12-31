@@ -1,6 +1,5 @@
 #root:has(> #plot) { grid-template-rows: auto minmax(0,1fr) auto auto }
-#plot { --paper: white; border-top: 1px solid #8885; min-width: 0; font-size: 12px }
-.dark #plot { --paper: #181818 }
+#plot { background: var(--paper); min-width: 0; font-size: 12px }
 #plot button { border: 0; border-radius: 5px; margin: 0; font-size: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 8px }
 #plot button:hover, #plot button[aria-current=true] { background: #5489cf26 }
 #plot button:disabled { opacity: .5; cursor: default }
@@ -8,8 +7,10 @@
 .plot-tools, .plot-row, .plot-label, .plot-bar { display: flex; align-items: center }
 .plot-tools { overflow: auto; padding: 3px 6px; gap: 6px }
 .plot-tools > * { flex-shrink: 0 }
-.plot-tools input { margin-left: auto; width: 85px }
-.plot-scroll { max-height: 48vh; overflow: auto; border-top: 1px solid #8883 }
+.plot-edge { height: 7px; cursor: ns-resize; touch-action: none; user-select: none; background: linear-gradient(#8885, #8885) center / 100% 1px no-repeat }
+.plot-edge:is(:hover, :focus-visible, :active) { background: #5489cf80 }
+.plot-tools strong { padding-inline: 6px }
+.plot-scroll { overflow: auto; border-top: 1px solid #8883 }
 .plot-sheet { min-width: 100% }
 .plot-row { position: relative; height: 34px; border-bottom: 1px solid #8882 }
 .plot-label, .plot-cell { box-sizing: border-box; flex: none; height: 100%; padding: 0 8px }
@@ -44,3 +45,37 @@
 .plot-sheet[data-compact=true] .plot-bar { overflow: hidden; border-width: 1px 0; border-radius: 3px }
 #plot button.plot-create { border-left: 1px solid #8883; color: color-mix(in srgb, currentColor 50%, transparent); border-radius: 0 }
 #plot button.plot-create:is(:hover, :focus-visible) { color: inherit; background: #5489cf26 }
+.plot-dialog:has(.thread-beats) { width: min(560px, 80vw) }
+.plot-dialog:has(.thread-beats) form { width: 100%; float: none; margin: 0; grid-template-columns: minmax(0, 1fr) auto }
+.plot-dialog:has(.thread-beats) form > :not(label) { grid-column: 1 / -1 }
+.thread-beats { display: grid; gap: 10px; max-height: 48vh; overflow: auto; padding: 3px }
+.thread-beat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 135px) auto auto; gap: 6px; border-top: 1px solid #8884; padding-top: 10px }
+.thread-beat small { grid-column: 1 / -1; opacity: .75 }
+.thread-beat select[aria-label=Chapter] { font-size: 11px; padding: 3px }
+.thread-add { display: flex; gap: 8px }
+
+.plot-dialog:has(.thread-colors) form > label:first-of-type { grid-column: 1 / -1 }
+.thread-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 9px }
+#plot .thread-colors button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #8886 }
+#plot .thread-colors button:is([aria-pressed=true], :focus-visible) { outline: 2px solid currentColor; outline-offset: 2px }
+#plot .thread-colors label { display: flex; align-items: center; gap: 5px; margin-left: auto }
+.thread-colors input { width: 36px; height: 26px }
+.mention-heading { background: #8881 }
+#plot .plot-row > button.plot-label { font-weight: 600; padding-left: 14px; background: var(--paper) }
+#plot .plot-row > button.plot-label:hover { text-decoration: underline }
+.mention-key { position: sticky; left: 0; width: fit-content; max-width: 90vw; padding: 8px 14px; opacity: .85 }
+.mention-row .plot-label i { background: var(--tone); width: 9px; height: 9px; border-radius: 50%; flex: none; margin: 0 8px }
+.mention-row .plot-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.mention-row .plot-label small { text-align: right }
+.mention-cell { display: flex; gap: 8px; align-items: center; justify-content: center; overflow: hidden; background: color-mix(in srgb, var(--tone) 12%, transparent); container-type: inline-size }
+.mention-cell span { display: flex; align-items: center; gap: 3px; font-size: 16px; color: color-mix(in srgb, var(--tone) 65%, currentColor) }
+.mention-cell b { font-size: 11px; font-weight: 600 }
+@container (width < 65px) {
+  .mention-cell b { display: none }
+  .mention-cell span { font-size: 11px }
+}
+
+.plot-dialog .marker-settings label { grid-template-columns: 1fr 1fr; align-items: center }
+.marker-settings > div { display: flex; gap: 6px }
+.marker-settings button:first-child { margin-right: auto }
+.plot-bar b { font-size: 14px; font-weight: normal }

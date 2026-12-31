@@ -39,7 +39,7 @@ test('stable markers survive reindex, duplication and overlapping ranges', () =>
   expect(changed).toContain('Synopsis')
 })
 
-test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page }, testInfo) => {
+async function mockPlot(page: import('@playwright/test').Page) {
   await page.addInitScript(() => {
     const files = JSON.parse(sessionStorage.getItem('chapters') ?? 'null') ?? ['First','Middle','Last'].map((title, i) => ({
       path: 'Chapters/' + title + '.md', navigation: { title, position: i, id: title }, words: 1, frontmatter: '',
@@ -50,7 +50,7 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
       metadata: { currentWindow: { label: 'main' } }, transformCallback: () => 1,
       async invoke(command: string, args: any) {
         if (command === 'restore_vault') return structuredClone({ name: 'Book', files, resume_index: 0, wpm: 240 })
-        if (command === 'editor_index') return { entities: [], skipped: [] }
+        if (command === 'editor_index') return { entities: JSON.parse(sessionStorage.getItem('mentions') ?? '[]'), skipped: [] }
         if (command === 'plot_files') return structuredClone(threads)
         if (command === 'save_plot') {
           const { chapters } = args
@@ -72,6 +72,88 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
       },
     } })
   })
+}
+
+test('timeline groups saved mentions and follows chapter order', async ({ page }) => {
+  await mockPlot(page)
+  await page.goto('/')
+  const path = 'Chapters/First.md'
+  const hit = { path, scene: 1, line: 2, text: 'Ellie', ordinal: 0, linked: true, excerpt: 'Ellie' }
+  const person = { kind: 'person', name: 'Elena', key: 'elena', aliases: ['Ellie'],
+    links: [{ path, line: 2, target: 'Elena' }],
+    appearances: [hit, { ...hit, ordinal: 1, linked: false }, { ...hit, text: 'Elena', scene: 2, linked: false }] }
+  const place = { kind: 'place', name: 'Harbor', key: 'harbor', aliases: [], links: [],
+    appearances: [{ ...hit, path: 'Chapters/Last.md', text: 'Harbor' }] }
+  await page.evaluate(entities => {
+    sessionStorage.setItem('mentions', JSON.stringify(entities))
+    localStorage.setItem('threadmark.pill.' + JSON.stringify(['characters', 'Elena']), 'Rose')
+  }, [person, place])
+  await page.reload()
+  const plot = page.locator('#plot')
+  const toggle = page.getByLabel('Toggle Story Timeline')
+  await toggle.click()
+  const row = plot.locator('.mention-row').filter({ hasText: 'Elena' })
+  await expect(row).toHaveAttribute('data-color', 'Rose')
+  await expect(row.locator('.plot-cell').first()).toHaveAccessibleName(
+    'Elena — First — 1 linked, 2 detected — Scene 1 · 1 linked, 1 detected — Scene 2 · 1 detected')
+  await plot.getByRole('button', { name: /Characters/ }).click()
+  await expect(row).toBeHidden()
+  await expect(plot.getByRole('img', { name: /Harbor — Last/ })).toBeVisible()
+  await plot.getByRole('button', { name: /Characters/ }).click()
+  await page.evaluate(() => {
+    const entities = JSON.parse(sessionStorage.getItem('mentions')!)
+    entities[0].appearances = entities[0].appearances.slice(0, 1)
+    sessionStorage.setItem('mentions', JSON.stringify(entities))
+  })
+  await plot.getByLabel('Create beat in Middle').click()
+  await page.getByLabel('Beat label').fill('Return')
+  await page.locator('.plot-dialog').getByText('Save', { exact: true }).click()
+  await expect(row.locator('small')).toHaveText('1')
+  await page.evaluate(() => {
+    const files = JSON.parse(sessionStorage.getItem('chapters')!)
+    files[0].navigation.position = 4
+    sessionStorage.setItem('chapters', JSON.stringify(files))
+  })
+  await page.reload()
+  await toggle.click()
+  await expect(row.locator('.plot-cell').last()).toHaveAccessibleName(/Elena — First/)
+  await plot.getByRole('button', { name: /Plot threads/ }).click()
+  await expect(plot.locator('.plot-bar')).toHaveCount(0)
+  await expect(row).toBeVisible()
+  await page.evaluate(() => sessionStorage.setItem('chapters', '[]'))
+  await page.reload()
+  await toggle.click()
+  await expect(plot.getByText('Create a chapter to start plotting.')).toBeVisible()
+  await expect(plot.locator('.mention-row')).toHaveCount(0)
+})
+
+test('thread colors follow the theme and preserve custom values', async ({ page }) => {
+  await mockPlot(page)
+  await page.goto('/')
+  const form = page.locator('.plot-dialog')
+  const custom = form.getByLabel('Custom')
+  for (const [theme, first] of [['light', '#527acf'], ['dark', '#87abf7'], ['nord-dark', '#88c0d0'], ['nord-light', '#5e81ac']]) {
+    await page.evaluate(value => localStorage.setItem('threadmark.themeChoice', value), theme)
+    await page.reload()
+    await page.getByLabel('Toggle Story Timeline').click()
+    await page.getByText('+ Thread').click()
+    await expect(custom).toHaveValue(first)
+    if (theme === 'nord-dark') {
+      await form.getByLabel('Choose #a3be8c').click()
+      await expect(custom).toHaveValue('#a3be8c')
+      await custom.fill('#fefefe')
+      await form.getByLabel('Thread title').fill('Winter')
+      await form.getByRole('button', { name: 'Save' }).click()
+      await expect(page.locator('.plot-group .plot-label')).toHaveCSS('border-left-color', 'rgb(254, 254, 254)')
+    } else await form.getByText('Cancel').click()
+  }
+  await expect(page.locator('.plot-group .plot-label')).not.toHaveCSS('border-left-color', 'rgb(254, 254, 254)')
+  await page.getByLabel('Edit Winter').click()
+  await expect(custom).toHaveValue('#fefefe')
+})
+
+test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page }, testInfo) => {
+  await mockPlot(page)
   await page.goto('/')
   const timeline = page.locator('#plot')
   const form = page.locator('.plot-dialog')
@@ -79,7 +161,31 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
     await form.getByRole('button', {name:'Save'}).click()
     await expect(form).toHaveCount(0)
   }
-  await timeline.getByText('Story Timeline').click()
+  const toggle = page.getByRole('button', { name: 'Toggle Story Timeline' })
+  const sidebar = page.getByLabel('Vault tools').getByRole('button', { name: 'Story Timeline' })
+  await sidebar.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await toggle.click()
+  await expect(sidebar).toHaveAttribute('aria-expanded', 'false')
+  await sidebar.click()
+  await expect(sidebar).toHaveAttribute('aria-expanded', 'true')
+  const edge = timeline.getByRole('separator', { name: 'Timeline height' })
+  const box = (await edge.boundingBox())!
+  await page.mouse.move(box.x + 50, box.y + 3)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 50, box.y + 43)
+  await page.mouse.up()
+  await expect(timeline.locator('.plot-scroll')).toHaveCSS('height', '210px')
+  await edge.press('ArrowUp')
+  await toggle.click()
+  await expect(timeline).toBeHidden()
+  await toggle.click()
+  await expect(timeline.locator('.plot-scroll')).toHaveCSS('height', '226px')
+  const viewport = page.viewportSize()!
+  await page.setViewportSize({ ...viewport, height: 450 })
+  await expect(edge).toHaveAttribute('aria-valuenow', '216')
+  await page.setViewportSize(viewport)
+  await expect(edge).toHaveAttribute('aria-valuenow', '226')
   await timeline.getByLabel('Create beat in Middle').press('Enter')
   await form.getByLabel('Beat label').fill('Unassigned beat')
   await save()
@@ -87,6 +193,30 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await timeline.getByText('Undo timeline edit').click()
   await timeline.locator('.plot-bar button').click()
   await expect(page.locator('#preview [data-beat]')).toHaveClass(/ProseMirror-selectednode/)
+  await timeline.getByText('+ Thread').click()
+  await form.getByLabel('Thread title').fill('Investigation')
+  await form.getByLabel('Link existing beat').selectOption('0')
+  await form.getByLabel('Milestone').selectOption('introduction')
+  await form.getByText('+ Add beat').click()
+  const row = form.getByRole('group', { name: 'Beat 2' })
+  await row.getByLabel('Beat label').fill('Letter')
+  await row.getByLabel('Milestone').selectOption('turning-point')
+  await row.getByText('Edit').click()
+  const storyBeat = page.getByRole('dialog', { name: 'Story Beat' })
+  await expect(storyBeat.getByLabel('Label')).toHaveValue('Letter')
+  await storyBeat.getByLabel('Characters').fill('[[Elena]]')
+  await storyBeat.getByLabel('Tags').fill('clue')
+  await storyBeat.getByText('Save beat').click()
+  await form.getByText('+ Add beat').click()
+  await form.getByLabel('Beat label').last().fill('Escape')
+  await save()
+  await expect(timeline.getByText('Turning point')).toBeVisible()
+  const savedChapter = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('chapters')!)[0].body)
+  expect(await savedChapter()).toMatch(/Reveal.*Elena.*Escape/s)
+  expect(await savedChapter()).toContain('clue')
+  await timeline.getByText('Undo timeline edit').click()
+  await expect(timeline.getByText('Investigation')).toHaveCount(0)
+  expect(await savedChapter()).toBe('First\n\n<!-- beat: Reveal | Discovery -->\n\nAfter')
   for (const name of ['Mystery', 'Romance']) {
     await timeline.getByText('+ Thread').click()
     await form.getByLabel('Thread title').fill(name)
@@ -96,6 +226,12 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
     await form.getByLabel('Milestone').selectOption(name === 'Mystery' ? 'development' : 'climax')
     await save()
   }
+  const climax = timeline.locator('.plot-row').filter({ hasText: 'Climax' }).locator('.plot-bar b')
+  await expect(climax).toHaveText('★')
+  await timeline.getByText('Milestone markers').click()
+  await form.getByLabel('Climax').selectOption('Triangle')
+  await save()
+  await expect(climax).toHaveText('▲')
   const bars = timeline.locator('.plot-bar')
   await expect(bars).toHaveCount(2)
   await timeline.getByLabel('Inspect Reveal').first().click()
@@ -126,9 +262,14 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await expect(form.getByLabel('End chapter')).toHaveValue('2')
   await save()
   await page.reload()
-  await timeline.getByText('Story Timeline').click()
+  await toggle.click()
   await expect(timeline.getByText('Climax')).toBeVisible()
   await expect(timeline.getByText('Development')).toBeVisible()
+  await expect(climax).toHaveText('▲')
+  await timeline.getByText('Milestone markers').click()
+  await form.getByText('Reset to defaults').click()
+  await save()
+  await expect(climax).toHaveText('★')
   await expect(bars.last()).toHaveCSS('width','280px')
   const colors = await bars.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).borderColor))
   expect(new Set(colors).size).toBe(2)
@@ -176,7 +317,7 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await save()
   await expect(timeline.getByText('Introduction')).toBeVisible()
   await page.reload()
-  await timeline.getByText('Story Timeline').click()
+  await toggle.click()
   await expect(timeline.getByLabel('Inspect Arrival')).toBeVisible()
   await expect(page.locator('#preview [data-beat]')).toContainText('Arrival')
 })

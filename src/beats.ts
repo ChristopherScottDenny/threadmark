@@ -101,6 +101,23 @@ function marker(kind: Kind | 'beat-end') {
 }
 
 export function editBeat(view: EditorView, pos: number, value: string, end = pos, kind: Kind = 'beat') {
+  showMarkerDialog(kind, value, text => {
+    if (view.isDestroyed) return
+    const { tr, schema } = view.state
+    if (value) tr.setNodeMarkup(pos, undefined, { value: text })
+    else {
+      tr.replaceWith(pos, end, [
+        schema.nodes[kind + '_marker'].create({ value: text }), schema.nodes.paragraph.create(),
+      ])
+      tr.setSelection(TextSelection.create(tr.doc, pos + 2))
+    }
+    view.dispatch(closeHistory(tr).scrollIntoView())
+  }, !!view.dom.dataset.chapter, () => {
+    if (!view.isDestroyed) view.focus()
+  })
+}
+
+export function showMarkerDialog(kind: Kind, value: string, save: (text: string) => void, chapter = false, onClose?: () => void, initialLabel?: string) {
   const dialog = document.createElement('dialog')
   const beat = kind === 'beat'
   const titles = { beat: 'Story Beat', scene: 'Scene details', note: 'Editorial note' }
@@ -122,7 +139,7 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
   dialog.querySelector('button[type=button]')!.addEventListener('click', () => dialog.close())
   const label = dialog.querySelector('input')!
   const fields = kind === 'scene' ? undefined : readAnnotation(kind, value)
-  label.value = fields?.label ?? value
+  label.value = initialLabel ?? fields?.label ?? value
   const displayList = (items: string[]) => items.map(item => item.replace(/([\\,])/g, '\\$1')).join(', ')
   const control = (name: string) => dialog.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name=' + name + ']')!
   if (fields && kind !== 'scene') {
@@ -148,7 +165,7 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
         return input === displayList(original) ? original : parseItems(input).values
       }
       text = writeAnnotation(kind, value, {
-        ...fields, ...(beat && !value && view.dom.dataset.chapter ? { id: crypto.randomUUID() } : {}), label: text, details: control('details').value, status: control('status').value,
+        ...fields, ...(beat && !value && chapter ? { id: crypto.randomUUID() } : {}), label: text, details: control('details').value, status: control('status').value,
         tags: list('tags', fields.tags),
         ...(beat ? { characters: list('characters', fields.characters), location: control('location').value.trim() }
           : { priority: control('priority').value }),
@@ -160,20 +177,11 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
       label.reportValidity()
       return
     }
-    if (view.isDestroyed) return
-    const { tr, schema } = view.state
-    if (value) tr.setNodeMarkup(pos, undefined, { value: text })
-    else {
-      tr.replaceWith(pos, end, [
-        schema.nodes[kind + '_marker'].create({ value: text }), schema.nodes.paragraph.create(),
-      ])
-      tr.setSelection(TextSelection.create(tr.doc, pos + 2))
-    }
-    view.dispatch(closeHistory(tr).scrollIntoView())
+    save(text)
   }
   dialog.onclose = () => {
     dialog.remove()
-    if (!view.isDestroyed) view.focus()
+    onClose?.()
   }
   document.body.append(dialog)
   dialog.showModal()
