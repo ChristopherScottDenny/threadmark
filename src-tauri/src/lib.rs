@@ -23,6 +23,7 @@ use vaults::LastVault;
 
 #[derive(Clone, serde::Serialize)]
 struct VaultSnapshot {
+    preference_key: String,
     #[serde(skip)]
     root: PathBuf,
     name: String,
@@ -87,7 +88,9 @@ fn read_vault(root: &Path) -> Result<VaultSnapshot, String> {
                 .ok()
         })
         .map(|(index, _)| index);
+    use sha2::{Digest, Sha256};
     Ok(VaultSnapshot {
+        preference_key: format!("{:x}", Sha256::digest(root.as_os_str().as_encoded_bytes())),
         resume_index,
         name: root
             .file_name()
