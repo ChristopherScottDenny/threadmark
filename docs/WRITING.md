@@ -889,7 +889,9 @@ Dotted underlines distinguish characters, places, and organizations.
 Focus Mode hides the underlines.
 
 Hover over a reference to preview a matching Story Bible sheet. Use
-Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Click or
+Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Hold **Shift** too
+to open it beside the current document (**Cmd+Shift+click** on macOS or
+**Ctrl+Shift+click** on Windows and Linux). Click or
 right-click a reference for icons beside **Bold** and **Italic**. Hover over
 an icon to see its action. **Remove link** keeps the visible text.
 
