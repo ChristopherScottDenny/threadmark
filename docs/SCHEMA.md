@@ -83,7 +83,23 @@ underline. Rules inside code blocks or blockquotes do not split scenes.
 Scene numbers follow reading order and are not persistent IDs. A scene title
 is optional and lives in the same comment as the goal, POV and location.
 For the first scene this comment precedes its prose. For later scenes it
-follows the thematic break. For example, `<!-- scene: POV: Ada | Title: Arrival -->`.
+follows the thematic break. The optional final field `ID` identifies the scene.
+
+```md
+<!-- scene: POV: Ada | Title: Arrival | ID: 6e4af002-ef41-4199-87a1-b8aebf70ae01 -->
+```
+
+A chapter with no breaks or details has an implicit first scene. It needs
+no marker. Creating a break assigns UUIDs to the resulting scenes. A header
+containing only an ID preserves identity without displaying a scene name.
+Editing details keeps the ID. Duplicating a scene or chapter gives the copy
+fresh IDs, including its inline beats. Trash restoration preserves IDs.
+New desktop chapters and Story Bible sheets use UUIDs
+independent of filenames. The vault UUID identifies the book.
+
+An inline beat belongs to the scene containing its start comment. Thread
+membership and explicit ranges are independent of this containment. Moving a
+divider changes containment without editing a beat or its thread links.
 
 Manuscript Trash uses one local `.threadmark/trash/<uuid>/` folder per
 deletion. `manuscript.json` records the chapter path, ID, title and time,
@@ -134,7 +150,7 @@ statuses. Threadmark preserves these entries separately when editing prose.
 ### Inline beat identity and plot threads
 
 A standalone beat in a chapter can have a string `id`. Threadmark generates
-UUIDs for new chapter beats and when linking or extending an unidentified beat.
+UUIDs for new chapter beats and when editing, copying, linking or extending an unidentified beat.
 Opening a chapter does not convert existing markers. The older chapter
 frontmatter `beats` array remains separate. Keep identifiers unique across the
 vault. Use letters, digits, underscores, periods or single hyphens, starting
@@ -157,7 +173,7 @@ comment later in the same or another chapter extends it into a range.
 ```
 
 Ranges can overlap. Moving markers keeps their IDs. Duplicating a chapter or scene
-replaces existing beat IDs and copies only paired ends. A duplicate start, multiple
+assigns fresh beat IDs and copies only paired ends. A duplicate start, multiple
 ends, an end before its start or an orphan end requires repair in Markdown.
 Keep the intended start and its matching end, then give any independent copy
 a new ID. Remove an unwanted end to turn the range back into a point.

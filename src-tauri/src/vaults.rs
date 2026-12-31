@@ -338,18 +338,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn migrate_move_and_forget_without_deleting_files() -> Result<(), Box<dyn std::error::Error>> {
+    fn move_and_forget_without_deleting_files() -> Result<(), Box<dyn std::error::Error>> {
         let tmp = tempfile::tempdir()?;
         let dir = tmp.path().canonicalize()?;
         let original = dir.join("Novel");
         let moved = dir.join("New folder");
         fs::create_dir_all(original.join("Chapters"))?;
-        fs::write(
-            dir.join("last-vault"),
-            original.to_string_lossy().as_bytes(),
-        )?;
         let last = LastVault(Some(dir.clone()));
-        let mut vault = last.restore()?.expect("legacy startup");
+        let mut vault = read_vault(&original)?;
         prepare(&mut vault)?;
         let config = fs::read(original.join(".threadmark/config.json"))?;
         last.remember(&mut vault, None)?;

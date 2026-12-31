@@ -1,3 +1,5 @@
+import { chapterCatalog, chapterLinks } from './chapterLinks'
+import { saveDocument } from './saveDocument'
 import { copyChapter } from './plotting'
 import { useEffect, useMemo, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
@@ -27,14 +29,11 @@ function metadata(source = '') {
   return doc
 }
 
-function newChapter(files: VaultFile[], file: VaultFile | undefined, operation: string, name: string): ManuscriptChange {
+function newChapter(files: VaultFile[], file: VaultFile | undefined, operation: string, name?: string): ManuscriptChange {
   const chapters = orderedFiles(files.filter(entry => entry.path.startsWith('Chapters/')))
   const at = file ? chapters.indexOf(file) + (operation === 'above' ? 0 : 1) : chapters.length
   const copy = operation === 'duplicate' ? file : undefined
   const doc = metadata(copy?.frontmatter)
-  doc.set('id', 'chapter-' + crypto.randomUUID())
-  doc.set('title', name)
-  if (!copy) doc.set('status', 'draft')
   const positions = []
   let position = 0
   for (let i = 0; i <= chapters.length; i++) {
@@ -49,10 +48,19 @@ function newChapter(files: VaultFile[], file: VaultFile | undefined, operation: 
     positions.push({ index: files.indexOf(entry), frontmatter: updated.toString({ lineWidth: 0 }) })
   }
   if (!Number.isSafeInteger(position)) throw new Error('No available chapter position.')
+  if (operation === 'new') return { action: 'append', title: name ?? null, positions }
+  doc.set('id', crypto.randomUUID())
+  doc.set('title', name)
+  if (!copy) doc.set('status', 'draft')
   return { action: 'insert', frontmatter: doc.toString({ lineWidth: 0 }), body: copy ? copyChapter(copy) : '', positions }
 }
 
 const manage = (change: ManuscriptChange) => invoke<VaultSnapshot>('manage_manuscript', { change })
+
+export async function createChapter(files: VaultFile[], file?: VaultFile, operation = 'new', name?: string): Promise<Outcome> {
+  const vault = await manage(newChapter(files, file, operation, name))
+  return { vault, open: vault.files.length - 1 }
+}
 
 interface Props {
   request: ManuscriptAction
@@ -93,8 +101,7 @@ export function Manuscript({ request, vault, busy, error, close, run }: Props) {
     }
     if (!isScene && !editing) {
       if (!text) throw new Error('Enter a chapter title.')
-      const next = await manage(newChapter(vault.files, file, operation, text))
-      return { vault: next, open: next.files.length - 1 }
+      return createChapter(vault.files, file, operation, text)
     }
     if (deleting && source && scene !== undefined) {
       const remaining = removeScene(file.body, scenes, scene)
@@ -114,12 +121,15 @@ export function Manuscript({ request, vault, busy, error, close, run }: Props) {
       const body = editing && source
         ? file.body.slice(0, source.text) + (source.text ? '\n\n' : '') + fragment + file.body.slice(source.end)
         : insertScene(file.body, destination, fragment)
-      saved = { ...file, body, words: await invoke<number>('save_file', { index, body }) }
+      const yaml: Document = parseDocument(file.frontmatter ?? '', { intAsBigInt: true })
+      if (!yaml.contents) yaml.contents = yaml.createNode({})
+      const links = chapterLinks(undefined, yaml, chapterCatalog(vault.files), details)
+      saved = await saveDocument(index, file, body, links.added)
     } else {
       if (!text) throw new Error('Enter a chapter title.')
       const doc = metadata(file.frontmatter)
       doc.set('title', text)
-      saved = await invoke<VaultFile>('save_properties', { index, body: null, frontmatter: doc.toString({ lineWidth: 0 }) })
+      saved = await saveDocument(index, file, null, doc)
     }
     return { vault: { ...vault, files: vault.files.map((entry, i) => i === index ? saved : entry) }, open: index, scene: destination }
   }
@@ -162,6 +172,7 @@ export function Manuscript({ request, vault, busy, error, close, run }: Props) {
           {!source && <><dt>Scenes</dt><dd>{scenes.length}</dd></>}
           <dt>Story beats</dt><dd>{counts.beats}</dd><dt>Editorial notes</dt><dd>{counts.notes}</dd></dl>
         <p>You can restore this {kind} and its annotations from Manuscript Trash.</p>
+        {counts.beats > 0 && <p>Plot threads keep their links. Linked beats will appear as missing until you restore this {kind} or unlink them in Story Timeline.</p>}
       </> : isScene ? [3, 0, 1, 2].map(i => <label key={i}>{sceneFields[i]}
         <input autoFocus={i === 3} name={sceneFields[i]} defaultValue={defaults[i]} disabled={busy}
           data-story-links={i === 3 ? undefined : ['all','person','place'][i]} />

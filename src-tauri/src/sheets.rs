@@ -86,7 +86,12 @@ fn append(
     };
     let body = super::templates::render(&vault.root, kind, name)?;
     let mut tmp = tempfile::NamedTempFile::new_in(&dir).map_err(|e| e.to_string())?;
-    writeln!(tmp, "---\ntitle: {title}\ntype: {kind}{aliases}\n---").map_err(|e| e.to_string())?;
+    let id = uuid::Uuid::new_v4();
+    writeln!(
+        tmp,
+        "---\nid: {id}\ntitle: {title}\ntype: {kind}{aliases}\n---"
+    )
+    .map_err(|e| e.to_string())?;
     tmp.write_all(body.as_bytes()).map_err(|e| e.to_string())?;
     let destination = vault.root.join(&path);
     tmp.persist_noclobber(&destination)
@@ -108,6 +113,7 @@ mod tests {
         let item = append(&mut vault, "Silver Compass", "object", &["Needle".into()])?;
         assert_eq!(item.path, "StoryBible/Items/Silver Compass.md");
         assert!(item.original.contains("type: object"));
+        uuid::Uuid::parse_str(item.navigation.id.as_deref().ok_or("missing sheet id")?)?;
         let mut reopened = read_vault(tmp.path())?;
         assert_eq!(reopened.files[0].path, item.path);
         assert!(append(&mut reopened, "Needle", "person", &[]).is_err());

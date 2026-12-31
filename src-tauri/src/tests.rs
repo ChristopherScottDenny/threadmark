@@ -88,9 +88,25 @@ fn external_refresh_updates_baseline_only_after_valid_read() -> Result<(), Strin
     let refreshed = refresh_selected(&state, 0)?.expect("external edit");
     assert_eq!(refreshed.body, "External edit");
     assert_eq!(refreshed.navigation.title.as_deref(), Some("Outside"));
-    assert_eq!(save_selected(&state, 0, "After reload")?, 2);
+    assert_eq!(save_selected(&state, 0, "After reload")?.words, 2);
     fs::remove_file(&path).map_err(|e| e.to_string())?;
     assert!(refresh_selected(&state, 0).is_err());
+    Ok(())
+}
+
+#[test]
+fn save_returns_the_exact_body_used_for_later_timeline_edits(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let tmp = tempfile::tempdir()?;
+    fs::create_dir(tmp.path().join("Chapters"))?;
+    let path = tmp.path().join("Chapters/a.md");
+    fs::write(&path, "---\r\ntitle: A\r\n---\r\nFirst")?;
+    let state = VaultState::default();
+    select_vault(&state, Some(tmp.path()))?;
+    let saved = save_selected(&state, 0, "First\n\n***\n\nSecond")?;
+    assert_eq!(saved.words, 2);
+    assert_eq!(saved.body, "First\r\n\r\n***\r\n\r\nSecond");
+    assert_eq!(saved.body, read_vault(tmp.path())?.files[0].body);
     Ok(())
 }
 
@@ -108,7 +124,7 @@ fn switching_vaults_and_saving_only_the_selected_file() -> Result<(), String> {
     assert!(select_vault(&state, None)?.is_none());
     assert!(save_selected(&state, 2, "invalid").is_err());
     assert!(save_selected(&state, 0, "---\nid: unexpected\n---\nProse").is_err());
-    assert_eq!(save_selected(&state, 1, "New prose")?, 2);
+    assert_eq!(save_selected(&state, 1, "New prose")?.words, 2);
     assert_eq!(
         fs::read_to_string(dir.join("b.md")).expect("saved"),
         "---\nid: b\n---\nNew prose"
@@ -366,8 +382,11 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     assert_eq!(saved["words"], 1);
     assert!(open().is_null(), "cancel keeps the selected vault");
     assert_eq!(
-        save().expect("save").deserialize::<usize>().expect("count"),
-        2
+        save()
+            .expect("save")
+            .deserialize::<serde_json::Value>()
+            .expect("saved prose"),
+        serde_json::json!({"words":2,"body":"New words"})
     );
     assert_eq!(
         fs::read_to_string(dir.join("a.md")).expect("reread"),
@@ -435,11 +454,14 @@ fn save_ipc_checks_selection_and_returns_body_count() {
         }
     }
 
-    let chapter = invoke("create_chapter", serde_json::json!({}))
-        .expect("create chapter")
-        .deserialize::<serde_json::Value>()
-        .expect("chapter JSON");
-    assert_eq!(chapter["path"], "Chapters/chapter-003.md");
+    let chapter = invoke(
+        "manage_manuscript",
+        serde_json::json!({"change":{"action":"append","positions":[]}}),
+    )
+    .expect("create chapter")
+    .deserialize::<serde_json::Value>()
+    .expect("chapter JSON");
+    assert_eq!(chapter["files"][1]["path"], "Chapters/chapter-003.md");
     let path = dir.join("chapter-003.md");
     assert!(path.is_file());
     fs::write(&path, "External revision").expect("external edit");
@@ -504,7 +526,11 @@ fn save_ipc_checks_selection_and_returns_body_count() {
     let recent = registry["recent"].as_array().expect("entries");
     assert_eq!(recent.len(), 2);
     invoke("close_vault", serde_json::json!({})).expect("close");
-    assert!(invoke("create_chapter", serde_json::json!({})).is_err());
+    assert!(invoke(
+        "manage_manuscript",
+        serde_json::json!({"change":{"action":"append","positions":[]}})
+    )
+    .is_err());
     let previous = invoke(
         "open_vault",
         serde_json::json!({"recent":recent[1]["path"]}),
@@ -632,8 +658,8 @@ fn inline_scenes_share_one_chapter_and_preserve_metadata() -> Result<(), Box<dyn
         .expect("header")
         .to_owned();
     assert!(!header.contains("\nbeats:"));
-    assert!(chapter.body.contains("<!-- beat: Establish the setting |"));
-    assert!(chapter.body.contains("<!-- beat: The missed calls |"));
+    assert!(chapter.body.contains("label: Establish the setting"));
+    assert!(chapter.body.contains("label: The missed calls"));
     let metadata = threadmark_core::parser::parse_chapter_frontmatter(&chapter.original)?
         .expect("chapter metadata");
     let goals = metadata.writing_goals.expect("example chapter goals");
@@ -699,12 +725,15 @@ fn creates_unique_editable_chapters() -> Result<(), String> {
     let chapter = append_chapter(&mut vault)?;
     assert_eq!(chapter.path, "Chapters/chapter-004.md");
     assert_eq!(chapter.navigation.position, Some(4));
+    let id = chapter.navigation.id.clone().ok_or("missing chapter ID")?;
+    uuid::Uuid::parse_str(&id).map_err(|err| err.to_string())?;
     assert!(chapter.frontmatter.contains("status: draft\n"));
     vault.files[1].save("Opening")?;
     assert_eq!(append_chapter(&mut vault)?.navigation.position, Some(5));
     let reopened = read_vault(root.path())?;
     assert_eq!(reopened.files[0].body, "Keep");
     assert_eq!(reopened.files[1].body, "Opening");
+    assert_eq!(reopened.files[1].navigation.id.as_ref(), Some(&id));
     Ok(())
 }
 
@@ -1082,12 +1111,16 @@ fn manuscript_commands_restore_chapters_and_scenes() -> Result<(), Box<dyn std::
     let change = |action| test_command(&window, "manage_manuscript", json!({"change":action}));
     let trash = || test_command(&window, "manuscript_trash", json!({}));
     assert!(trash().is_err());
-    *app.state::<VaultState>().lock().expect("state") = Some(create_vault(tmp.path())?);
+    let vault = create_vault(tmp.path())?;
+    let shifted = vault.files[0]
+        .frontmatter
+        .replace("position: 1", "position: 2");
+    *app.state::<VaultState>().lock().expect("state") = Some(vault);
     let fragment = "<!-- scene: Title: Arrival -->\n\nSecond";
     let body = format!("First\n\n***\n\n{fragment}");
     let inserted = change(json!({
         "action":"insert", "frontmatter":"id: intro\ntitle: Intro\nposition: 1\n", "body":body,
-        "positions":[{"index":0,"frontmatter":"id: chapter-001\nposition: 2\n"}]
+        "positions":[{"index":0,"frontmatter":shifted}]
     }))?;
     assert_eq!(inserted["files"][0]["navigation"]["position"], 2);
     let path = inserted["files"][1]["path"]

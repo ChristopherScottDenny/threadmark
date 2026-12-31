@@ -52,6 +52,22 @@ main .milkdown {
   --crepe-color-selected: #404f4d;
   --crepe-color-primary: #cec1aa;
 }
+.chapter-heading {
+  max-width: var(--threadmark-line-width);
+  margin: auto;
+  padding: 9vh clamp(46px, 8vw, 90px) 0;
+  font-size: var(--threadmark-font-size);
+}
+.chapter-title {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: 700 1.8em/1.3 var(--threadmark-font-family);
+}
+main:not([data-typewriter]) .chapter-heading ~ * .milkdown .ProseMirror { padding-top: 1.5em }
 main .milkdown .ProseMirror {
   font: var(--threadmark-font-size)/var(--threadmark-line-height) var(--editor-font-family);
   box-sizing: content-box;

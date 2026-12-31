@@ -1,4 +1,4 @@
-import { readScene, sceneFields } from './scenes'
+import { identifiedScene, sceneId, readScene, sceneFields } from './scenes'
 import { useState } from 'react'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { TextSelection } from '@milkdown/kit/prose/state'
@@ -96,7 +96,8 @@ export function StoryDialog(props: Props) {
       const { paragraph, hr, blockquote, scene_marker } = schema.nodes
       const blocks = []
       if (scene) {
-        const value = parts.map((part, i) => part && fields[i] + ': ' + part).filter(Boolean).join(' | ')
+        const label = parts.map((part, i) => part && fields[i] + ': ' + part).filter(Boolean).join(' | ')
+        const value = view.dom.dataset.chapter ? identifiedScene(label, sceneId(existing?.attrs.value ?? '')) : label
         if (breakPos !== undefined && markerPos !== undefined) {
           if (tr.doc.nodeAt(breakPos)?.type !== hr || parts.every((part, i) => part === initial[i])) return close()
           if (value) tr.replaceWith(markerPos, markerPos + (existing?.nodeSize ?? 0), scene_marker.create({ value }))
@@ -123,7 +124,7 @@ export function StoryDialog(props: Props) {
         {fields.map((field, i) => <label key={field}>{field}
           <input name={field} data-story-links={scene && field !== 'Title' ? (field === 'POV' ? 'person' : field === 'Location' ? 'place' : 'all') : undefined}
             defaultValue={scene ? initial[i] : undefined} autoFocus={!i} required={!scene && !i}
-            pattern={scene ? '(?!.*--).*' : i === 0 ? '.*\\S.*' : undefined} title={scene ? 'Avoid double hyphens in scene details' : undefined} />
+            pattern={scene ? '(?!.*--)(?!.* \\| ID: ).*' : i === 0 ? '.*\\S.*' : undefined} title={scene ? 'Avoid double hyphens and the reserved | ID: separator' : undefined} />
         </label>)}
         <button>{breakPos !== undefined ? 'Save scene' : scene ? 'Insert scene break' : 'Insert epigraph'}</button>
     </form>

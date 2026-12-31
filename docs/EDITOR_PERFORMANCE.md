@@ -102,9 +102,60 @@ installed assets. Confirm that live recognition preserves selection, undo,
 autosave and external reload in both panes. These native and model checks
 remain separate from the automated results above.
 
+## Chapter titles and scene IDs, December 2026
+
+The tables compare commit `60828af` on develop with the chapter-title working
+tree on the same Mac. Values are medians in milliseconds, with develop first
+and the working tree second. Runs alternated between the two builds. Each
+browser ran three times per build. The Rust save check ran 17 times per
+build, with 20 saves per chapter size in each run.
+
+| Browser | Words | Mount | Edit p95 | Serialize | Scroll interval p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium | 3,000 | 51.7 → 53.5 | 2.2 → 0.8 | 9.5 → 4.2 | 16.7 → 16.7 |
+| Chromium | 15,000 | 137.6 → 125.5 | 2.8 → 3.3 | 5.8 → 4.4 | 16.7 → 16.7 |
+| Chromium | 30,000 | 250.6 → 248.6 | 1.7 → 1.9 | 1.7 → 1.7 | 16.7 → 16.7 |
+| WebKit | 3,000 | 62 → 63 | 2 → 2 | 5 → 5 | 17 → 18 |
+| WebKit | 15,000 | 142 → 139 | 2 → 2 | 2 → 2 | 18 → 18 |
+| WebKit | 30,000 | 235 → 229 | 2 → 2 | 2 → 2 | 18 → 18 |
+
+| Words | Save p95 | Dictionary batch | Single paragraph p95 |
+| ---: | ---: | ---: | ---: |
+| 3,000 | 4.46 → 4.10 | 1.51 → 1.52 | 0.104 → 0.116 |
+| 15,000 | 5.10 → 5.10 | 6.96 → 7.10 | 0.112 → 0.109 |
+| 30,000 | 6.04 → 6.02 | 13.75 → 13.89 | 0.117 → 0.108 |
+
+The 15k medians met all editor budgets. Chromium edit p95 at 15k was
+higher than the v0.3 result of 1.1 ms on both builds. The current runs
+ranged from 2.5 to 4.2 ms and develop ranged from 2.4 to 3.1 ms.
+Chromium collected all 12 replaced views. Both browsers passed the
+incremental analysis check.
+
+The following results and the dictionary columns above use five paired
+release runs per build. Run the index command below and
+`cargo test --release -p threadmark-core --lib chapter_planning_performance -- --ignored --nocapture`.
+
+| Operation | Develop | Working tree |
+| --- | ---: | ---: |
+| Strict validation, 500 scenes | 7.70 | 8.96 |
+| Rebuild, 120k words | 278.11 | 281.24 |
+| Refresh one changed chapter | 30.79 | 30.55 |
+| Literal / fuzzy door | 9.95 / 12.26 | 9.86 / 11.78 |
+| Fuzzy slamed / phrase | 14.60 / 14.78 | 14.04 / 14.46 |
+| Distinct vocabulary, door / slamed / traveler00001 | 13.67 / 1.06 / 12.84 | 13.29 / 1.03 / 12.44 |
+| Plan 50,000 pre-tokenized words | 0.213 | 0.212 |
+
+Strict validation took an extra 1.27 ms (+16.5% using unrounded times).
+The new check parses marked chapters for duplicate scene IDs. The same
+fixture ran on both builds, with 100 chapters of five scenes each and
+120,000 words. Each measurement averages ten validations. The develop
+build did less validation on those same files. Ordinary editor refresh
+skips this strict check.
+
 ## Vault search
 
-Run both offline benchmarks from the repository root. Each uses a temporary vault.
+Run the search and scene validation benchmarks from the repository root.
+Each uses a temporary vault.
 
 ```sh
 cargo test --release -p threadmark-core --test index benchmark_ -- --ignored --nocapture --test-threads=1

@@ -3,7 +3,22 @@ import type { Node } from '@milkdown/kit/prose/model'
 
 export const sceneFields = ['Scene goal', 'POV', 'Location', 'Title']
 
+// IDs live in the scene header, independent of labels and reading order.
+const suffix = /(?:^| \| )ID: ([\w.-]+)$/
+export function sceneId(value: string) {
+  return suffix.exec(value)?.[1]
+}
+
+export function sceneLabel(value: string) {
+  return value.replace(suffix, '')
+}
+
+export function identifiedScene(value: string, id = sceneId(value) ?? crypto.randomUUID()) {
+  return [sceneLabel(value), 'ID: ' + id].filter(Boolean).join(' | ')
+}
+
 export function readScene(value: string) {
+  value = sceneLabel(value)
   const parts = sceneFields.map(() => '')
   for (const section of value.split(/ \| (?=(?:Scene goal|POV|Location|Title): )/)) {
     const index = sceneFields.findIndex(field => section.startsWith(field + ': '))
@@ -25,12 +40,11 @@ export function liveTitles(doc?: Node) {
       first = false
     }
   })
-  return names
+  return names.length === 1 && !(doc?.firstChild?.type.name === 'scene_marker' && sceneLabel(doc.firstChild.attrs.value)) ? [] : names
 }
 
 // Keep source slices instead of serializing the rest of the chapter again.
-export function splitScenes(body: string) {
-  const root = fromMarkdown(body)
+export function splitScenes(body: string, root = fromMarkdown(body)) {
   const starts = [{ from: 0, text: 0 }]
   for (const block of root.children) {
     if (block.type === 'thematicBreak') starts.push({ from: block.position!.start.offset!, text: block.position!.end.offset! })
@@ -40,7 +54,7 @@ export function splitScenes(body: string) {
     const fragment = body.slice(text, end)
     const match = /^(?:[ \t]*\r?\n)* {0,3}<!-- scene: (.+?) -->[ \t]*(?=\r?\n|$)/.exec(fragment)
     const details = readScene(match?.[1] ?? '')
-    return { from, text, end, fragment, details, marker: match?.[0] ?? '', name: details[3] || 'Scene ' + (i + 1) }
+    return { from, text, end, fragment, details, label: sceneLabel(match?.[1] ?? ''), id: sceneId(match?.[1] ?? ''), marker: match?.[0] ?? '', name: details[3] || 'Scene ' + (i + 1) }
   })
 }
 
@@ -52,7 +66,20 @@ export function sceneText(details: string[], source?: Scene) {
     throw new Error('Avoid double hyphens and field separators in scene details.')
   }
   const prose = source?.fragment.slice(source.marker.length) ?? ''
-  return text ? '<!-- scene: ' + text + ' -->\n\n' + prose.replace(/^(?:\r?\n)+/, '') : prose
+  return '<!-- scene: ' + identifiedScene(text, source?.id) + ' -->\n\n' + prose.replace(/^(?:\r?\n)+/, '')
+}
+
+export function identifyScenes(body: string, copy = false) {
+  const scenes = splitScenes(body)
+  if (scenes.length === 1 && !scenes[0].marker) return body
+  for (const scene of scenes.reverse()) {
+    if (!copy && scene.id) continue
+    const header = '<!-- scene: ' + identifiedScene(scene.label, crypto.randomUUID()) + ' -->'
+    const rest = body.slice(scene.text + scene.marker.length)
+    body = body.slice(0, scene.text) + (scene.text ? '\n\n' : '') + header
+      + (scene.marker || /^\r?\n\r?\n/.test(rest) ? '' : '\n\n') + rest
+  }
+  return body
 }
 
 export function insertScene(body: string, at: number, fragment: string) {
@@ -62,7 +89,7 @@ export function insertScene(body: string, at: number, fragment: string) {
   const separator = '\n\n***\n\n'
   const result = at === 0 ? fragment + separator + body : body.slice(0, pos) + separator + fragment + '\n\n' + body.slice(pos)
   if (splitScenes(result).length !== scenes.length + 1) throw new Error('Check for an unclosed code block before inserting a scene.')
-  return result
+  return identifyScenes(result)
 }
 
 export function removeScene(body: string, scenes: Scene[], i: number) {

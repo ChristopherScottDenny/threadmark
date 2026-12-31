@@ -5,6 +5,8 @@ export interface VaultSnapshot {
   wpm: number
 }
 
+export type SavedProse = Pick<VaultFile, 'words' | 'body'>
+
 export interface VaultFile {
   navigation: {
     title: string | null
@@ -213,6 +215,7 @@ export interface RemovedManuscript {
 }
 
 export type ManuscriptChange =
+  | { action: 'append', title: string | null, positions: { index: number, frontmatter: string }[] }
   | { action: 'insert', frontmatter: string, body: string, positions: { index: number, frontmatter: string }[] }
   | { action: 'delete_chapter', index: number }
   | { action: 'delete_scene', index: number, scene: number, title: string, fragment: string, remaining: string }

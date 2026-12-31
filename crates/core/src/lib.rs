@@ -203,8 +203,9 @@ impl Vault {
 }
 
 fn create_example_chapter(root: &std::path::Path) -> error::Result<()> {
-    let chapter = "---
-id: chapter-001
+    let chapter = format!(
+        "---
+id: {}
 title: The Arrival
 position: 1
 summary: Nolan reaches the city and begins his search.
@@ -213,17 +214,35 @@ writing_goals:
   reading_time_seconds: 900
 ---
 
-<!-- beat: Establish the setting | Introduce the station and atmosphere. -->
+<!-- scene: ID: {} -->
+
+<!-- beat:
+id: {}
+label: Establish the setting
+details: Introduce the station and atmosphere.
+-->
 
 The station was nearly empty when Nolan stepped through the doors.
 
 ---
 
-<!-- beat: The missed calls | Nolan discovers three calls from Adrian. -->
+<!-- scene: ID: {} -->
+
+<!-- beat:
+id: {}
+label: The missed calls
+details: Nolan discovers three calls from Adrian.
+-->
 
 Rain collected against the glass, blurring the lights of the city beyond.
 Nolan checked his phone. Three missed calls from Adrian.
-";
+",
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4()
+    );
     create_file_if_missing(&root.join("Chapters/chapter-001.md"), chapter.as_bytes())
 }
 
