@@ -3,12 +3,13 @@ import starlight from '@astrojs/starlight';
 
 export default defineConfig({
   site: 'https://christopherscottdenny.github.io',
-  base: '/threadmark',
+  base: process.env.DOCS_BASE ?? '/threadmark',
   vite: { build: { license: { fileName: 'frontend-licenses.json' } } },
   integrations: [
     starlight({
       title: 'Threadmark Documentation',
       description: 'Guides and references for writing with Threadmark.',
+      components: { PageTitle: './src/PageTitle.astro' },
       customCss: ['./src/downloads.css'],
       social: [
         {
