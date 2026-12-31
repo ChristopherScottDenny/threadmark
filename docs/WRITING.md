@@ -16,6 +16,13 @@ folders are never overwritten. Choose **Open vault** for a folder that already c
 `Chapters/` or `StoryBible/`. While writing, use **File** or
 **More actions** (…) to choose **New vault** or **Open vault**.
 
+To explore a complete story, choose **Start with an example** in the Vault
+Manager. Keep the suggested name or enter your own, then choose a parent
+folder. Threadmark initializes a new vault and opens chapter one of
+*The Dead Man’s Key*. Its five chapters, Story Bible and plot threads are
+yours to edit offline. Choose a different name or location to start again
+with a fresh copy.
+
 For a blank chapter in one click, choose **Quick Start**. Threadmark creates
 a vault named **Untitled Project** in the Threadmark folder inside Documents.
 If that name is taken, the next project becomes **Untitled Project 2**, and
@@ -343,7 +350,7 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 | `/character`, `/location`, `/item`, `/link` | Find indexed people, places, items or any entity by name or alias and insert a wikilink. These pickers do not create sheets. |
 | `/goal` | Focus the chapter word target. Saving updates `writing_goals.words` in YAML. |
 | `/snapshot` | Save pending vault edits and open the named Git revision dialog. |
-| `/export` | Export all or selected chapters as an editable Word document. |
+| `/export` | Export all or selected chapters as Word, PDF or EPUB. |
 
 ### Export a manuscript
 
@@ -351,7 +358,7 @@ In the desktop app, choose **Export manuscript** in the command palette or
 type `/export` on a blank line. Choose a **File format**. Check the chapter order, then choose the
 entire manuscript or select individual chapters. Export includes pending
 edits from both panes and chapter properties. Story Bible sheets, frontmatter,
-beats, scene notes and editorial comments stay out of the document.
+plot threads, beats, scene notes and editorial comments stay out of the document.
 
 Switching formats keeps the selected chapters and restores your Word settings
 when you switch back. All three formats work offline.
@@ -364,8 +371,9 @@ when you switch back. All three formats work offline.
 
 Choose **Export** to pick a destination. The suggested filename uses the book
 title or vault name and the selected extension. Cancel the picker to return
-to your selections. If a chapter changed on disk, copy any unsaved edits
-before reopening the vault to review the changes.
+to your selections. Export creates a separate copy. Editing that copy in
+Word won’t update the Markdown chapters. If a chapter changed on disk,
+copy any unsaved edits before reopening the vault to review the changes.
 
 #### Word layouts
 
@@ -385,6 +393,12 @@ images contribute their visible text or alt text only. Raw HTML is omitted.
 If the reader lacks a preset font, their application may substitute another
 font and change line breaks and pagination. Review the exported copy before
 sharing it, especially if your manuscript uses custom Markdown or HTML.
+
+For example, `[[Nolan Voss|Nolan]]` prints as “Nolan”. A beat spanning
+two chapters and its plot thread stay in the vault. Any planning notes
+typed as ordinary paragraphs will still appear in the Word document.
+Before sharing, check the first page of each chapter and follow any links
+to make sure their destinations are suitable for readers.
 
 ### Link Story Bible entries in beats and scenes
 

@@ -728,14 +728,14 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 #vault-empty { text-align: center; padding: 12vh 24px }
 #vault-manager { width: min(830px, 92vw); padding: 0 }
 .recent-vaults {
-  display: grid; grid-template-columns: 190px minmax(0,1fr); min-width: 0; margin: 0;
+  display: grid; grid-template-columns: 215px minmax(0,1fr); min-width: 0; margin: 0;
   border: 1px solid #8884; border-radius: 14px; padding: 0; overflow: hidden;
 }
 .vault-actions { background: #59857512; display: flex; flex-direction: column; gap: 8px; padding: 24px 16px }
 .vault-actions strong { font: 22px "Literata Variable", Georgia, serif; margin-bottom: 16px }
 .recent-vaults button { margin: 0; text-align: left; padding: 8px 10px }
 .vault-actions button:first-of-type, #create-vault button:last-child { background: #306657; color: white }
-.vault-actions button:nth-of-type(3) { margin-top: auto }
+.vault-actions .quick-start { margin-top: auto }
 .vault-list { padding: 24px; max-height: 58vh; overflow: auto }
 .vault-list h2 { margin: 0 0 16px; font: 550 22px "Inter Variable", sans-serif }
 .vault-list h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .75; margin: 20px 0 4px }

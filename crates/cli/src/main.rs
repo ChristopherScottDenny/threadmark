@@ -119,13 +119,20 @@ fn run(log_dir: Option<&Path>) -> ResultCli {
         Command::Init {
             path,
             with_example_chapter,
+            with_example,
             dry_run,
             json,
         } => {
             if path.exists() && !path.is_dir() {
                 return Err(fail("Vault path must be a directory"));
             }
-            if !dry_run {
+            if with_example {
+                if dry_run {
+                    threadmark_core::Vault::check_example_destination(&path).map_err(fail)?;
+                } else {
+                    threadmark_core::Vault::init_with_example(&path).map_err(fail)?;
+                }
+            } else if !dry_run {
                 if with_example_chapter {
                     threadmark_core::Vault::init_with_example_chapter(&path)
                 } else {
@@ -135,10 +142,15 @@ fn run(log_dir: Option<&Path>) -> ResultCli {
             }
             if json {
                 report(
-                    &json!({"path":path.to_string_lossy(),"dry_run":dry_run,"with_example_chapter":with_example_chapter}),
+                    &json!({"path":path.to_string_lossy(),"dry_run":dry_run,"with_example_chapter":with_example_chapter,"with_example":with_example}),
                 )
             } else if dry_run {
-                print_output(&format!("Would initialize {}", path.display()))
+                let suffix = if with_example {
+                    " with The Dead Man's Key"
+                } else {
+                    ""
+                };
+                print_output(&format!("Would initialize {}{suffix}", path.display()))
             } else {
                 print_output(&path.display().to_string())
             }

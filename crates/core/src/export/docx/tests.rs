@@ -12,6 +12,8 @@ fn sample_book() -> Result<Manuscript> {
     let paths = [
         "Chapters/ashore.md",
         "StoryBible/Characters/keeper.md",
+        "StoryBible/Characters/Nolan Voss.md",
+        "Plot Threads/5bd86355-8964-4ff9-b097-79ca3a2d3041.md",
         "Chapters/arrival.md",
     ];
     let texts = paths
@@ -62,8 +64,13 @@ fn libreoffice_renders_docx() -> std::io::Result<()> {
 
 #[test]
 fn editable_package() -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let parts = read_parts(render(&sample_book()?)?)?;
-    check_package(&parts);
+    let book = sample_book()?;
+    check_package(&read_parts(render(&book)?)?, "#");
+    let reading = Options {
+        preset: Preset::ReadingCopy,
+        ..Options::default()
+    };
+    check_package(&read_parts(render_with_options(&book, &reading)?)?, "* * *");
     Ok(())
 }
 
@@ -77,7 +84,21 @@ fn read_parts(
         let mut part = zip.by_index(i)?;
         let mut xml = String::new();
         part.read_to_string(&mut xml)?;
-        assert!(!xml.contains("private"));
+        for hidden in [
+            "private",
+            "The fourth call",
+            "Three missed calls",
+            "The ferryman answers",
+            "7352fb90",
+            "c618504c",
+            "5bd86355",
+        ] {
+            assert!(
+                !xml.contains(hidden),
+                "{hidden} leaked into {}",
+                part.name()?
+            );
+        }
         let mut reader = quick_xml::Reader::from_str(&xml);
         while reader.read_event()? != quick_xml::events::Event::Eof {}
         parts.insert(part.name()?.into_owned(), xml);
@@ -85,7 +106,7 @@ fn read_parts(
     Ok(parts)
 }
 
-fn check_package(parts: &HashMap<String, String>) {
+fn check_package(parts: &HashMap<String, String>, separator: &str) {
     assert!(parts["[Content_Types].xml"].contains("/word/document.xml"));
     assert!(parts["_rels/.rels"].contains("word/document.xml"));
     let rels = &parts["word/_rels/document.xml.rels"];
@@ -99,15 +120,17 @@ fn check_package(parts: &HashMap<String, String>) {
     assert_eq!(rels.matches("TargetMode=\"External\"").count(), 1);
     let doc = &parts["word/document.xml"];
     for fragment in [
-        "First &amp; &lt;one&gt;",
-        "Éva — ",
+        "Fog &amp; &lt;static&gt;",
+        "Nolan Voss",
+        "Last sailing",
+        "midnight",
         "<w:b/>",
         "<w:i/>",
         "<w:br/>",
         "<w:hyperlink r:id=\"link0\"",
         "xml:space=\"preserve\"",
         "a &lt; b &amp; c",
-        ">#</w:t>",
+        ">Nolan</w:t>",
         "Bienvenue à bord !",
         "¿Dónde está el faro?",
         ">Éva</w:t>",
@@ -126,12 +149,15 @@ fn check_package(parts: &HashMap<String, String>) {
     assert!(numbering.contains(r#"<w:numFmt w:val="bullet"/>"#));
     assert_eq!(doc.matches(r#"<w:numId w:val="1"/>"#).count(), 2);
     assert_eq!(doc.matches(r#"<w:numId w:val="2"/>"#).count(), 1);
-    assert_eq!(doc.matches("First &amp;").count(), 1);
+    assert_eq!(doc.matches("Fog &amp;").count(), 1);
     let pages: Vec<_> = doc.split("<w:pageBreakBefore/>").collect();
     assert_eq!(pages.len(), 2);
-    assert!(pages[0].contains("First &amp;"));
-    assert!(pages[1].contains("Second"));
+    assert!(pages[0].contains("Fog &amp;"));
+    assert!(pages[1].contains("The Return"));
+    assert!(pages[0].contains(">Nolan Voss</w:t>"));
+    assert!(pages[0].contains(&format!(">{separator}</w:t>")));
     assert!(pages[1].contains("Mara waved"));
+    assert!(pages[1].contains("Then I’ve got the better excuse"));
     assert!(!doc.contains("[["));
 }
 
@@ -205,7 +231,7 @@ fn layout_presets() -> std::result::Result<(), Box<dyn std::error::Error>> {
         assert!(parts["[Content_Types].xml"].contains("/word/header1.xml"));
         assert!(parts["word/_rels/document.xml.rels"].contains(r#"Target="header1.xml""#));
         let header = &parts["word/header1.xml"];
-        assert!(header.contains("A &amp; B / Novel / "));
+        assert!(header.contains("A &amp; B / Last Ferry / "));
         assert!(header.contains(r#"w:instr="PAGE""#));
     }
     Ok(())
@@ -222,7 +248,7 @@ fn cover_and_separator_overrides() -> std::result::Result<(), Box<dyn std::error
     let parts = read_parts(render_with_options(&book, &options)?)?;
     let doc = &parts["word/document.xml"];
     let (cover, body) = doc.split_once(r#"<w:pStyle w:val="Heading1""#).unwrap();
-    assert!(cover.contains(">Novel</w:t>"));
+    assert!(cover.contains(">Last Ferry</w:t>"));
     assert!(cover.contains("A &lt;story&gt;"));
     assert!(!cover.contains("headerReference"));
     assert!(cover.contains("A &amp; B"));

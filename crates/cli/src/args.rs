@@ -27,6 +27,9 @@ pub enum Command {
         path: PathBuf,
         #[arg(long)]
         with_example_chapter: bool,
+        /// Start with The Dead Man's Key in a new or empty folder
+        #[arg(long, conflicts_with = "with_example_chapter")]
+        with_example: bool,
         #[arg(long)]
         dry_run: bool,
         #[arg(long)]

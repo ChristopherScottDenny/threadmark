@@ -64,7 +64,8 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
       <strong>Threadmark</strong>
       <button onClick={() => run('create')}>Create vault</button>
       <button onClick={() => run('open')}>Open vault…</button>
-      <button onClick={() => run('quick-start')}>Quick Start</button>
+      <button onClick={() => run('example')}>Start with an example</button>
+      <button className="quick-start" onClick={() => run('quick-start')}>Quick Start</button>
       <button onClick={() => run('settings')}>Settings</button>
       {close && <button onClick={close}>Close</button>}
     </div>
