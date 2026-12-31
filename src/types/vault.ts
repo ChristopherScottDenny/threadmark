@@ -1,4 +1,5 @@
 export interface VaultSnapshot {
+  preference_key: string
   name: string
   files: VaultFile[]
   resume_index: number | null

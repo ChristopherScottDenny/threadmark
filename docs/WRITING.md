@@ -467,6 +467,18 @@ using the colors from Properties. A solid circle counts explicit links and a
 hollow circle counts detected names. Hover over a marker for scene counts.
 A character can be mentioned without being present in the scene.
 
+Turn on **Appearance heatmap** above the character rows to compare chapters.
+Deeper blue means more linked and detected mentions combined. The same scale
+applies to every row. Blank cells mean zero mentions.
+
+**Auto** sets the darkest shade at the 90th percentile of nonempty cells,
+with a minimum of five mentions. Move **Sensitivity** toward **High** to
+highlight smaller counts or **Low** to distinguish busier chapters.
+The legend updates as you drag. Threadmark remembers the manual setting
+on this device for each vault folder. Select **Auto** to reset it.
+
+Turn it off to restore the colors from Properties.
+
 ### Customize milestone markers
 
 Choose **Milestone markers** in the timeline toolbar. By default, ● marks
