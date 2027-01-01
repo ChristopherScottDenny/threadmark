@@ -58,7 +58,10 @@
       "guides/preferences",
       "guides/recognition",
       "guides/templates",
-      "uninstall"
+      {
+        "slug": "uninstall",
+        "label": "Uninstall Threadmark"
+      }
     ]
   },
   {
