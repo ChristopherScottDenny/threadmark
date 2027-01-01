@@ -88,7 +88,7 @@ struct Command {
 }
 
 #[tauri::command]
-pub(super) fn enable_commands<R: tauri::Runtime>(
+pub fn enable_commands<R: tauri::Runtime>(
     app: AppHandle<R>,
     enabled: std::collections::HashSet<String>,
 ) -> Result<(), String> {
