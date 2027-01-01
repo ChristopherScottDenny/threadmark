@@ -76,6 +76,25 @@ pub enum Command {
         #[arg(long)]
         chapter: Option<String>,
     },
+    /// Show move addresses, move SOURCE before TARGET or append to a parent
+    Move {
+        #[arg(long)]
+        vault: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(long, requires = "target")]
+        after: bool,
+        #[arg(long, conflicts_with = "source")]
+        new_act: Option<String>,
+        #[arg(long, requires = "new_act")]
+        description: Option<String>,
+        #[arg(requires = "target")]
+        source: Option<String>,
+        #[arg(requires = "source")]
+        target: Option<String>,
+    },
     /// List chapters, word counts and optional scene titles
     Outline {
         #[command(flatten)]

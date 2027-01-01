@@ -4,6 +4,7 @@ mod database;
 mod export;
 mod health;
 mod manuscript;
+mod organize;
 mod plotting;
 mod proofing;
 mod sheets;
@@ -831,6 +832,7 @@ pub mod menu;
 fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
         .manage(VaultState::default())
+        .manage(organize::Organizer::default())
         .manage(database::Database::default())
         .manage(WatchState::default())
         .manage(analysis::Engine::default())
@@ -866,6 +868,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             plotting::plot_files,
             plotting::save_plot,
             manuscript::manage_manuscript,
+            organize::organize,
             health::health_preferences,
             health::chapter_health,
             manuscript::manuscript_trash,

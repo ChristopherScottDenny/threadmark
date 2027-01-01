@@ -253,8 +253,6 @@ fn plot_shared_beats_round_trip() {
             t,
             "--milestone",
             "development",
-            "--end",
-            "10.md",
         ],
         0,
     );
@@ -280,11 +278,10 @@ fn plot_shared_beats_round_trip() {
         &["plot", "edit-thread", t, "--title", "Investigation"],
         0,
     );
-    json(&v, &["plot", "move", b, "--start", "2.md"], 0);
+    json(&v, &["move", "1.2.1", "2.1"], 0);
     let list = json(&v, &["plot", "--vault", ".."], 0);
     let item = &list["beats"][0];
     assert_eq!(item["chapter"], "Chapters/2.md");
-    assert_eq!(item["end"], "Chapters/10.md");
     assert_eq!(item["details"], "One\nTwo");
     assert_eq!(item["status"], "written");
     for arc in list["threads"].as_array().unwrap() {
@@ -299,7 +296,7 @@ fn plot_shared_beats_round_trip() {
         );
     }
     run(&v, &["validate"], 0);
-    json(&v, &["plot", "move", b, "--point"], 0);
+
     json(&v, &["plot", "unlink", u, b], 0);
     json(&v, &["plot", "remove-thread", u], 0);
     assert!(json(&v, &["plot", "list"], 0)["beats"][0]["end"].is_null());
@@ -309,7 +306,7 @@ fn plot_shared_beats_round_trip() {
     assert_eq!(result["threads"][0]["beats"], serde_json::json!([]));
 }
 #[test]
-fn plot_link_preserves_identity_and_rejects_invalid_ranges() {
+fn plot_link_preserves_identity_and_ignores_legacy_ends() {
     let v = novel();
     let path = v.0.join("Chapters/open.md");
     let beat_id = "7fe52f3b-8cb2-4092-9108-aebd97144652";
@@ -337,13 +334,11 @@ fn plot_link_preserves_identity_and_rejects_invalid_ranges() {
     run(
         &v,
         &["plot", "move", id, "--start", "10.md", "--end", "open.md"],
-        1,
+        2,
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), text);
     fs::write(&path, "<!-- beat-end: orphan -->").unwrap();
-    let problems = json(&v, &["validate"], 3);
-    assert_eq!(problems["document_errors"].as_array().unwrap().len(), 2);
-    run(&v, &["plot", "list"], 3);
+    assert_eq!(json(&v, &["plot"], 3)["beats"], serde_json::json!([]));
 }
 
 #[test]
@@ -453,4 +448,95 @@ fn chapter_health_reads_shared_preferences_without_writing() {
         assert_eq!(report()["chapters"], serde_json::json!([]));
     }
     assert!(!v.0.join(".threadmark/index.sqlite").exists());
+}
+
+#[test]
+fn manuscript_moves_preserve_blocks_and_order() {
+    let v = novel();
+    let opening = v.0.join("Chapters/open.md");
+    let night = v.0.join("Chapters/2.md");
+    let original = fs::read_to_string(&opening).unwrap();
+    let prose = format!("{original}\n\n<!-- beat: Bell -->\n\nSound.\n\n<!-- note: Keep -->\n\n<!-- beat: Sleep -->\n\nDream.");
+    fs::write(&opening, &prose).unwrap();
+    let preview = json(&v, &["move", "1.2.1", "2.1", "--dry-run"], 0);
+    assert_eq!(preview["changed"].as_array().unwrap().len(), 2);
+    assert_eq!(fs::read_to_string(&opening).unwrap(), prose);
+    json(&v, &["move", "1.2.1", "2.1"], 0);
+    assert_eq!(
+        fs::read_to_string(&opening).unwrap(),
+        format!("{original}\n\n<!-- beat: Sleep -->\n\nDream.")
+    );
+    let moved = fs::read_to_string(&night).unwrap();
+    assert!(moved.contains("Night fell.\n\n<!-- beat: Bell -->\n\nSound.\n\n<!-- note: Keep -->"));
+    json(&v, &["move", "1.2", "2.1"], 0);
+    let scenes = fs::read_to_string(&night).unwrap();
+    assert!(scenes.contains("ID: station"));
+    assert!(scenes.find("Dream.").unwrap() < scenes.find("Night fell.").unwrap());
+    assert!(!fs::read_to_string(&opening).unwrap().contains("She slept."));
+    json(&v, &["move", "2", "1"], 0);
+    let saved = fs::read_to_string(&opening).unwrap();
+    assert!(saved.contains("position: 2\npov: Ada"));
+    assert!(saved.contains("> ---"));
+    let outline = json(&v, &["move"], 0);
+    assert_eq!(
+        outline["children"][0]["children"][0]["children"][1]["children"][0]["label"],
+        "Bell"
+    );
+}
+
+#[test]
+fn acts_move_chapter_groups_and_leave_unassigned_first() {
+    let v = novel();
+    for name in ["Departure", "Return"] {
+        json(&v, &["move", "--new-act", name], 0);
+    }
+    json(&v, &["move", "1", "a1"], 0);
+    json(&v, &["move", "1", "a2"], 0);
+    json(&v, &["move", "a2", "a1"], 0);
+    let outline = json(&v, &["move"], 0);
+    let groups = &outline["children"];
+    assert_eq!(groups[0]["children"][0]["label"], "10");
+    assert_eq!(groups[1]["label"], "Return");
+    assert_eq!(groups[1]["children"][0]["label"], "2");
+    assert_eq!(groups[2]["children"][0]["label"], "Opening");
+}
+
+#[test]
+fn move_updates_confirmed_links_without_removing_manual_properties() {
+    let v = novel();
+    let dir = v.0.join("StoryBible/Characters");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(
+        dir.join("ada.md"),
+        "---\ntype: person\ntitle: Ada\naliases: [Countess]\n---\n",
+    )
+    .unwrap();
+    let places = v.0.join("StoryBible/Places");
+    fs::create_dir_all(&places).unwrap();
+    fs::write(
+        places.join("port.md"),
+        "---\ntype: place\ntitle: Port\n---\n",
+    )
+    .unwrap();
+    let path = v.0.join("Chapters/2.md");
+    fs::write(
+        &path,
+        "---\ncharacters: [\"[[Bob]]\"]\nplaces:\n  - Hill\ncustom: keep\n---\nNight.",
+    )
+    .unwrap();
+    fs::write(
+        v.0.join("Chapters/open.md"),
+        "---\nposition: 1\n---\n<!-- scene: Location: [[Port]] -->\n\n[[Countess]] saw [[Ada]].",
+    )
+    .unwrap();
+    json(&v, &["move", "1.1", "2"], 0);
+    let updated = fs::read_to_string(path).unwrap();
+    assert!(
+        updated.contains("characters: [\"[[Ada]]\", \"[[Bob]]\"]"),
+        "{updated}"
+    );
+    assert!(
+        updated.contains("places:\n  - \"[[Port]]\"\n  - Hill\ncustom: keep"),
+        "{updated}"
+    );
 }

@@ -85,6 +85,29 @@ to control matching. Search refreshes the disposable SQLite cache from
 saved Markdown and can add the cache exclusion to `.gitignore`. A file
 matching only metadata may have no matching passages.
 
+### Organize a manuscript
+
+Run `threadmark move` for the current outline. Use `--vault PATH` from outside
+the vault. Addresses are one-based chapter, chapter.scene or chapter.scene.beat
+numbers. Acts use `a1`, `a2`, etc. The unassigned group is `a0`. Read the
+outline again after each move because the numbers follow reading order.
+
+```bash
+threadmark move --json
+threadmark move 2 1 --dry-run
+threadmark move 1.2 2.1 --after
+threadmark move 1.1.2 2.1 --dry-run --json
+threadmark move --new-act "Departure" --description "Leaving home"
+threadmark move 1 a1
+```
+
+Drop before a sibling by default, use `--after` to follow it, or specify a
+parent to append. A scene carries its beats. A beat carries prose and inline
+notes until the next beat or scene. Chapter moves update positions and keep
+filenames. Acts are optional. Unassigned chapters come first. Changes report
+`changed` paths and `dry_run` in JSON. Save a revision before scripted edits.
+The former `plot move`, `--point` and beat `--end` options have been retired.
+
 ### Plot threads and beats
 
 Run `threadmark plot` inside a vault to list threads, milestones and beats
@@ -97,26 +120,21 @@ threadmark plot new-thread "Missing prince" --color '#527acf'
 threadmark plot new-beat chapter-001.md "The letter" --thread THREAD_ID --milestone introduction
 threadmark plot edit-beat BEAT_ID --details "Elena recognizes the seal." --status written
 threadmark plot link OTHER_THREAD_ID BEAT_ID --milestone climax
-threadmark plot move BEAT_ID --start chapter-002.md --end chapter-004.md --dry-run
-threadmark plot move BEAT_ID --point
 threadmark plot edit-thread THREAD_ID --title "The investigation"
 threadmark plot unlink OTHER_THREAD_ID BEAT_ID
 ```
 
 Replace the placeholders with IDs from the list or creation results. For an
 older beat without an ID, use its listed `Chapters/file.md:line` reference.
-Editing, moving or linking assigns a UUID. Run the list again after edits
+Editing or linking assigns a UUID. Run the list again after edits
 because line numbers can change.
 
-- `new-beat` appends a comment to the chapter. Both `--thread` and `--end`
-  are optional. Milestones are `introduction`, `development`, `turning-point`,
+- `new-beat` appends a comment to the chapter. The `--thread` flag
+  is optional. Milestones are `introduction`, `development`, `turning-point`,
   `climax` and `resolution`. Using `link` without a milestone clears the
   existing classification while keeping the link.
-- `move` changes only the specified endpoints. Moved starts go at the top
-  of a chapter after any opening scene marker. Ends go at the bottom.
-  `--point` removes the end. All memberships follow the same beat.
 - `remove-thread THREAD_ID` deletes the thread file, including planning notes.
-  `remove-beat BEAT_ID` removes the comment, its end and all memberships.
+  `remove-beat BEAT_ID` removes the comment and all memberships.
   Preview changes with `--dry-run` and use a Git snapshot for recovery.
 - Add `--json` for scripts. List results contain `threads`, `beats` and
   `errors`. Each beat includes the one-based `scene` containing its start.
@@ -152,7 +170,7 @@ Other check names are `position`, `pov`, `location`, `characters`, `places`,
 
 `validate` checks book, chapter and Story Bible metadata, duplicate document
 and scene IDs and conflicting entity corrections. It also reports duplicate plot IDs,
-missing beat references and invalid end markers. A wikilink can introduce a new entity
+missing beat references and duplicate beat IDs. A wikilink can introduce a new entity
 before its sheet exists. This is valid. Validation runs without writing the
 cache or changing source files.
 

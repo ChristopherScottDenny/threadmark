@@ -58,8 +58,6 @@ enum Action {
         thread: Option<String>,
         #[arg(long, requires = "thread")]
         milestone: Option<String>,
-        #[arg(long)]
-        end: Option<String>,
     },
     /// Edit a beat by ID or its listed chapter:line reference
     EditBeat {
@@ -71,17 +69,7 @@ enum Action {
         #[arg(long)]
         status: Option<String>,
     },
-    /// Reposition a start, set an end, or collapse to a point
-    Move {
-        beat: String,
-        #[arg(long)]
-        start: Option<String>,
-        #[arg(long, conflicts_with = "point")]
-        end: Option<String>,
-        #[arg(long)]
-        point: bool,
-    },
-    /// Remove a beat, its end and all memberships
+    /// Remove a beat and all its memberships
     RemoveBeat { beat: String },
     /// Link a beat or replace its milestone (omit --milestone to clear)
     Link {
@@ -103,7 +91,6 @@ struct Location {
 }
 struct Beat {
     start: Location,
-    end: Option<Location>,
     fields: Yaml,
 }
 struct Thread {
@@ -299,18 +286,7 @@ impl Timeline {
                     line,
                     range: start..prefix + range.end,
                 };
-                if let Some(id) = raw
-                    .strip_prefix("<!-- beat-end: ")
-                    .and_then(|v| v.strip_suffix(" -->"))
-                {
-                    let beat: Option<&mut Beat> =
-                        starts.get(id).and_then(|&i| result.beats.get_mut(i));
-                    match beat {
-                        Some(b) if b.end.is_none() => b.end = Some(loc),
-                        _ => result
-                            .issue(path, format!("Orphan, reversed or duplicate end for {id}")),
-                    }
-                } else if let Some(value) = raw
+                if let Some(value) = raw
                     .strip_prefix("<!-- beat:")
                     .and_then(|v| v.strip_suffix("-->"))
                 {
@@ -321,11 +297,7 @@ impl Timeline {
                                     result.issue(path, format!("Duplicate beat ID {id}"))
                                 }
                             }
-                            result.beats.push(Beat {
-                                start: loc,
-                                end: None,
-                                fields,
-                            });
+                            result.beats.push(Beat { start: loc, fields });
                         }
                         Err((_, e)) => {
                             result.issue(path, format!("Beat at line {}: {e}", loc.line))
@@ -395,14 +367,12 @@ impl Timeline {
                 .as_mapping_get("status")
                 .and_then(Yaml::as_str)
                 .unwrap_or("planned");
-            let end = b.end.as_ref().map(|e| &e.path);
             let path = &b.start.path;
             let line = b.start.line;
             lines.push(format!(
-                "Beat {reference}\t{label}\t{status}\t{path}:{line}{}",
-                end.map(|s| format!(" → {s}")).unwrap_or_default()
+                "Beat {reference}\t{label}\t{status}\t{path}:{line}"
             ));
-            beats.push(json!({"id":b.fields.as_mapping_get("id").and_then(Yaml::as_str),"reference":reference,"label":label,"status":status,"details":b.fields.as_mapping_get("details").and_then(Yaml::as_str),"chapter":path,"scene":b.start.scene,"line":line,"end":end}));
+            beats.push(json!({"id":b.fields.as_mapping_get("id").and_then(Yaml::as_str),"reference":reference,"label":label,"status":status,"details":b.fields.as_mapping_get("details").and_then(Yaml::as_str),"chapter":path,"scene":b.start.scene,"line":line}));
         }
         if json {
             report(&json!({"threads":threads,"beats":beats,"errors":self.errors}))?
@@ -443,26 +413,13 @@ pub fn run(opts: Options) -> ResultCli {
         Action::RemoveBeat { .. } => -1,
         _ => 0,
     };
-    let expect_end = match &action {
-        Action::NewBeat { end, .. } => Some(end.is_some()),
-        Action::Move { point: true, .. } => Some(false),
-        Action::Move { end: Some(_), .. } => Some(true),
-        _ => None,
-    };
     let mut next = files.clone();
     let id = timeline.change(action, &mut next, &order)?;
     let updated = Timeline::scan(&next, &order);
     if let Some(e) = updated.errors.first() {
         return Err(fail(format!("{}: {}", e.path, e.message)));
     }
-    if updated.beats.len() as isize != timeline.beats.len() as isize + delta
-        || expect_end.is_some_and(|want| {
-            !updated
-                .beats
-                .iter()
-                .any(|b| b.reference() == id && b.end.is_some() == want)
-        })
-    {
+    if updated.beats.len() as isize != timeline.beats.len() as isize + delta {
         return Err(fail(
             "Check Markdown around the destination. A beat marker would be hidden.",
         ));

@@ -1,5 +1,5 @@
 import { expect, test } from './fixture'
-import { hasExternalBeatEnd, copyChapter, indexBeats, position, readThread, updateBeat, writeThread } from '../../src/plotting'
+import { copyChapter, indexBeats, readThread, updateBeat, writeThread } from '../../src/plotting'
 
 const file = (body: string, path = 'Chapters/one.md') => ({ body, path, words: 1, frontmatter: '',
   navigation: { id: null, title: null, position: null } })
@@ -12,27 +12,18 @@ test('timeline creation preserves prose and rejects swallowed comments', () => {
   expect(() => updateBeat(file('~~~\ncode'), undefined, 'fresh', 'Clue', '', 'planned')).toThrow('unclosed')
 })
 
-test('stable markers survive reindex, duplication and overlapping ranges', () => {
+test('stable markers survive reindex, duplication and legacy ends', () => {
   const one = file('Start\n\n<!-- beat:\nid: lost\nlabel: Lost\ndetails: A clue\n-->\n\n~~~\n<!-- beat: Code -->\n~~~')
   const two = file('Finale', 'Chapters/two.md')
   const { beats } = indexBeats([one, two])
   expect(beats).toHaveLength(1)
-  const edits = position([one, two], beats[0], 'lost', 0, 1)
-  expect(edits.map(edit => edit.path)).toEqual([two.path])
-  const files = [one, file(edits[0].body, two.path)]
-  const rebuilt = indexBeats(files)
-  expect(rebuilt.beats[0].stop?.chapter).toBe(1)
-  expect(indexBeats([...files].reverse()).errors).toHaveLength(1)
-  expect(indexBeats([files[1]]).errors).toHaveLength(1)
+  const files = [one, file('<!-- beat-end: lost -->', two.path)]
+  expect(indexBeats(files).errors).toEqual([])
+  expect(indexBeats(files).beats[0]).not.toHaveProperty('stop')
   expect(indexBeats([files[0], files[0]]).errors.length).toBeGreaterThan(0)
   const paired = file(files[0].body + '\n\n' + files[1].body)
   const copied = indexBeats([file(copyChapter(paired))])
   expect(copied.beats[0].id).not.toBe('lost')
-  expect(copied.beats[0].stop?.id).toBe(copied.beats[0].id)
-  const overlap = file(paired.body.replace('Finale', '<!-- beat:\nid: second\nlabel: Second\n-->') + '\n\n<!-- beat-end: second -->')
-  expect(indexBeats([overlap]).beats.map(b => b.stop?.id)).toEqual(['lost', 'second'])
-  const reversed = () => position(files, rebuilt.beats[0], 'lost', 1, 0)
-  expect(reversed).toThrow('Invalid beat range')
   const thread = '---\nid: arc\ntitle: Mystery\ncolor: "#ffeeaa"\nbeats: []\ncustom: keep\n---\nSynopsis'
   const changed = writeThread({ ...readThread(thread), beats: [{ id: 'lost' }] }, thread)
   expect(changed).toContain('custom: keep')
@@ -276,7 +267,7 @@ test('thread colors follow the theme and preserve custom values', async ({ page 
   await expect(custom).toHaveValue('#fefefe')
 })
 
-test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page }, testInfo) => {
+test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) => {
   await mockPlot(page)
   await page.goto('/')
   const timeline = page.locator('#plot')
@@ -374,18 +365,6 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await form.getByText('Cancel').click()
   await timeline.getByText('Undo timeline edit').click()
   await expect(bars).toHaveCount(2)
-  await bars.first().locator('[title="Resize end"]').dragTo(bars.first().locator('..').locator('.plot-cell').nth(1))
-  await expect(form.getByLabel('End chapter')).toHaveValue('1')
-  await save()
-  // Grab the second column and move the entire range one chapter right.
-  const rect = (await bars.first().boundingBox())!
-  await page.mouse.move(rect.x + 204, rect.y + 12)
-  await page.mouse.down()
-  await page.mouse.move(rect.x + 348, rect.y + 12, { steps: 10 })
-  await page.mouse.up()
-  await expect(form.getByLabel('Start chapter')).toHaveValue('1')
-  await expect(form.getByLabel('End chapter')).toHaveValue('2')
-  await save()
   await page.reload()
   await toggle.click()
   await expect(timeline.getByText('Climax')).toBeVisible()
@@ -395,13 +374,13 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await form.getByText('Reset to defaults').click()
   await save()
   await expect(climax).toHaveText('★')
-  await expect(bars.last()).toHaveCSS('width','280px')
+  await expect(bars.last()).toHaveCSS('width','136px')
   const colors = await bars.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).borderColor))
   expect(new Set(colors).size).toBe(2)
   const chapter = timeline.getByRole('button', { name: 'First', exact: true })
   await timeline.getByLabel('Zoom out').click()
   await expect(chapter).toHaveCSS('width', '108px')
-  await expect(bars.first()).toHaveCSS('width', '208px')
+  await expect(bars.first()).toHaveCSS('width', '100px')
   await timeline.getByLabel('Zoom in').click()
   await expect(chapter).toHaveCSS('width', '144px')
   await timeline.getByText('Fit manuscript').click()
@@ -409,21 +388,17 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await expect.poll(() => timeline.locator('.plot-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
   await expect.poll(async () => (await chapter.boundingBox())!.width).toBeGreaterThan(200)
   await timeline.getByLabel('Reset timeline zoom').click()
-  await expect(bars.last()).toHaveCSS('width', '280px')
+  await expect(bars.last()).toHaveCSS('width', '136px')
   await timeline.screenshot({ path: testInfo.outputPath('timeline.png') })
   await bars.last().getByRole('button').click()
   await expect(page.locator('#preview [data-beat]')).toHaveClass(/ProseMirror-selectednode/)
   await timeline.getByText('Last', { exact: true }).click()
-  await expect(page.locator('#preview [data-beat-end]')).toHaveCount(1)
-  await expect(page.locator('#preview [data-beat-end]')).toBeHidden()
+  await expect(page.locator('#preview [data-beat-end]')).toHaveCount(0)
   await timeline.getByText('Climax').click()
   await form.getByText('Unlink beat').click()
   await expect(bars).toHaveCount(1)
   await timeline.getByText('Undo timeline edit').click()
   await expect(bars).toHaveCount(2)
-  await timeline.getByLabel('Move or resize Reveal').first().click()
-  await form.getByLabel('End chapter').selectOption('')
-  await save()
   await expect(bars.first()).toHaveCSS('width', '136px')
   await timeline.getByLabel('Edit Mystery').click()
   await expect(form.getByLabel('Beat label')).toHaveValue('Reveal')
@@ -441,10 +416,10 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await form.getByText('Remove thread').click()
   await expect(bars).toHaveCount(1)
   await expect(timeline.getByText('Climax')).toBeVisible()
-  await timeline.getByLabel('Create beat in First for Romance').dblclick()
+  await timeline.getByLabel('Create beat in Middle for Romance').dblclick()
   await expect(form.getByLabel('Romance')).toHaveValue('')
   await form.getByText('Cancel').click()
-  await bars.first().locator('..').locator('.plot-cell').first().dblclick()
+  await bars.first().locator('..').locator('.plot-cell').nth(1).dblclick()
   await form.getByLabel('Beat label').fill('Arrival')
   await form.getByLabel('Romance').selectOption('introduction')
   await save()
@@ -452,10 +427,11 @@ test('link a shared beat, extend, move, reopen, jump and unlink', async ({ page 
   await page.reload()
   await toggle.click()
   await expect(timeline.getByLabel('Inspect Arrival')).toBeVisible()
+  await timeline.getByRole('button', { name: 'Middle', exact: true }).click()
   await expect(page.locator('#preview [data-beat]')).toContainText('Arrival')
 })
 
-test('timeline derives beat ownership from scene boundaries independently of thread ranges', () => {
+test('timeline derives beat ownership from scene boundaries despite legacy ends', () => {
   const source = file([
     '<!-- beat:\nid: a\nlabel: Opening\n-->',
     '> ***',
@@ -469,21 +445,17 @@ test('timeline derives beat ownership from scene boundaries independently of thr
   const { beats, errors } = indexBeats([source])
   expect(errors).toEqual([])
   expect(beats.map(b => b.scene)).toEqual([1, 1, 2])
-  expect(beats[0].stop?.sceneId).toBe('station')
   expect(beats[2].sceneName).toBe('Arrival')
   expect(beats[2].sceneId).toBe('station')
   expect(indexBeats([file('<!-- beat:\nid: solo\nlabel: Solo\n-->')]).beats[0].sceneName).toBeUndefined()
   const copied = indexBeats([file(copyChapter(source))]).beats
   expect(copied[2].sceneId).not.toBe('station')
-  expect(copied[2].sceneId).toBe(copied[0].stop?.sceneId)
-  expect(copied[0].stop?.id).toBe(copied[0].id)
   expect(new Set(copied.map(b => b.id)).size).toBe(3)
 })
 
-test('beat removal detects a range ending in another chapter but ignores examples and local ends', () => {
+test('legacy ends and code examples create no beats', () => {
   const start = file('Start')
   const end = file('<!-- beat-end: clue -->', 'Chapters/two.md')
   const example = file('~~~\n<!-- beat-end: clue -->\n~~~', 'Chapters/example.md')
-  expect(hasExternalBeatEnd([start, end], start.path, 'clue')).toBe(true)
-  expect(hasExternalBeatEnd([start, end, example], end.path, 'clue')).toBe(false)
+  expect(indexBeats([start, end, example])).toEqual({ beats: [], errors: [] })
 })
