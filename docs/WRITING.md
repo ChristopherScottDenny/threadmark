@@ -633,6 +633,27 @@ needed. Custom fields are retained, though YAML formatting can change.
 file, copy any pending edits before closing and reopening Book Properties.
 Files with explicit YAML tags must be edited externally.
 
+## Chapter Health
+
+Open **Document properties → Properties** and expand **Chapter Health**.
+The count shows completed checks out of the checks you selected. Click a
+missing value or unresolved name to focus its property. The checklist updates
+as you edit. Reviewing it leaves the chapter unchanged.
+
+By default Threadmark checks for an explicit title, status and summary, and
+checks each declared POV and character against Story Bible names and aliases.
+Several missing or ambiguous names count as one incomplete link check.
+A chapter with no declared characters passes that check. Select **Characters**
+or **Point of view** separately to require a value. A missing sheet is
+a reminder and the wikilink remains valid.
+
+Under **Settings → Chapter Health**, expand **Choose checks** to include or
+exclude each field. Selecting **Position** also shows the chapter order field
+in Properties. A writing goal counts when a word or reading time target is set.
+With no checks selected the panel shows no score. Turn off **Enable Chapter
+Health** to stop checks and hide the panel while retaining your choices.
+These preferences apply to all vaults on this device and the [CLI](CLI.md#chapter-health).
+
 ## Document properties
 
 Open a chapter or Story Bible sheet and choose the right sidebar icon

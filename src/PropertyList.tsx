@@ -22,7 +22,7 @@ export function PropertyList({ field, label, items, locked, update }: Props) {
   const [choices, setChoices] = useState<Record<string, string>>({})
   // Keep the unfinished item in YAML too, so saving while typing never loses it.
   const committed = draft ? items.slice(0, -1) : items
-  return <div className="property-list">
+  return <div className="property-list" data-field={field}>
     <label htmlFor={id}>{label}</label>
     <div className="property-pills">
       {committed.map((item, index) => {

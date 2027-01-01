@@ -1386,3 +1386,8 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .revision-patch pre span { display: block }
 .revision-patch [data-prefix="+"] { background: #48997730 }
 .revision-patch [data-prefix="-"] { background: #ca57482b }
+
+.chapter-health section { margin: 12px 0; font-size: 13px; line-height: 1.7 }
+.chapter-health h4 { margin: 0 0 4px; opacity: .75 }
+.chapter-health button { display: block; font: inherit; color: inherit; background: transparent; cursor: pointer; text-align: left; border: 0; padding: 4px 0; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px }
+#preferences summary { cursor: pointer }

@@ -20,6 +20,15 @@ test.beforeEach(async ({ page }) => {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
       async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, example?: boolean, name?: string, index: number, body: string, revision: string, frontmatter: string }) {
+        if (command === 'health_preferences') {
+          const update = Reflect.get(args, 'update')
+          if (update) localStorage.setItem('health', JSON.stringify(update))
+          return JSON.parse(localStorage.getItem('health') ?? '{"enabled":true,"checks":["summary"]}')
+        }
+        if (command === 'chapter_health') {
+          const findings = args.frontmatter.includes('summary:') ? [] : [{ field: 'summary', message: 'Missing value' }]
+          return { completed: findings.length ? 0 : 1, total: 1, checks: [{ field: 'summary', findings }] }
+        }
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
         if (command === 'export_manuscript') {
@@ -1329,4 +1338,30 @@ test('chapter title autosaves independently of prose and Enter returns to writin
   const prose = page.locator('#preview .ProseMirror')
   await expect(prose).toBeFocused()
   await expect(prose).toHaveText('Day breaks')
+})
+
+test('chapter health follows edits and remembers check selection when disabled', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  await page.locator('#toggle-properties').click()
+  const health = page.locator('.chapter-health')
+  await health.getByText('Chapter Health · 0/1').click()
+  await health.getByText('Summary · Missing value').click()
+  const summary = page.locator('#properties').getByLabel('Summary', { exact: true })
+  await expect(summary).toBeFocused()
+  await summary.fill('First light')
+  await expect(health).toContainText('1/1')
+  await health.getByText('Configure checks…').click()
+  const settings = page.locator('#preferences')
+  await settings.getByText('Choose checks (1)').click()
+  await settings.getByLabel('Summary', { exact: true }).uncheck()
+  await expect(health).toContainText('No checks selected')
+  const toggle = settings.getByLabel('Enable Chapter Health')
+  await toggle.uncheck()
+  await expect(health).toHaveCount(0)
+  await toggle.check()
+  await expect(settings).toContainText('Choose checks (0)')
+  await settings.getByText('Done').click()
+  await expect(health).toContainText('No checks selected')
 })
