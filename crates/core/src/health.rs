@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
     fs,
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -58,24 +58,17 @@ impl Default for Preferences {
     }
 }
 
-/// Path beside the user settings file.
-pub fn preferences_path() -> Result<PathBuf> {
-    crate::settings::default_settings_path()
-        .filter(|p| p.file_name().is_some())
-        .map(|p| p.with_extension("health.json"))
-        .ok_or_else(|| ThreadmarkError::Parse("Missing user settings path".into()))
-}
-
 impl Preferences {
-    /// Read saved choices, using defaults only when absent.
+    /// Read application defaults and any legacy user choices.
     pub fn load() -> Result<Self> {
-        let path = preferences_path()?;
-        match fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes)
-                .map_err(|e| ThreadmarkError::Parse(format!("{}: {e}", path.display()))),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(source) => Err(ThreadmarkError::IoAt { path, source }),
-        }
+        Self::for_vault(None)
+    }
+    /// Resolve explicit per-vault overrides independently for each property.
+    pub fn for_vault(root: Option<&Path>) -> Result<Self> {
+        serde_json::from_value(
+            crate::preferences::resolved(root)?.effective["chapter_health"].clone(),
+        )
+        .map_err(|e| ThreadmarkError::Parse(e.to_string()))
     }
 }
 

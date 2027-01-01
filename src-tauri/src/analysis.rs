@@ -193,7 +193,9 @@ fn download(agent: &ureq::Agent, asset: &Asset) -> Result<Box<dyn Read>, String>
     Ok(response.into_reader())
 }
 
-fn settings_path<R: tauri::Runtime>(_app: &tauri::AppHandle<R>) -> Result<PathBuf, String> {
+pub(super) fn settings_path<R: tauri::Runtime>(
+    _app: &tauri::AppHandle<R>,
+) -> Result<PathBuf, String> {
     // Mock desktop sessions must never read or overwrite the writer's preferences.
     #[cfg(test)]
     if let Some(paths) = _app.try_state::<Paths>() {

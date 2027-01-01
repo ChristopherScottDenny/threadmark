@@ -6,6 +6,7 @@ mod health;
 mod manuscript;
 mod organize;
 mod plotting;
+mod preferences;
 mod proofing;
 mod sheets;
 mod templates;
@@ -838,6 +839,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         .manage(analysis::Engine::default())
         .manage(std::sync::Arc::new(proofing::Proofing::default()))
         .invoke_handler(tauri::generate_handler![
+            menu::enable_commands,
             timeline::timeline_window,
             export::export_manuscript,
             load_book,
@@ -869,7 +871,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             plotting::save_plot,
             manuscript::manage_manuscript,
             organize::organize,
-            health::health_preferences,
+            preferences::preferences,
+            preferences::open_preferences,
             health::chapter_health,
             manuscript::manuscript_trash,
             sheets::create_sheet,

@@ -447,6 +447,18 @@ fn chapter_health_reads_shared_preferences_without_writing() {
         .unwrap();
         assert_eq!(report()["chapters"], serde_json::json!([]));
     }
+    fs::write(
+        v.0.join("settings.toml"),
+        "[chapter_health]\nchecks=['title','summary']\nenabled=false",
+    )
+    .unwrap();
+    fs::create_dir_all(v.0.join(".threadmark")).unwrap();
+    fs::write(
+        v.0.join(".threadmark/settings.toml"),
+        "[chapter_health]\nenabled=true",
+    )
+    .unwrap();
+    assert_eq!(report()["chapters"][0]["total"], 2);
     assert!(!v.0.join(".threadmark/index.sqlite").exists());
 }
 

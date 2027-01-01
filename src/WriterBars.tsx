@@ -103,7 +103,8 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
     function focusFirst(event: Event) {
       if ((event as ToggleEvent).newState === 'open') menu.current?.querySelector('button')?.focus()
     }
-    const element = menu.current!
+    const element = menu.current
+    if (!element) return
     element.addEventListener('toggle', focusFirst)
     return () => element.removeEventListener('toggle', focusFirst)
   }, [])
@@ -151,11 +152,11 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
         </svg>
       </button>}
       <Appearance />
-      <button id="more" aria-label="More actions" title="More actions" popoverTarget="actions" disabled={busy}>
+      {!desktop && <button id="more" aria-label="More actions" title="More actions" popoverTarget="actions" disabled={busy}>
         <svg width="20" height="16" fill="currentColor" aria-hidden="true">
           {[3,10,17].map(x => <circle key={x} cx={x} cy="8" r="1.6"/>)}
         </svg>
-      </button>
+      </button>}
       {desktop && <button id="toggle-explorer" aria-label="Toggle file explorer" aria-controls="explorer"
         aria-expanded={explorer} onClick={() => run('explorer')} title={`File explorer (${mod}\\)`}>
         <PanelIcon />
@@ -169,7 +170,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
         <PanelIcon right />
       </button>}
     </div>
-    <div id="actions" ref={menu} popover="auto" role="group" aria-label="Document actions"
+    {!desktop && <div id="actions" ref={menu} popover="auto" role="group" aria-label="Document actions"
       onKeyDown={navigateMenu}>
       {Object.entries(actions).map(([name, group]) => group.length > 0 && (
         <div key={name} role="group" aria-label={name}>
@@ -181,7 +182,7 @@ export function WriterHeader({ canBack, canForward, split, canSplit, hasVault, f
           ))}
         </div>
       ))}
-    </div>
+    </div>}
   </header>
 }
 

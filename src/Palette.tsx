@@ -1,7 +1,7 @@
 import { fuzzyScore } from './fuzzyScore'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Modal } from './Modal'
-import { commandGroups, palette } from './commands'
+import { commandGroups, desktopGroups, palette } from './commands'
 
 const aliases: Record<string, string> = {
   guide: 'help documentation manual user guide',
@@ -23,7 +23,7 @@ interface Props {
 }
 
 export function Palette({ showShortcuts, split, canSplit, hasVault, desktop, inFile, chapter, run, close }: Props) {
-  const groups = commandGroups({ split, canSplit, hasVault, desktop, inFile, chapter })
+  const groups = (desktop ? desktopGroups : commandGroups)({ split, canSplit, hasVault, desktop, inFile, chapter })
   const entries = Object.entries(groups).flatMap(([group, items]) =>
     items.map(([action, label, shortcut]) => ({ group, action, label, shortcut })))
   const [shortcuts, setShortcuts] = useState(showShortcuts)

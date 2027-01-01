@@ -1,12 +1,20 @@
-import { useState } from 'react'
+import { savePreference } from './preferences'
+import { useState, useLayoutEffect } from 'react'
 
 type Mode = 'expanded' | 'icons' | 'hidden'
-export function useSidebar(saved: string | null = null) {
+export function useSidebar(saved: string | null = null, configured?: Mode) {
   // Start compact, with the first header toggle opening the full panel.
   const [state, setMode] = useState<Mode | 'initial'>(saved === 'true' ? 'expanded' : saved === 'false' ? 'hidden' : 'initial')
   const mode = state === 'initial' ? 'icons' : state
-  const show = (open: boolean) => setMode(open ? 'expanded' : 'hidden')
-  const cycle = () => setMode(previous => previous === 'expanded' ? 'icons' : previous === 'icons' ? 'hidden' : 'expanded')
+  useLayoutEffect(() => {
+    if (configured) setMode(previous => previous === 'initial' && configured === 'icons' ? previous : configured)
+  }, [configured])
+  function update(value: Mode) {
+    setMode(value)
+    if (configured) savePreference({ section: 'layout', key: 'explorer', value })
+  }
+  const show = (open: boolean) => update(open ? 'expanded' : 'hidden')
+  const cycle = () => update(state === 'expanded' ? 'icons' : state === 'icons' ? 'hidden' : 'expanded')
   return { mode, show, cycle }
 }
 
