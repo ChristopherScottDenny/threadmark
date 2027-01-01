@@ -1,5 +1,12 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+
+const manifest = (process.env.DOCS_SOURCE ?? '../docs') + '/guides.json';
+const groups = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : [
+  { label: 'Guides', items: ['writing', 'cli'] },
+  { label: 'Reference', items: ['schema'] },
+];
 
 export default defineConfig({
   site: 'https://christopherscottdenny.github.io',
@@ -8,6 +15,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Threadmark Documentation',
+      favicon: '/favicon.png',
       description: 'Guides and references for writing with Threadmark.',
       components: { PageTitle: './src/PageTitle.astro' },
       customCss: ['./src/downloads.css'],
@@ -20,14 +28,7 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Home', link: '/' },
-        {
-          label: 'Guides',
-          items: ['writing', 'cli'],
-        },
-        {
-          label: 'Reference',
-          items: ['schema'],
-        },
+        ...groups,
       ],
     }),
   ],
