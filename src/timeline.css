@@ -85,3 +85,6 @@
 .marker-settings > div { display: flex; gap: 6px }
 .marker-settings button:first-child { margin-right: auto }
 .plot-bar b { font-size: 14px; font-weight: normal }
+
+body.detached-timeline #root { grid-template-rows: minmax(0, 1fr) }
+.detached-timeline #plot { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0 }

@@ -40,17 +40,29 @@ test('stable markers survive reindex, duplication and overlapping ranges', () =>
 })
 
 async function mockPlot(page: import('@playwright/test').Page) {
-  await page.addInitScript(() => {
+  await page.context().addInitScript(() => {
+    const windows = new Map<string, Window>()
     const files = JSON.parse(sessionStorage.getItem('chapters') ?? 'null') ?? ['First','Middle','Last'].map((title, i) => ({
       path: 'Chapters/' + title + '.md', navigation: { title, position: i, id: title }, words: 1, frontmatter: '',
       body: title + (i ? '' : '\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter')
     }))
     const threads = JSON.parse(sessionStorage.getItem('arcs') ?? '{}')
     Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
-      metadata: { currentWindow: { label: 'main' } }, transformCallback: () => 1,
+      metadata: { currentWindow: { label: window.name.startsWith('timeline-') ? window.name : 'main' } }, transformCallback: () => 1,
       async invoke(command: string, args: any) {
+        if (command === 'timeline_window') {
+          const label = 'timeline-' + args.session
+          if (args.action === 'open') windows.set(label, window.open('/', label)!)
+          const child = windows.get(label)
+          if (args.action === 'close') child?.close()
+          return !!child && !child.closed
+        }
         if (command === 'restore_vault') return structuredClone({ preference_key: sessionStorage.getItem('vaultKey') ?? 'first', name: 'Book', files, resume_index: 0, wpm: 240 })
         if (command === 'editor_index') return { entities: JSON.parse(sessionStorage.getItem('mentions') ?? '[]'), skipped: [] }
+        if (command === 'refresh_file' && sessionStorage.getItem('reordered') && args.index === 0) {
+          files[0].navigation.position = 4
+          return structuredClone(files[0])
+        }
         if (command === 'plot_files') return structuredClone(threads)
         if (command === 'save_plot') {
           const { chapters } = args
@@ -125,6 +137,65 @@ test('appearance heatmap uses shared chapter totals and restores row colors', as
   await expect(legend.last()).toHaveText('10+')
   await toggle.uncheck()
   expect(await color(3)).toBe(original)
+})
+
+test('detached timeline follows split panes, saves, redocks and reopens', async ({ page }) => {
+  await mockPlot(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Split view', exact: true }).click()
+  await page.locator('#quick-results [title="Chapters/Middle.md"]').click()
+  await page.getByLabel('Toggle Story Timeline').click()
+  const plot = page.locator('#plot')
+  await plot.getByLabel('Zoom in').click()
+  await plot.getByRole('button', { name: /Characters/ }).click()
+  await plot.getByLabel('Appearance heatmap').check()
+  await plot.getByRole('slider').press('End')
+  async function detach() {
+    const opened = page.waitForEvent('popup')
+    await plot.getByText('Detach', { exact: true }).click()
+    const child = await opened
+    await expect(child.getByText('Redock', { exact: true })).toBeVisible()
+    await expect(child.locator('.heat-key b').last()).toHaveText('5+')
+    await expect(child.locator('.ProseMirror')).toHaveCount(0)
+    await expect(plot).toHaveCount(0)
+    return child
+  }
+  const child = await detach()
+  await expect(child.getByLabel('Reset timeline zoom')).toHaveText('125%')
+  await expect(child.getByRole('button', { name: /Characters/ })).toHaveAttribute('aria-expanded', 'false')
+  await expect(child.locator('.plot-head [aria-current=true]')).toHaveText('Middle')
+  await child.locator('.plot-bar').getByText('Reveal', { exact: false }).first().click()
+  await expect(child.locator('.plot-head [aria-current=true]')).toHaveText('First')
+  await child.getByLabel('Create beat in Last').click()
+  await child.getByLabel('Beat label').fill('Return')
+  await child.locator('.plot-dialog').getByText('Save', { exact: true }).click()
+  await expect(child.getByLabel('Inspect Return')).toBeVisible()
+  await child.getByLabel('Zoom out').click()
+  await child.getByText('Redock', { exact: true }).click()
+  await expect(plot.getByLabel('Inspect Return')).toBeVisible()
+  await expect(plot.getByLabel('Reset timeline zoom')).toHaveText('100%')
+  await expect.poll(() => child.isClosed()).toBe(true)
+  const reopened = await detach()
+  await reopened.close()
+  await expect(plot.getByLabel('Inspect Return')).toBeVisible()
+})
+
+test('detached timeline follows saved order and closes with its vault', async ({ page }) => {
+  await mockPlot(page)
+  await page.goto('/')
+  await page.getByLabel('Toggle Story Timeline').click()
+  const opened = page.waitForEvent('popup')
+  await page.getByText('Detach', { exact: true }).click()
+  const child = await opened
+  const headings = child.locator('.plot-head .plot-cell')
+  await expect(headings).toHaveText(['First', 'Middle', 'Last'])
+  await page.evaluate(() => sessionStorage.setItem('reordered', 'yes'))
+  await child.getByRole('button', { name: 'Reload', exact: true }).click()
+  await expect(headings).toHaveText(['Middle', 'Last', 'First'])
+  await page.getByLabel('More actions').click()
+  await page.getByRole('button', { name: 'Close vault' }).click()
+  await expect.poll(() => child.isClosed()).toBe(true)
+  await expect(page.locator('#plot')).toHaveCount(0)
 })
 
 test('timeline groups saved mentions and follows chapter order', async ({ page }) => {

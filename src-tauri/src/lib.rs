@@ -7,6 +7,7 @@ mod plotting;
 mod proofing;
 mod sheets;
 mod templates;
+mod timeline;
 mod trash;
 mod vaults;
 use notify::{RecursiveMode, Watcher};
@@ -834,6 +835,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         .manage(analysis::Engine::default())
         .manage(std::sync::Arc::new(proofing::Proofing::default()))
         .invoke_handler(tauri::generate_handler![
+            timeline::timeline_window,
             export::export_manuscript,
             load_book,
             save_book,
@@ -889,6 +891,11 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
 
 pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                timeline::close_all(window.app_handle());
+            }
+        })
         .menu(menu::menu)
         .on_menu_event(menu::handle);
     configure(builder)
