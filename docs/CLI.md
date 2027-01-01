@@ -154,14 +154,19 @@ The chapter argument accepts a filename or a path such as `Chapters/chapter-001.
 Incomplete checks are advisory and exit successfully. Disabled health or an
 empty selection returns an empty chapter list without a score.
 
-The CLI reads the same user preferences as **Settings → Chapter Health**.
-By default it checks title, status, summary and character links. For an isolated
-configuration, set `THREADMARK_SETTINGS` to a TOML path such as
-`/tmp/revision.toml` and put the following JSON in `/tmp/revision.health.json`.
+The CLI reads the application settings and then the vault overrides described in
+[Settings files](SCHEMA.md#settings-files). To isolate the application configuration,
+set `THREADMARK_SETTINGS` to a file such as `/tmp/revision.toml`. The defaults are
 
-```json
-{"enabled": true, "checks": ["title", "status", "summary", "character_links"]}
+```toml
+[chapter_health]
+enabled = true
+checks = ["title", "status", "summary", "character_links"]
 ```
+
+The CLI can read legacy `settings.health.json` without migrating it.
+For `lint`, an explicit `--dialect` takes precedence over `proofreading.language`.
+Invoking lint with automatic proofreading off uses US English.
 
 Other check names are `position`, `pov`, `location`, `characters`, `places`,
 `tags` and `writing_goals`. Each selected check counts once per chapter.

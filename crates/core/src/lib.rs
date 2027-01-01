@@ -130,6 +130,7 @@ pub mod entity;
 /// Entity mention extraction APIs and the deterministic fallback.
 pub mod extractor;
 
+pub mod preferences;
 /// User-level Threadmark settings.
 pub mod settings;
 

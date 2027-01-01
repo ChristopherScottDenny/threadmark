@@ -10,135 +10,105 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menu.insert(&Submenu::new(app, "File", true)?, 0)?;
     #[cfg(not(target_os = "macos"))]
     menu.insert(&Submenu::new(app, "View", true)?, 2)?;
-    let separator = || PredefinedMenuItem::separator(app);
-    let item = |id: &str, title: &str, shortcut: &str| {
-        MenuItem::with_id(
-            app,
-            format!("writer-{id}"),
-            title,
-            true,
-            cfg!(target_os = "macos").then_some(shortcut),
-        )
-    };
-    let action = |id: &str, title: &str| {
-        MenuItem::with_id(app, format!("writer-{id}"), title, true, None::<&str>)
-    };
+    #[cfg(target_os = "linux")]
+    if let Some(MenuItemKind::Submenu(file)) = menu.items()?.first() {
+        file.append(&PredefinedMenuItem::quit(app, None)?)?;
+    }
+    let commands: Vec<Command> =
+        serde_json::from_str(include_str!("../../src/desktopCommands.json"))
+            .expect("bundled desktop command registry");
+    let position = if cfg!(target_os = "macos") { 4 } else { 3 };
+    for (offset, name) in ["Manuscript", "Format", "Tools", "History"]
+        .iter()
+        .enumerate()
+    {
+        menu.insert(&Submenu::new(app, *name, true)?, position + offset)?;
+    }
     for entry in menu.items()? {
         let MenuItemKind::Submenu(sub) = entry else {
             continue;
         };
-        match sub.text()?.as_str() {
-            "File" => sub.insert_items(
-                &[
-                    &action("create", "New Vault…")?,
-                    &item("open", "Open Vault…", "Cmd+O")?,
-                    &item("vaults", "Switch Vault…", "Cmd+Shift+O")?,
-                    &action("book", "Book Properties…")?,
-                    &action("close-vault", "Close Vault")?,
-                    &separator()?,
-                    &action("new-chapter", "New Chapter")?,
-                    &item("files", "Quick Open…", "Cmd+P")?,
-                    &item("find", "Find in Document…", "Cmd+F")?,
-                    &item("search", "Search Entire Vault…", "Cmd+Shift+F")?,
-                    &action("search-selection", "Search for Selected Text")?,
-                    &separator()?,
-                    &item("save", "Save", "Cmd+S")?,
-                    &action("revision", "Save Revision…")?,
-                    &action("diff", "Review Changes…")?,
-                    &separator()?,
-                    &action("settings", "Settings…")?,
-                    &action("model", "Entity Model Settings…")?,
-                    #[cfg(not(target_os = "linux"))]
-                    &separator()?,
-                ],
-                0,
-            )?,
-            "Edit" => {
-                // Route Undo and Redo to ProseMirror's history instead of AppKit's.
-                sub.remove_at(0)?;
-                sub.remove_at(0)?;
-                sub.insert_items(
-                    &[
-                        &item("undo", "Undo", "Cmd+Z")?,
-                        &item("redo", "Redo", "Cmd+Shift+Z")?,
-                    ],
-                    0,
-                )?;
+        let name = sub.text()?;
+        let application = cfg!(target_os = "macos") && name == app.package_info().name;
+        if name == "Edit" {
+            // Use ProseMirror history while retaining the OS clipboard actions.
+            sub.remove_at(0)?;
+            sub.remove_at(0)?;
+        }
+        if application || (!cfg!(target_os = "macos") && name == "Help") {
+            sub.remove_at(0)?;
+        }
+        let mut at = 0;
+        let mut previous = "";
+        for command in &commands {
+            let belongs = match command.id.as_str() {
+                "settings" => application || (!cfg!(target_os = "macos") && name == "Edit"),
+                "about" => application || (!cfg!(target_os = "macos") && name == "Help"),
+                _ => command.group == name,
+            };
+            if !belongs {
+                continue;
             }
-            "View" => sub.insert_items(
-                &[
-                    &item("palette", "Command Palette…", "Cmd+Shift+P")?,
-                    &separator()?,
-                    &item("explorer", "Toggle File Explorer", "Cmd+Backslash")?,
-                    &action("properties", "Toggle Document Properties")?,
-                    &item(
-                        "properties-tab",
-                        "Toggle Properties Tab",
-                        "Cmd+Shift+Backslash",
-                    )?,
-                    &item("entities", "Toggle Entities Tab", "Cmd+Shift+E")?,
-                    &action("split", "Toggle Split View")?,
-                    &separator()?,
-                    &item("focus", "Toggle Focus Mode", "Cmd+Shift+J")?,
-                    &item("typewriter", "Toggle Typewriter Scrolling", "Cmd+Shift+T")?,
-                    &item("theme", "Toggle Dark Mode", "Cmd+Shift+D")?,
-                    #[cfg(target_os = "macos")]
-                    &separator()?,
-                ],
-                0,
-            )?,
-            #[cfg(target_os = "macos")]
-            name if name == app.package_info().name => {
-                sub.remove_at(0)?;
-                sub.insert(&action("about", "About Threadmark")?, 0)?;
+            if at > 0
+                && (command.group != previous
+                    || matches!(
+                        command.id.as_str(),
+                        "new-chapter" | "save" | "find" | "focus" | "quote" | "trash"
+                    ))
+            {
+                sub.insert(&PredefinedMenuItem::separator(app)?, at)?;
+                at += 1;
             }
-            "Help" => {
-                #[cfg(not(target_os = "macos"))]
-                {
-                    sub.remove_at(0)?;
-                    sub.insert(&action("about", "About Threadmark")?, 0)?;
-                }
-                sub.insert(&action("help", "Keyboard Shortcuts…")?, 0)?;
-                sub.insert(&action("guide", "Writer’s Guide")?, 0)?;
-            }
-            _ => {}
+            let key = command.key.as_ref().map(|key| format!("CmdOrCtrl+{key}"));
+            let item = MenuItem::with_id(
+                app,
+                format!("writer-{}", command.id),
+                &command.label,
+                command.scope.is_none(),
+                key.as_deref(),
+            )?;
+            sub.insert(&item, at)?;
+            at += 1;
+            previous = &command.group;
+        }
+        if at > 0 && sub.items()?.len() > at && !application && name != "Edit" {
+            sub.insert(&PredefinedMenuItem::separator(app)?, at)?;
         }
     }
-    let format = Submenu::with_items(
-        app,
-        "Format",
-        true,
-        &[
-            &item("bold", "Bold", "Cmd+B")?,
-            &item("italic", "Italic", "Cmd+I")?,
-            &item("strike", "Strikethrough", "Cmd+Shift+X")?,
-            &item("code", "Inline Code", "Cmd+E")?,
-            &separator()?,
-            &item("quote", "Blockquote", "Cmd+Shift+Period")?,
-            &item("0", "Paragraph", "Cmd+Alt+0")?,
-        ],
-    )?;
-    for level in 1..=3 {
-        format.append(&item(
-            &level.to_string(),
-            &format!("Heading {level}"),
-            &format!("Cmd+Alt+{level}"),
-        )?)?;
-    }
-    let writing = Submenu::with_items(
-        app,
-        "Writing",
-        true,
-        &[
-            &action("scene", "Insert Scene Break")?,
-            &action("goal", "Set Writing Goal")?,
-            &action("analyze", "Analyze Chapter")?,
-        ],
-    )?;
-    let position = if cfg!(target_os = "macos") { 3 } else { 2 };
-    menu.insert(&writing, position)?;
-    menu.insert(&format, position + 1)?;
     Ok(menu)
+}
+
+#[derive(serde::Deserialize)]
+struct Command {
+    id: String,
+    group: String,
+    label: String,
+    key: Option<String>,
+    scope: Option<String>,
+}
+
+#[tauri::command]
+pub(super) fn enable_commands<R: tauri::Runtime>(
+    app: AppHandle<R>,
+    enabled: std::collections::HashSet<String>,
+) -> Result<(), String> {
+    let Some(menu) = app.menu() else {
+        return Ok(());
+    };
+    for entry in menu.items().map_err(|e| e.to_string())? {
+        let MenuItemKind::Submenu(sub) = entry else {
+            continue;
+        };
+        for child in sub.items().map_err(|e| e.to_string())? {
+            if let MenuItemKind::MenuItem(item) = child {
+                if let Some(action) = item.id().as_ref().strip_prefix("writer-") {
+                    item.set_enabled(enabled.contains(action))
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 pub fn handle(app: &AppHandle, event: tauri::menu::MenuEvent) {

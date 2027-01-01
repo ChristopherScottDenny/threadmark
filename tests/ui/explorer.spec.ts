@@ -19,11 +19,34 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1,
-      async invoke(command: string, args: { recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, example?: boolean, name?: string, index: number, body: string, revision: string, frontmatter: string }) {
-        if (command === 'health_preferences') {
-          const update = Reflect.get(args, 'update')
-          if (update) localStorage.setItem('health', JSON.stringify(update))
-          return JSON.parse(localStorage.getItem('health') ?? '{"enabled":true,"checks":["summary"]}')
+      async invoke(command: string, args: { enabled?: string[], recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, example?: boolean, name?: string, index: number, body: string, revision: string, frontmatter: string }) {
+        if (command === 'enable_commands') {
+          Reflect.set(window, 'enabledCommands', args.enabled)
+          return
+        }
+        if (command === 'preferences') {
+          if (sessionStorage.getItem('invalidSettings')) throw 'Invalid settings.toml'
+          const application = JSON.parse(localStorage.getItem('application') ?? 'null') ?? {
+            chapter_health: { enabled: true, checks: ['summary'] }, proofreading: { language: 'off' },
+            layout: { explorer: 'icons', explorer_width: 256 }, analysis: { delay_ms: 1000 },
+            appearance: { theme: 'default', font: 'Literata', font_size: 20, line_height: 1.65, line_width: 68 },
+            writing: { typewriter: false, focus_highlight: 'none' },
+          }
+          const vault = Reflect.get(args, 'vaultKey')
+          const overrides = JSON.parse(localStorage.getItem(vault) ?? '{}')
+          const edit = Reflect.get(args, 'edit')
+          if (edit) {
+            const scoped = Reflect.get(args, 'scope') === 'vault'
+            const target = scoped ? overrides : application
+            const fields = target[edit.section] ??= {}
+            if (!edit.key) delete target[edit.section]
+            else if (edit.value === undefined) delete fields[edit.key]
+            else fields[edit.key] = edit.value
+            localStorage.setItem(scoped ? vault : 'application', JSON.stringify(target))
+          }
+          const effective = structuredClone(application)
+          for (const key of Object.keys(overrides)) Object.assign(effective[key], overrides[key])
+          return { application, effective, overrides }
         }
         if (command === 'chapter_health') {
           const findings = args.frontmatter.includes('summary:') ? [] : [{ field: 'summary', message: 'Missing value' }]
@@ -65,7 +88,7 @@ test.beforeEach(async ({ page }) => {
         }
         if (command === 'open_vault') {
           if (sessionStorage.getItem('empty')) return { name: 'Empty', files: [], resume_index: null, wpm: 180 }
-          if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', files, resume_index: 4, wpm: 180 }
+          if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', preference_key: 'second', files, resume_index: 4, wpm: 180 }
           if (args.create && args.example) {
             sessionStorage.setItem('exampleName', args.name ?? '')
             if (sessionStorage.getItem('cancelExample')) return null
@@ -78,11 +101,11 @@ test.beforeEach(async ({ page }) => {
           }
           if (sessionStorage.getItem('duplicateTitles')) files[2].navigation.title = 'Morning'
           sessionStorage.setItem('chosen', 'Novel')
-          return { name: 'Novel', files, wpm: 180 }
+          return { name: 'Novel', preference_key: 'novel', files, wpm: 180 }
         }
         if (command === 'restore_vault') {
           if (sessionStorage.getItem('chosen') === 'missing') throw 'Folder unavailable'
-          return sessionStorage.getItem('chosen') ? { name: 'Novel', files, wpm: 180, resume_index: 3 } : null
+          return sessionStorage.getItem('chosen') ? { name: 'Novel', preference_key: 'novel', files, wpm: 180, resume_index: 3 } : null
         }
         if (command === 'plot_files') return {}
         if (command === 'manage_manuscript') {
@@ -282,8 +305,8 @@ test('Git review compares unsaved prose, cancels safely and applies only chosen 
   await expect(editor).toBeFocused()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Day breaks slowly')
-  await page.locator('#more').click()
-  await page.locator('#diff').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-diff').click()
   const review = page.locator('#review')
   await expect(review).toContainText('Change 1 of 2')
   await expect(editor.locator('.review-old').first()).toContainText('Night')
@@ -302,13 +325,12 @@ test('Git review compares unsaved prose, cancels safely and applies only chosen 
   await expect(editor).toHaveText('Night breaks slowly')
   await page.keyboard.press('ControlOrMeta+z')
   await expect(editor).toHaveText('Day breaks slowly')
-  await page.locator('#more').click()
-  await page.locator('#diff').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-diff').click()
   await page.getByLabel('Git revision').selectOption('abc1235')
   await expect(review).toContainText('Change 1 of 1')
   await page.keyboard.press('Escape')
-  await page.locator('#more').click()
-  await page.locator('#save').click()
+  await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('#file-status')).toHaveText('Saved')
 })
 
@@ -316,8 +338,8 @@ test('Git review handles an untracked file', async ({page}) => {
   await openWithExplorer(page)
   await page.getByText('Night').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
-  await page.locator('#more').click()
-  await page.locator('#diff').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-diff').click()
   await expect(page.locator('#review')).toContainText('No Git history')
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
@@ -328,8 +350,8 @@ test('review restores a deleted paragraph with its formatting', async ({page}) =
   await page.getByText('Morning').click()
   const editor = page.locator('#preview .ProseMirror')
   await expect(editor).toBeFocused()
-  await page.locator('#more').click()
-  await page.locator('#diff').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-diff').click()
   await page.getByLabel('Git revision').selectOption('abc1235')
   await expect(page.locator('#review')).toContainText('No changes')
   await page.getByLabel('Git revision').selectOption('abc1236')
@@ -374,8 +396,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await expect(page.locator('.breadcrumbs')).toContainText('Scene 1')
   expect(await page.evaluate(() => getSelection()?.anchorOffset)).toBe(0)
   await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
-  await page.locator('#more').click()
-  await page.locator('#save').click()
+  await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('#file-status')).toHaveText('Saved')
   await expect(page.locator('#count')).toHaveText('4 words')
   await page.getByText('Morning').click()
@@ -472,8 +493,7 @@ test('properties stay recoverable after a failed save and reset independently of
   await panel.getByLabel('Summary').fill('An outline')
   await panel.getByLabel('Word target').fill('300')
   await panel.getByLabel('Word target').fill('')
-  await page.locator('#more').click()
-  await page.locator('#save').click()
+  await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('#file-status')).toHaveText('Invalid properties')
   await expect(panel.getByLabel('Summary')).toHaveValue('An outline')
   await panel.getByText('Reset properties').click()
@@ -1364,4 +1384,72 @@ test('chapter health follows edits and remembers check selection when disabled',
   await expect(settings).toContainText('Choose checks (0)')
   await settings.getByText('Done').click()
   await expect(health).toContainText('No checks selected')
+})
+
+test('desktop settings search, preview and category persistence', async ({ page }) => {
+  await openWithExplorer(page)
+  await expect(page.locator('#more, #actions, #appearance')).toHaveCount(0)
+  const enabled = () => page.evaluate(() => Reflect.get(window, 'enabledCommands'))
+  await expect.poll(enabled).not.toContain('beat')
+  await page.locator('#explorer').getByText('Morning', { exact: true }).click()
+  await expect.poll(enabled).toEqual(
+    expect.arrayContaining(['organize', 'export', 'settings', 'timeline', 'revision', 'beat']))
+  await page.keyboard.press('ControlOrMeta+,')
+  const preferences = page.getByRole('dialog', { name: 'Settings' })
+  await preferences.getByLabel('Search settings').fill('font')
+  await preferences.getByRole('button', { name: 'Appearance' }).click()
+  await preferences.getByLabel('Font family').selectOption('Monospace')
+  await expect(preferences.locator('.type-sample')).toHaveCSS('font-family', /monospace/)
+  await preferences.getByText('Done').click()
+  await page.keyboard.press('ControlOrMeta+,')
+  await expect(preferences.getByLabel('Font family')).toHaveValue('Monospace')
+  await preferences.getByText('Reset typography').click()
+  await preferences.getByRole('button', { name: 'Proofreading' }).click()
+  await preferences.getByLabel('Proofing', { exact: true }).selectOption('UK')
+  await preferences.getByText('Done').click()
+  await expect(page.locator('#explorer').getByLabel('Proofing')).toHaveValue('UK')
+})
+
+test('vault checks inherit independently and recover after an invalid external edit', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.keyboard.press('ControlOrMeta+,')
+  const settings = page.locator('#preferences')
+  await settings.getByRole('button', { name: 'Chapter Health' }).click()
+  await settings.getByLabel('Scope').selectOption('vault')
+  await settings.getByText('Choose checks (1)').click()
+  await settings.getByLabel('Title', { exact: true }).check()
+  const enabled = settings.getByLabel('Enable Chapter Health')
+  await enabled.uncheck()
+  await settings.getByText('Inherit enabled').click()
+  await expect(enabled).toBeChecked()
+  await expect(settings).toContainText('Choose checks (2)')
+  await page.evaluate(() => {
+    sessionStorage.setItem('invalidSettings', '1')
+    window.dispatchEvent(new Event('focus'))
+  })
+  await expect(settings.getByRole('alert')).toContainText('Invalid settings.toml')
+  await expect(settings).toContainText('Choose checks (2)')
+  await page.evaluate(() => {
+    sessionStorage.removeItem('invalidSettings')
+    window.dispatchEvent(new Event('focus'))
+  })
+  await expect(settings.getByRole('alert')).toHaveCount(0)
+  await settings.getByText('Use application settings').click()
+  await expect(settings).toContainText('Choose checks (1)')
+})
+
+test('proofreading follows external edits and drops overrides when switching vaults', async ({ page }) => {
+  await openWithExplorer(page)
+  const language = page.locator('#explorer').getByLabel('Proofing')
+  await language.selectOption('UK')
+  await expect(language).toHaveValue('UK')
+  await page.evaluate(() => {
+    localStorage.setItem('novel', JSON.stringify({ proofreading: { language: 'CA' } }))
+    window.dispatchEvent(new Event('focus'))
+  })
+  await expect(language).toHaveValue('CA')
+  await page.keyboard.press('ControlOrMeta+Shift+o')
+  await page.getByRole('dialog').getByRole('button', { name: 'Second', exact: true }).click()
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
+  await expect(language).toHaveValue('UK')
 })

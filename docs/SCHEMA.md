@@ -15,6 +15,7 @@ my-novel/
 │   └── Places/
 │       └── blackwood-harbor.md
 └── .threadmark/
+    ├── settings.toml          # Optional Chapter Health and proofreading overrides
     ├── config.json            # Portable desktop vault metadata
     ├── templates/             # Optional Markdown sheet bodies
     │   ├── person.md
@@ -491,3 +492,48 @@ entity-resolution conflicts (`RebuildReport::conflicts`), `Db`, and `Io`/`IoAt`
 
 CLI: `threadmark index rebuild <vault> [--json]` (exit code 3 if conflicts or
 parse errors were reported) and `threadmark index status <vault> [--json]`.
+
+## Settings files
+
+Application preferences live in `Threadmark/settings.toml` under the platform
+configuration directory, or at `THREADMARK_SETTINGS` when set. Every key is
+optional. The following example shows a customized application file.
+
+```toml
+[appearance]
+theme = "nord-dark"
+font = "Literata"
+font_size = 20
+line_height = 1.65
+line_width = 68
+
+[writing]
+typewriter = true
+focus_highlight = "paragraph"
+
+[layout]
+explorer = "icons"
+explorer_width = 256
+
+[analysis]
+delay_ms = 1000
+
+[proofreading]
+language = "UK"
+
+[chapter_health]
+enabled = true
+checks = ["title", "summary", "pov", "location", "character_links"]
+```
+
+An optional `.threadmark/settings.toml` in a vault may contain only
+`[chapter_health]` and `[proofreading]`. Each supplied key replaces the
+application value, including an entire checks array. Omitted keys inherit
+application values, then built-in defaults. Language accepts `off`, `US`,
+`UK`, `CA`, `AU` and `IN`. See [Chapter Health](CLI.md#chapter-health) for checks.
+
+On first use the desktop imports existing local preferences where TOML has no
+explicit value. It retains the legacy `settings.health.json` as a backup and
+records `health_migrated = true` at the top level after migration to prevent
+a reset from importing it again. Credentials, recent projects, reports and
+manuscript data stay outside these files.

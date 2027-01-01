@@ -1,3 +1,4 @@
+import commands from './desktopCommands.json'
 const mac = /Mac/.test(navigator.platform)
 export const mod = mac ? '⌘' : 'Ctrl+'
 const shift = mac ? '⇧' : 'Shift+'
@@ -62,4 +63,21 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   const help: Entry[] = [['guide', 'Writer’s Guide'], ['help', 'Show keyboard shortcuts']]
   if (desktop) help.push(['about', 'About Threadmark'])
   return { File: file, Edit: editing ? edit : [], Writing: editing ? writing : [], Format: editing ? format : [], View: view, Settings: settings, Help: help }
+}
+
+export function desktopGroups(context: Context) {
+  const groups: Record<string, Entry[]> = {}
+  const enabled: Record<string, boolean> = {
+    vault: context.hasVault, file: context.inFile, chapter: !!context.chapter,
+    sheet: context.inFile && !context.chapter, split: context.inFile && context.canSplit,
+  }
+  for (const { id, label, group, key, scope } of commands) {
+    if (id === 'palette' || (scope && !enabled[scope])) continue
+    const shortcut = key && mod + key.replace('Shift+', shift).replace('Alt+', alt)
+      .replace('Comma', ',').replace('Period', '.').replace('Backslash', '\\')
+    const row: Entry = [id, id === 'split' && context.split ? 'Close other pane' : label, shortcut]
+    const items = groups[group] ??= []
+    items.push(row)
+  }
+  return groups
 }

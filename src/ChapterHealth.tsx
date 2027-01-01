@@ -1,56 +1,27 @@
 import type { Document } from 'yaml'
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useState } from 'react'
-import { desktop } from './useCommands'
+import { savePreference } from './preferences'
+import type { Scope } from './types/preferences'
 import { healthLabels, type HealthPreferences, type HealthField, type HealthReport, type HealthSheet } from './types/health'
 import type { VaultFile } from './types/vault'
 
-export function useHealth() {
-  const [preferences, setPreferences] = useState<HealthPreferences>()
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  useEffect(() => {
-    if (!desktop) return
-    let active = true
-    invoke<HealthPreferences>('health_preferences').then(value => {
-      if (active) setPreferences(value)
-    }).catch(reason => { if (active) setError(String(reason)) })
-    return () => { active = false }
-  }, [])
-  async function save(update: HealthPreferences) {
-    setSaving(true)
-    try {
-      setPreferences(await invoke<HealthPreferences>('health_preferences', { update }))
-      setError('')
-    } catch (reason) {
-      setError(String(reason))
-    } finally {
-      setSaving(false)
-    }
-  }
-  return { preferences, error, saving, save }
-}
-
-export function HealthSettings({ preferences, error, saving, save }: ReturnType<typeof useHealth>) {
+export function HealthSettings({ preferences, scope }: { preferences: HealthPreferences, scope: Scope }) {
   return <>
-    <h3>Chapter Health</h3>
-    {error && <p role="alert">{error}</p>}
-    {preferences && <>
-      <label>Enable Chapter Health
-        <input type="checkbox" checked={preferences.enabled} disabled={saving}
-          onChange={e => void save({ ...preferences, enabled: e.target.checked })} />
-      </label>
-      {preferences.enabled && <details>
-        <summary>Choose checks ({preferences.checks.length})</summary>
-        <p>Each selected check counts once. Choose Character links to check POV and character names against Story Bible names and aliases.</p>
-        {(Object.keys(healthLabels) as HealthField[]).map(field =>
-          <label key={field}>{healthLabels[field]}
-            <input type="checkbox" disabled={saving} checked={preferences.checks.includes(field)}
-              onChange={e => void save({ ...preferences, checks: e.target.checked
-                ? [...preferences.checks, field] : preferences.checks.filter(key => key !== field) })} />
-          </label>)}
-      </details>}
-    </>}
+    <label>Enable Chapter Health
+      <input type="checkbox" checked={preferences.enabled}
+        onChange={e => savePreference({ section: 'chapter_health', key: 'enabled', value: e.target.checked }, scope)} />
+    </label>
+    {preferences.enabled && <details>
+      <summary>Choose checks ({preferences.checks.length})</summary>
+      <p>Each selected check counts once. Choose Character links to check POV and character names against Story Bible names and aliases.</p>
+      {(Object.keys(healthLabels) as HealthField[]).map(field =>
+        <label key={field}>{healthLabels[field]}
+          <input type="checkbox" checked={preferences.checks.includes(field)}
+            onChange={e => savePreference({ section: 'chapter_health', key: 'checks', value: e.target.checked
+              ? [...preferences.checks, field] : preferences.checks.filter(key => key !== field) }, scope)} />
+        </label>)}
+    </details>}
   </>
 }
 

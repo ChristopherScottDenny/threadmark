@@ -13,8 +13,7 @@ A **vault** is a folder containing your chapters and Story Bible. In the
 desktop app, choose **Create vault**, enter a name, then choose a parent folder.
 Threadmark creates a new subfolder and opens a blank chapter. Existing
 folders are never overwritten. Choose **Open vault** for a folder that already contains
-`Chapters/` or `StoryBible/`. While writing, use **File** or
-**More actions** (…) to choose **New vault** or **Open vault**.
+`Chapters/` or `StoryBible/`. While writing, use **File** to choose **New vault** or **Open vault**.
 
 To explore a complete story, choose **Start with an example** in the Vault
 Manager. Keep the suggested name or enter your own, then choose a parent
@@ -26,14 +25,14 @@ with a fresh copy.
 For a blank chapter in one click, choose **Quick Start**. Threadmark creates
 a vault named **Untitled Project** in the Threadmark folder inside Documents.
 If that name is taken, the next project becomes **Untitled Project 2**, and
-so on. Change the parent folder under **Settings → Quick Start**. This
+so on. Change the parent folder under **Settings → General → Quick Start**. This
 setting only affects future projects.
 
 Every desktop writing session uses a vault. If you open an empty vault,
 choose **New chapter** to start. If you close the file picker without
 selecting a file, choose **Quick Open** or pick a file in the explorer.
 
-Choose **Switch vault** from **File**, **More actions**, or the command
+Choose **Switch vault** from **File** or the command
 palette, or press Cmd+Shift+O (Ctrl+Shift+O on Windows and Linux).
 The Vault Manager shows pinned vaults and up to 20 recent vaults. Search by
 name or path, use the arrow keys and press Enter to open a result.
@@ -66,11 +65,15 @@ time. The command preserves existing files.
 The sidebars start as icon strips. Click a tool to expand its panel.
 The explorer remembers your last layout.
 
-- **Help → Writer’s Guide** opens this guide offline. You can also choose
-  **Writer’s Guide** in **More actions** or search for `documentation` in the
+- **Help → Writer’s Guide** opens this guide offline. You can also search for `documentation` in the
   command palette. Search the guide by keyword and select a topic to read it.
-- **More actions** (…) in the header gives quick access to file commands,
-  revisions, settings, focus mode, and the light/dark switch.
+- Open **Settings** with **Cmd+,** on macOS or **Ctrl+,** on Windows and Linux.
+  Find Settings in the Threadmark menu on macOS or Edit elsewhere. Search
+  for a preference such as “font” or “focus”. The sidebar remembers your
+  last selection. Changes take effect immediately. Find licenses under
+  **About Threadmark**.
+- Use **Manuscript** for organization and goals, **Tools** for proofreading
+  and entity analysis, and **History** for revisions and trash.
 - **View → Command Palette** lets you search by name. Try `goal` in a chapter,
   `diff` in a vault file, or `settings` anywhere. Use ↑ and ↓ to select a
   result, Enter to run it, or Esc to close. Available commands depend on
@@ -342,7 +345,7 @@ breaks. Existing deeper headings remain readable. Alt is Option on macOS.
 | Headings | `# `, `## `, `### ` | Cmd/Ctrl+Alt+1–3 |
 | Scene break | `---` on a new line | Enter twice |
 
-Choose **Aa** in the header to adjust the font family, size (14–24 px),
+Choose **Settings → Appearance** to adjust the font family, size (14–24 px),
 line height (1.5–2), and maximum width (60–80 ch). These preferences
 apply to vault files on this device. They never enter your
 Markdown or Git history. **Reset typography** restores the defaults.
@@ -625,7 +628,7 @@ saving or opening another file. Beat markers appear inline and do not add to the
 
 ## Book properties
 
-Open a vault and choose **File → Book Properties…**, click the sliders beside
+Open a vault and choose **Manuscript → Book Properties…**, click the sliders beside
 the vault name, or search for **Book Properties** in the command palette.
 
 - **General** holds the title, subtitle, author, language, genre, series,
@@ -662,7 +665,15 @@ exclude each field. Selecting **Position** also shows the chapter order field
 in Properties. A writing goal counts when a word or reading time target is set.
 With no checks selected the panel shows no score. Turn off **Enable Chapter
 Health** to stop checks and hide the panel while retaining your choices.
-These preferences apply to all vaults on this device and the [CLI](CLI.md#chapter-health).
+Choose **Application** to set defaults for all projects or **Current Vault** to
+override the enabled switch or list of checks independently. **Use application
+settings** clears the vault overrides. Proofreading has the same scope selector.
+The [CLI](CLI.md#chapter-health) uses the same files. Only the configuration is saved.
+Threadmark recalculates the report as you write.
+
+Use **Settings → General** to open either [settings file](SCHEMA.md#settings-files).
+The desktop reloads changes on focus and every few seconds. If a file is invalid,
+the last working values stay active until you correct it.
 
 ## Document properties
 
@@ -718,7 +729,7 @@ keep the original frontmatter formatting.
 ## Save a revision
 
 1. Press **Cmd/Ctrl+Shift+P**, type `revision`, and choose **Save revision**.
-   You can also use **More actions → Save revision** or **File → Save Revision**.
+   You can also use **History → Save revision**.
 
    ![Command palette with Save revision selected after searching for revision](./screenshots/command-palette.webp)
 
@@ -783,7 +794,7 @@ and save revision** to inspect the list before committing.
 
    ![Review changes showing path replaced by bridge and the Keep and Revert buttons](./screenshots/compare.webp)
 
-You can also choose **More actions → Review changes** or search for **diff**
+You can also choose **History → Review changes** or search for **diff**
 in the command palette. The list follows first-parent history at the current
 path and collapses consecutive identical file versions.
 
@@ -811,7 +822,7 @@ Results group known names and aliases from the Story Bible and list new
 discoveries with mention counts. Editing marks the previous results as
 outdated. Analysis leaves the manuscript and links unchanged.
 
-To change the delay, open **Settings → Entity recognition (NER)**
+To change the delay, open **Settings → Advanced → Entity recognition (NER)**
 and set **Live chapter analysis** to 0.5, 1 or 2 seconds of idle time.
 Threadmark scans chapter paragraphs locally, reuses unchanged results and
 keeps each split pane independent. This preference applies on this device.
@@ -851,7 +862,7 @@ For example, linking the alias Elena to Elena Rostova inserts
 
 ### Customize Story Bible templates
 
-Open a vault and choose **Settings → Story Bible templates**. You can also
+Open a vault and choose **Settings → Story Bible → Story Bible templates**. You can also
 choose **Edit templates** while creating a sheet. Your name and aliases
 stay in the creation dialog.
 
@@ -994,8 +1005,8 @@ Choose **View → Toggle Focus Mode** to hide the surrounding controls and
 concentrate on the active pane. Beats, notes, scene labels, proofing marks
 and the formatting toolbar stay hidden while you write. Press Esc to leave focus mode.
 
-Open **More actions → Settings** to change the focus highlight, choose a
-theme, adjust typography, or enable **Typewriter scrolling**. Press
+Choose a theme and typography under **Settings → Appearance**. Open
+**Settings → Writing** to change the focus highlight or enable **Typewriter scrolling**. Press
 **Cmd/Ctrl + Shift + T** to toggle this preference. Centering only runs in
 Focus mode. You can scroll
 away to review earlier paragraphs until you type or move the cursor again.
@@ -1009,13 +1020,13 @@ With a vault open, you can add unfamiliar words to its dictionary.
 Under **Appearance → Theme**, choose **Crepe Light**, **Crepe Dark**, **Nord**, or **Nord Dark**.
 The light/dark shortcut switches within the selected palette.
 **Default** follows the desktop startup theme in `settings.toml` when configured,
-or your last default light/dark preference otherwise.
+or Crepe Light otherwise.
 
 ![The chapter editor and file explorer in Nord Dark](./screenshots/dark.webp)
 
 ## Configure entity recognition
 
-In the desktop app, open **More actions → Settings → Entity recognition (NER)**.
+In the desktop app, open **Settings → Advanced → Entity recognition (NER)**.
 Choose **Dictionary only** for Story Bible names, aliases and capitalized
 phrases, or **GLiNER + dictionary** for additional offline model predictions.
 Download the managed model once or provide your own compatible ONNX model

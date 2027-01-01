@@ -1,3 +1,5 @@
+import { savePreference, usePreferences } from './preferences'
+import type { Scope } from './types/preferences'
 import type { ManuscriptAction } from './ManuscriptDialog'
 import { splitScenes } from './scenes'
 import { Modal } from './Modal'
@@ -213,12 +215,17 @@ const widthKey = 'threadmark.explorer.width'
 export const Explorer = memo(function Explorer({ changes, manuscript, sheets, folder, panel, mode, history, browse, search, editBook, switchVault, quickOpen, vault, visible, active, select, scene, sceneCount, jumpToScene }: Props) {
   const panelOpen = mode !== 'explorer'
   const pane = useRef<HTMLElement>(null)
+  const configuredWidth = usePreferences().data?.effective.layout.explorer_width
   const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
   const total = vault && manuscriptWords(vault.files)
 
-  function resize(value: number) {
+  useLayoutEffect(() => {
+    if (configuredWidth) setWidth(configuredWidth)
+  }, [configuredWidth])
+  function resize(value: number, persist = true) {
     const next = Math.min(420, Math.max(180, value))
     setWidth(next)
+    if (persist) savePreference({ section: 'layout', key: 'explorer_width', value: next })
     localStorage.setItem(widthKey, String(next))
   }
 
@@ -260,21 +267,14 @@ export const Explorer = memo(function Explorer({ changes, manuscript, sheets, fo
     {panel}
     <nav aria-label="Vault files" hidden={panelOpen}>
       <Tree changes={changes} manuscript={manuscript} sheets={sheets} key={visible ? folder : undefined} folder={folder} vault={vault} active={active} select={select} scene={scene} sceneCount={sceneCount} jumpToScene={jumpToScene} /></nav>
-    <label className="sidebar-proofing">Proofing
-      <select aria-label="Proofing" title="Offline proofing" defaultValue={localStorage.getItem('proofing') ?? ''} onChange={event => {
-        localStorage.setItem('proofing', event.target.value)
-        refreshProofing()
-      }}>
-        <option value="">Off</option>
-        {['US', 'UK', 'CA', 'AU', 'IN'].map(code => <option key={code} value={code}>English ({code})</option>)}
-      </select>
-    </label>
+    <ProofingLanguage />
     <div id="resize" role="separator" aria-label="Explorer width" aria-orientation="vertical"
       aria-valuemin={180} aria-valuemax={420} aria-valuenow={width} tabIndex={0}
       onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
       onPointerMove={e => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(e.clientX - pane.current!.getBoundingClientRect().left)
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(Math.round(e.clientX - pane.current!.getBoundingClientRect().left), false)
       }}
+      onLostPointerCapture={() => resize(width)}
       onKeyDown={e => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault()
@@ -286,4 +286,28 @@ export const Explorer = memo(function Explorer({ changes, manuscript, sheets, fo
 
 export function words(n: number) {
   return n.toLocaleString() + (n === 1 ? ' word' : ' words')
+}
+
+export function ProofingLanguage({ scope }: { scope?: Scope }) {
+  const { data } = usePreferences()
+  const configured = (scope === 'application' ? data?.application : data?.effective)?.proofreading.language
+  const [language, setLanguage] = useState(() => localStorage.getItem('proofing') ?? '')
+  useLayoutEffect(() => {
+    const sync = () => setLanguage(localStorage.getItem('proofing') ?? '')
+    window.addEventListener('proofing-change', sync)
+    return () => window.removeEventListener('proofing-change', sync)
+  }, [])
+  return (
+    <label className="sidebar-proofing">Proofing
+      <select aria-label="Proofing" title="Offline proofing" value={configured === 'off' ? '' : configured ?? language} onChange={event => {
+        if (data) return savePreference({ section: 'proofreading', key: 'language', value: event.target.value || 'off' },
+          scope ?? (data.overrides.proofreading?.language ? 'vault' : 'application'))
+        localStorage.setItem('proofing', event.target.value)
+        refreshProofing()
+      }}>
+        <option value="">Off</option>
+        {['US', 'UK', 'CA', 'AU', 'IN'].map(code => <option key={code} value={code}>English ({code})</option>)}
+      </select>
+    </label>
+  )
 }

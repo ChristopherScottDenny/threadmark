@@ -1,3 +1,5 @@
+import { fontNames as labels, savePreference, usePreferences } from './preferences'
+import { desktop } from './useCommands'
 import { useLayoutEffect, useState } from 'react'
 
 const fonts = {
@@ -6,7 +8,6 @@ const fonts = {
   'Sans serif': '"Inter Variable", system-ui, sans-serif',
   Monospace: '"JetBrains Mono Variable", monospace',
 }
-const labels = { Serif: 'Literata', Lora: 'Lora', 'Sans serif': 'Inter', Monospace: 'JetBrains Mono' }
 const ranges = [
   ['Font size', 'size', 14, 24, 1, 'px'],
   ['Line height', 'height', 1.5, 2, 0.05, ''],
@@ -34,8 +35,22 @@ export function loadWritingFonts() {
     ['normal', 'italic'].map(style => document.fonts.load(style + ' 20px "' + name + ' Variable"'))))
 }
 
-export function Appearance() {
-  const [settings, set] = useState(readPreferences)
+export function Appearance({ inline = false }: { inline?: boolean }) {
+  const [settings, update] = useState(readPreferences)
+  const appearance = usePreferences().data?.effective.appearance
+  useLayoutEffect(() => {
+    if (!appearance) return
+    const family = (Object.keys(labels) as (keyof typeof labels)[]).find(k => labels[k] === appearance.font)!
+    update({ family, size: appearance.font_size, height: appearance.line_height, width: appearance.line_width })
+  }, [appearance])
+  function set(next: typeof settings) {
+    update(next)
+    const keys = { family: 'font', size: 'font_size', height: 'line_height', width: 'line_width' }
+    for (const field of Object.keys(keys) as (keyof typeof keys)[]) {
+      if (next[field] !== settings[field]) savePreference({ section: 'appearance', key: keys[field],
+        value: field === 'family' ? labels[next.family] : next[field] })
+    }
+  }
   useLayoutEffect(() => {
     const style = document.documentElement.style
     style.setProperty('--threadmark-font-family', fonts[settings.family])
@@ -45,9 +60,10 @@ export function Appearance() {
     localStorage.setItem(key, JSON.stringify(settings))
   }, [settings])
 
+  if (desktop && !inline) return null
   return <>
-    <button popoverTarget="appearance" aria-label="Writing appearance" title="Writing appearance">Aa</button>
-    <section id="appearance" popover="auto" aria-label="Typography">
+    {!inline && <button popoverTarget="appearance" aria-label="Writing appearance" title="Writing appearance">Aa</button>}
+    <section className="typography" id={inline ? undefined : 'appearance'} popover={inline ? undefined : 'auto'} aria-label="Typography">
       <label>Font family
         <select value={settings.family} onChange={event =>
           set({ ...settings, family: event.target.value as keyof typeof fonts })}>
@@ -59,6 +75,7 @@ export function Appearance() {
           <input type="range" aria-label={label} min={min} max={max} step={step}
             value={settings[name]} onChange={event => set({ ...settings, [name]: event.target.valueAsNumber })} />
         </label>)}
+      {inline && <div className="type-sample">The last ferry left at dusk. By morning, the lake was still.</div>}
       <button onClick={() => set(defaults)}>Reset typography</button>
     </section>
   </>
