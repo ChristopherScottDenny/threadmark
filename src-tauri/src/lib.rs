@@ -2,6 +2,7 @@ mod about;
 mod analysis;
 mod database;
 mod export;
+mod health;
 mod manuscript;
 mod plotting;
 mod proofing;
@@ -865,6 +866,8 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             plotting::plot_files,
             plotting::save_plot,
             manuscript::manage_manuscript,
+            health::health_preferences,
+            health::chapter_health,
             manuscript::manuscript_trash,
             sheets::create_sheet,
             trash::sheet_references,

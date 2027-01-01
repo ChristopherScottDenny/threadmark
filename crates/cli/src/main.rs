@@ -156,6 +156,7 @@ fn run(log_dir: Option<&Path>) -> ResultCli {
             }
         }
         Command::Plot(args) => plot::run(args),
+        Command::Health { target, chapter } => automation::health(target, chapter),
         Command::Outline { target, scenes } => automation::outline(target, scenes),
         Command::Lint { target, dialect } => automation::lint(target, &dialect),
         Command::Export(args) => automation::export(args),

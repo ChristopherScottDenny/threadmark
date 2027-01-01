@@ -48,6 +48,7 @@ import { Properties, type InspectorTab } from './Properties'
 import { readDelay, settingsChanged } from './liveAnalysis'
 import { saveDocument } from './saveDocument'
 import { useFilePane } from './useFilePane'
+import { useHealth, HealthSettings } from './ChapterHealth'
 import { Palette } from './Palette'
 import { desktop, macTitlebar, useCommands } from './useCommands'
 import type { VaultFile, VaultSnapshot } from './types/vault'
@@ -59,6 +60,7 @@ const WritersGuide = lazy(() => import('./WritersGuide'))
 type Dialog = 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'example' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
+  const health = useHealth()
   const [restoring, setRestoring] = useState(desktop)
   const [savedVault, setVault] = useState<VaultSnapshot | null>(null)
   const welcome = desktop && !savedVault
@@ -909,7 +911,7 @@ export function App() {
     </Suspense>}
     {modal === 'about' && <About close={close} />}
     {modal === 'templates' && <SheetTemplates close={close} />}
-    {modal === 'settings' && <Settings workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
+    {modal === 'settings' && <Settings health={desktop && <HealthSettings {...health} />} workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
     {modal === 'revision' && vault && <SaveRevision vault={vault.name} close={close} />}
@@ -1056,7 +1058,7 @@ export function App() {
         Entities: chapter ? () => { setTab('entities'); setProperties(true) } : undefined,
       }} />}
       {current && properties && modal !== 'diff' &&
-        <Properties entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={annotations} key={current.path} file={current} tab={chapter ? tab : 'properties'} switchTab={setTab} open={select}
+        <Properties health={health.preferences} settings={() => run('settings')} entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={annotations} key={current.path} file={current} tab={chapter ? tab : 'properties'} switchTab={setTab} open={select}
           results={<Entities catalog={catalog} current={current} editor={file} files={vault?.files ?? []} go={select}
             analysis={analysis} match={match} create={name => {
               setDiscovery(name)
