@@ -69,6 +69,13 @@ pub enum Command {
     },
     /// Inspect or edit saved plot threads, beats and milestones
     Plot(super::plot::Options),
+    /// Review chapter properties and character links without writing
+    Health {
+        #[command(flatten)]
+        target: Target,
+        #[arg(long)]
+        chapter: Option<String>,
+    },
     /// List chapters, word counts and optional scene titles
     Outline {
         #[command(flatten)]

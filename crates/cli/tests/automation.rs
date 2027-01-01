@@ -411,3 +411,46 @@ fn scene_identity_is_unique_and_only_top_level_markers_count() {
     fs::write(&path, "<!-- scene: ID: station -->\n\nOther").unwrap();
     assert!(run(&v, &["validate"], 3).contains("duplicate id station"));
 }
+
+#[test]
+fn chapter_health_reads_shared_preferences_without_writing() {
+    let v = novel();
+    let run_health = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_threadmark"))
+            .arg("health")
+            .args(args)
+            .env("THREADMARK_SETTINGS", v.0.join("settings.toml"))
+            .current_dir(&v.0)
+            .output()
+            .unwrap()
+    };
+    let report = || {
+        let out = run_health(&["--json", "--chapter", "open.md"]);
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let initial = report();
+    assert_eq!(initial["chapters"][0]["total"], 4);
+    assert_eq!(initial["chapters"][0]["completed"], 1);
+    assert!(!v.0.join("settings.health.json").exists());
+    fs::write(
+        v.0.join("StoryBible/Characters/ada.md"),
+        "---\ntitle: Ada\n---\n",
+    )
+    .unwrap();
+    assert_eq!(report()["chapters"][0]["completed"], 2);
+    let settings = v.0.join("settings.health.json");
+    fs::write(&settings, r#"{"enabled":true,"checks":["title","title"]}"#).unwrap();
+    assert_eq!(report()["chapters"][0]["total"], 1);
+    assert!(String::from_utf8_lossy(&run_health(&[]).stdout).contains("Chapters/2.md  0/1"));
+    assert!(!run_health(&["--chapter", "../open.md"]).status.success());
+    for (enabled, checks) in [(false, "[\"summary\"]"), (true, "[]")] {
+        fs::write(
+            &settings,
+            format!(r#"{{"enabled":{enabled},"checks":{checks}}}"#),
+        )
+        .unwrap();
+        assert_eq!(report()["chapters"], serde_json::json!([]));
+    }
+    assert!(!v.0.join(".threadmark/index.sqlite").exists());
+}

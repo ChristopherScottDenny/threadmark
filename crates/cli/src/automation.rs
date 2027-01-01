@@ -211,3 +211,36 @@ pub fn export(args: Export) -> ResultCli {
         bytes.len()
     ))
 }
+
+pub fn health(target: Target, chapter: Option<String>) -> ResultCli {
+    use threadmark_core::health;
+    let prefs = health::Preferences::load().map_err(fail)?;
+    let chapters = health::saved(&target.root()?, &prefs, chapter.as_deref()).map_err(fail)?;
+    if target.json {
+        return report(&json!({"enabled":prefs.enabled,"checks":prefs.checks,"chapters":chapters}));
+    }
+    if !prefs.enabled {
+        return print_output("Chapter Health disabled");
+    }
+    if prefs.checks.is_empty() {
+        return print_output("No checks selected");
+    }
+    let unit = if chapters.len() == 1 {
+        "chapter"
+    } else {
+        "chapters"
+    };
+    let mut lines = vec![format!("{} {unit}", chapters.len())];
+    for c in chapters {
+        lines.push(format!(
+            "{}  {}/{}",
+            c.path, c.report.completed, c.report.total
+        ));
+        for check in c.report.checks {
+            for finding in check.findings {
+                lines.push(format!("  {:?}: {}", finding.field, finding.message));
+            }
+        }
+    }
+    print_output(&lines.join("\n"))
+}

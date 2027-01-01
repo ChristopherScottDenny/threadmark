@@ -124,6 +124,30 @@ because line numbers can change.
   temporary. No files are written during a preview. Edits can reformat YAML
   in changed fields. The CLI reads saved Markdown without rebuilding SQLite.
 
+### Chapter Health
+
+```bash
+threadmark health my-novel
+threadmark health my-novel --chapter chapter-001.md --json
+```
+
+Review saved chapter fields without updating files or rebuilding the index.
+The chapter argument accepts a filename or a path such as `Chapters/chapter-001.md`.
+Incomplete checks are advisory and exit successfully. Disabled health or an
+empty selection returns an empty chapter list without a score.
+
+The CLI reads the same user preferences as **Settings → Chapter Health**.
+By default it checks title, status, summary and character links. For an isolated
+configuration, set `THREADMARK_SETTINGS` to a TOML path such as
+`/tmp/revision.toml` and put the following JSON in `/tmp/revision.health.json`.
+
+```json
+{"enabled": true, "checks": ["title", "status", "summary", "character_links"]}
+```
+
+Other check names are `position`, `pov`, `location`, `characters`, `places`,
+`tags` and `writing_goals`. Each selected check counts once per chapter.
+
 ### Validation and proofing
 
 `validate` checks book, chapter and Story Bible metadata, duplicate document
@@ -166,6 +190,7 @@ ordinals are zero-based in JSON and one-based in terminal output.
 
 | Command | JSON fields |
 | --- | --- |
+| `health` | `enabled`, selected `checks[]` and `chapters[]` with `path`, `completed`, `total` and `checks[]` containing a `field` and `findings[]` with `field` and `message` |
 | `outline` | `words`, `chapters[]` with `path`, nullable `id`, `title`, nullable `position`, `words` and optional `scenes[]` with `number`, nullable `id`, `title` |
 | `search` | `files[]` with `path` and `passages[]` containing `ordinal`, `text`, `ranges` and `approximate` range indices, plus top-level `skipped[]` |
 | `validate`, `index rebuild` | Counts for `documents`, `entities`, `links`, plus `document_errors[]` and `conflicts[]` |

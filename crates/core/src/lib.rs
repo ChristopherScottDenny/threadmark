@@ -118,6 +118,7 @@ pub mod ner;
 
 /// Portable writing goals and derived progress.
 pub mod goals;
+pub mod health;
 
 /// Deterministic link normalization.
 pub mod normalize;

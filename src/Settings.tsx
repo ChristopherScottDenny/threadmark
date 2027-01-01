@@ -8,6 +8,7 @@ import { desktop } from './useCommands'
 export type ThemeChoice = 'default' | 'light' | 'dark' | 'nord-light' | 'nord-dark'
 
 interface Props {
+  health: React.ReactNode
   workspace: boolean
   typewriter: boolean
   theme: ThemeChoice
@@ -42,7 +43,7 @@ function QuickStartFolder() {
   </>
 }
 
-export function Settings({ workspace, typewriter, theme, chooseTheme, highlight, changeHighlight, run, close }: Props) {
+export function Settings({ health, workspace, typewriter, theme, chooseTheme, highlight, changeHighlight, run, close }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => { dialog.current?.showModal() }, [])
   return <dialog ref={dialog} id="preferences" aria-labelledby="settings-title" onClose={close}>
@@ -53,6 +54,7 @@ export function Settings({ workspace, typewriter, theme, chooseTheme, highlight,
       <h3>Story Bible</h3>
       <button onClick={() => run('templates')}>Story Bible templates…</button>
     </>}
+    {health}
     <h3>Writing</h3>
     <label>Typewriter scrolling in Focus mode
       <input type="checkbox" checked={typewriter} onChange={() => run('typewriter')} />

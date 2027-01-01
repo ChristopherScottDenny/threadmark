@@ -9,10 +9,14 @@ import type { EditorHandle } from './EditorPane'
 import { useMemo } from 'react'
 import { isSeq, type Document } from 'yaml'
 import type { EditorEntity, VaultFile } from './types/vault'
+import { ChapterHealth } from './ChapterHealth'
+import type { HealthPreferences } from './types/health'
 
 type Path = (string | number)[]
 export type InspectorTab = 'properties' | 'entities' | 'annotations'
 interface Props {
+  health?: HealthPreferences
+  settings: () => void
   open: (file: VaultFile) => void
   wpm?: number
   editor: React.RefObject<EditorHandle | null>
@@ -30,7 +34,7 @@ interface Props {
   busy: boolean
 }
 
-export function Properties({ wpm = 240, entities, files, editor, markers, tab, open, switchTab, results, file, draft, locked, update, close, busy }: Props) {
+export function Properties({ health, settings, wpm = 240, entities, files, editor, markers, tab, open, switchTab, results, file, draft, locked, update, close, busy }: Props) {
   const doc = useFrontmatter(file.frontmatter, draft)
   const chapter = file.path.startsWith('Chapters/')
   const first = useMemo(() => {
@@ -62,7 +66,7 @@ export function Properties({ wpm = 240, entities, files, editor, markers, tab, o
       if (!text) return change(path)
       change(path, kind === 'list' ? text.split('\n') : text)
     }
-    return <label>{label}
+    return <label data-field={path[0]}>{label}
       {kind === 'long' || kind === 'list'
         ? <textarea rows={kind === 'long' ? 3 : 2} value={value}
             placeholder={kind === 'list' ? 'One per line' : undefined} onChange={e => edit(e.target.value)} />
@@ -83,15 +87,24 @@ export function Properties({ wpm = 240, entities, files, editor, markers, tab, o
       ? <Annotations editor={editor} path={file.path} markers={markers} files={files} open={open} /> : <>
     {chapter && <Annotations summary editor={editor} path={file.path} markers={markers} files={files} open={open} />}
     {!canEdit(doc, chapter) ? <p>This YAML structure can’t be edited here. Edit the frontmatter in the Markdown file.</p> : <>
+      {chapter && health?.enabled && <ChapterHealth preferences={health} files={files}
+        doc={doc} settings={settings} />}
       {field('Title', 'title')}
       {chapter ? <>
-        <label>Status<input list="chapter-status" placeholder="Unspecified" value={String(doc.get('status') ?? '')}
+        {health?.enabled && health.checks.includes('position') && <label data-field="position">Position
+          <input type="number" step="1" value={String(doc.get('position') ?? '')} onChange={e => {
+            const value = e.target.value
+            if (!value) change(['position'])
+            else if (/^-?\d+$/.test(value)) change(['position'], BigInt(value))
+          }} />
+        </label>}
+        <label data-field="status">Status<input list="chapter-status" placeholder="Unspecified" value={String(doc.get('status') ?? '')}
           onChange={e => change(['status'], e.target.value || undefined)} /></label>
         <datalist id="chapter-status">
           {['outline', 'draft', 'revising', 'edited', 'final'].map(value => <option key={value} value={value} />)}
         </datalist>
         {field('Summary', 'summary', 'long')}
-        <details open><summary>Writing goals</summary>
+        <details open data-field="writing_goals"><summary>Writing goals</summary>
           <WritingGoal doc={doc} wpm={wpm} update={update} id="goal-target" />
         </details>
         <details><summary>Story details</summary>
