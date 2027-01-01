@@ -52,8 +52,8 @@ test('save a local revision with a note, refresh stale changes and see clean his
   const marker = page.locator('#explorer [aria-label="Modified since last revision"]')
   await expect(marker).toHaveCount(1)
   await expect(page.locator('#file-status')).toHaveText('Saved')
-  await page.locator('#more').click()
-  await page.locator('#revision').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-revision').click()
   const dialog = page.locator('#revision-dialog')
   await dialog.getByText('Start local history').click()
   await expect(dialog.getByRole('listitem')).toHaveCount(2)
@@ -82,8 +82,8 @@ test('save a local revision with a note, refresh stale changes and see clean his
 
 test('a failed document save blocks revision creation', async ({page}) => {
   await page.keyboard.type('Conflict')
-  await page.locator('#more').click()
-  await page.locator('#revision').click()
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-revision').click()
   await expect(page.locator('#file-status')).toContainText('Unexpected command')
   await expect(page.locator('#revision-dialog')).toHaveCount(0)
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Conflict')

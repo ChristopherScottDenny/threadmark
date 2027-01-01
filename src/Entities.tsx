@@ -1,3 +1,4 @@
+import { savePreference, usePreferences } from './preferences'
 import type { Highlights } from './entityLinks'
 import { delays, liveKey, LiveAnalysis, readDelay, settingsChanged } from './liveAnalysis'
 import { NerSettings } from './NerSettings'
@@ -130,12 +131,14 @@ export function ModelSettings({ open, close }: { open: boolean, close: () => voi
     catch (reason) { setError(String(reason)) }
     finally { setBusy(false) }
   }
+  const delay = usePreferences().data?.effective.analysis.delay_ms
   if (!open) return null
   return <Modal id="model-settings" aria-labelledby="model-heading" onCancel={close}>
     <h2 id="model-heading">Entity model settings</h2>
     <p>The built-in dictionary uses Story Bible names and aliases. GLiNER Small v2.1 also recognizes unfamiliar characters and places.</p>
     <label>Live chapter analysis
-      <select defaultValue={readDelay()} onChange={event => {
+      <select key={delay} defaultValue={readDelay()} onChange={event => {
+        if (delay !== undefined) return savePreference({ section: 'analysis', key: 'delay_ms', value: Number(event.target.value) })
         localStorage.setItem(liveKey, event.target.value)
         window.dispatchEvent(new Event(settingsChanged))
       }}>

@@ -200,8 +200,7 @@ test('failed close keeps prose editable and manual retry restores autosave', asy
 })
 
 test('sentence focus follows the replacement editor after external reload', async ({ page }) => {
-  await page.locator('#more').click()
-  await page.locator('#focus').click()
+  await page.keyboard.press('ControlOrMeta+Shift+j')
   await page.getByRole('combobox', { name: 'Highlight' }).selectOption('sentence')
   await page.evaluate(() => Reflect.get(window, 'externalEdit')('First. Second.'))
   const editor = page.locator('#preview .ProseMirror')

@@ -7,7 +7,7 @@ export const desktop = isTauri()
 export const macTitlebar = desktop && /Mac/.test(navigator.platform)
 
 const shortcuts: Record<string, string> = { s: 'save', f: 'find' }
-if (desktop) Object.assign(shortcuts, { '[': 'back', ']': 'forward', o: 'open', p: 'files', '\\': 'explorer' })
+if (desktop) Object.assign(shortcuts, { ',': 'settings', '[': 'back', ']': 'forward', o: 'open', p: 'files', '\\': 'explorer' })
 const shifted: Record<string, string> = { t: 'typewriter', f: 'search', j: 'focus', d: 'theme', p: 'palette' }
 
 if (desktop) Object.assign(shifted, { o: 'vaults', '\\': 'properties-tab', e: 'entities' })

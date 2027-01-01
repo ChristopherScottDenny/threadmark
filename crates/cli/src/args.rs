@@ -108,8 +108,8 @@ pub enum Command {
     Lint {
         #[command(flatten)]
         target: Target,
-        #[arg(long,default_value="US",value_parser=["US","UK","CA","AU","IN"])]
-        dialect: String,
+        #[arg(long,value_parser=["US","UK","CA","AU","IN"])]
+        dialect: Option<String>,
     },
     /// Search saved prose and properties using the desktop query language
     Search {

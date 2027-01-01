@@ -1,3 +1,4 @@
+import { desktopGroups } from './commands'
 import { Organizer } from './Organizer'
 import type { Organization, OrganizeRequest } from './types/vault'
 import { canEdit } from './WritingGoal'
@@ -50,7 +51,7 @@ import { Properties, type InspectorTab } from './Properties'
 import { readDelay, settingsChanged } from './liveAnalysis'
 import { saveDocument } from './saveDocument'
 import { useFilePane } from './useFilePane'
-import { useHealth, HealthSettings } from './ChapterHealth'
+import { usePreferenceFiles, savePreference } from './preferences'
 import { Palette } from './Palette'
 import { desktop, macTitlebar, useCommands } from './useCommands'
 import type { VaultFile, VaultSnapshot } from './types/vault'
@@ -62,9 +63,10 @@ const WritersGuide = lazy(() => import('./WritersGuide'))
 type Dialog = 'organize' | 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'example' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
-  const health = useHealth()
   const [restoring, setRestoring] = useState(desktop)
   const [savedVault, setVault] = useState<VaultSnapshot | null>(null)
+  const { data, error: preferenceError } = usePreferenceFiles(savedVault?.preference_key)
+  const prefs = data?.effective
   const welcome = desktop && !savedVault
   const [timeline, setTimeline] = useState(false)
   const toggleTimeline = () => setTimeline(open => !open)
@@ -160,7 +162,7 @@ export function App() {
   const pendingScene = useRef<{ path: string, scene: number } | null>(null)
   const [modal, setModal] = useState<Dialog>(null)
   const [pickerError, setPickerError] = useState('')
-  const explorerBar = useSidebar(localStorage.getItem(visibilityKey))
+  const explorerBar = useSidebar(localStorage.getItem(visibilityKey), prefs?.layout.explorer)
   const visible = explorerBar.mode === 'expanded'
   const setVisible = explorerBar.show
   const [folder, setFolder] = useState<'chapters' | 'bible'>()
@@ -169,11 +171,13 @@ export function App() {
     setFolder(target)
     setVisible(true)
   }
-  const [themeChoice, setThemeChoice] = useState<ThemeChoice>(() => {
+  const [localChoice, setThemeChoice] = useState<ThemeChoice>(() => {
     const value = localStorage.getItem('threadmark.themeChoice')
     if (value === 'nord') return 'nord-dark'
     return value === 'light' || value === 'dark' || value === 'nord-light' || value === 'nord-dark' ? value : 'default'
   })
+  const choice = prefs?.appearance.theme ?? localChoice
+  const themeChoice = choice === 'nord' ? 'nord-dark' : choice
   const [sessionDark, setSessionDark] = useState<boolean | null>(null)
   const [initialDraft] = useState(() => desktop ? '' : localStorage.getItem(draftKey) ?? '')
   const [draftStatus, setDraftStatus] = useState(initialDraft ? 'Saved locally' : 'Local draft')
@@ -185,11 +189,17 @@ export function App() {
   const [editorVersion, setEditorVersion] = useState(0)
   const editorReady = useCallback(() => setEditorVersion(version => version + 1), [])
   const [focused, setFocused] = useState(false)
-  const [typewriter, setTypewriter] = useState(() => localStorage.getItem('threadmark.typewriter') === 'true')
-  const [highlight, setHighlight] = useState<HighlightMode>(() => {
+  const [localTypewriter, setTypewriter] = useState(() => localStorage.getItem('threadmark.typewriter') === 'true')
+  const [localHighlight, setLocalHighlight] = useState<HighlightMode>(() => {
     const mode = localStorage.getItem('threadmark.highlight')
     return mode === 'paragraph' || mode === 'sentence' || mode === 'line' ? mode : 'none'
   })
+  const typewriter = prefs?.writing.typewriter ?? localTypewriter
+  const highlight = prefs?.writing.focus_highlight ?? localHighlight
+  function setHighlight(value: HighlightMode) {
+    savePreference({ section: 'writing', key: 'focus_highlight', value })
+    setLocalHighlight(value)
+  }
   useEffect(() => {
     localStorage.setItem('threadmark.typewriter', String(typewriter))
     localStorage.setItem('threadmark.highlight', highlight)
@@ -233,17 +243,18 @@ export function App() {
     }).catch(reason => console.warn('Could not load theme', reason))
   }, [])
 
-  const theme = themeChoice === 'default' ? configuredTheme ?? (localDark ? 'dark' : 'light') : themeChoice
+  const theme = themeChoice === 'default' ? configuredTheme ?? (!prefs && localDark ? 'dark' : 'light') : themeChoice
   const nord = theme === 'nord-light' || theme === 'nord-dark'
   const dark = sessionDark ?? (theme === 'dark' || theme === 'nord-dark')
   function chooseTheme(choice: ThemeChoice) {
     setSessionDark(null)
+    savePreference({ section: 'appearance', key: 'theme', value: choice })
     setThemeChoice(choice)
     localStorage.setItem('threadmark.themeChoice', choice)
   }
   function toggleTheme() {
     if (themeChoice === 'default' && configuredTheme) return setSessionDark(!dark)
-    if (themeChoice === 'default') {
+    if (themeChoice === 'default' && !prefs) {
       setLocalDark(!dark)
       localStorage.setItem('threadmark.theme', dark ? 'light' : 'dark')
     } else if (nord) chooseTheme(dark ? 'nord-light' : 'nord-dark')
@@ -503,12 +514,25 @@ export function App() {
     }
   }
 
+  const [settingsPage, setSettingsPage] = useState<string>()
+  const hasVault = !!vault
+  const inFile = !!current
+  useEffect(() => {
+    if (!desktop) return
+    const groups = desktopGroups({ desktop, hasVault, inFile, chapter, split, canSplit })
+    const enabled = ['palette', ...Object.values(groups).flat().map(([id]) => id)]
+    void invoke('enable_commands', { enabled }).catch(error => console.warn('Could not update native menu', error))
+  }, [hasVault, inFile, chapter, split, canSplit])
+
   function run(action: string) {
     if (busy) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
-    if (welcome && !['create', 'example', 'open', 'quick-start', 'guide', 'about', 'settings', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
+    if (welcome && !['create', 'example', 'open', 'quick-start', 'guide', 'about', 'settings', 'appearance', 'proofreading', 'model', 'palette', 'help', 'typewriter', 'theme'].includes(action)) return
     if (!current && ['diff', 'properties'].includes(action)) return
-    if (action === 'typewriter') return setTypewriter(value => !value)
+    if (action === 'typewriter') {
+      savePreference({ section: 'writing', key: 'typewriter', value: !typewriter })
+      return setTypewriter(!typewriter)
+    }
     if (desktop && !current && action === 'focus') return
     if (action === 'focus') return setFocused(value => !value)
     if (['explorer', 'properties', 'analyze', 'diff', 'files', 'vaults', 'open', 'create', 'example', 'quick-start', 'new-chapter'].includes(action)) setFocused(false)
@@ -529,7 +553,25 @@ export function App() {
       case 'templates':
         if (vault) setModal('templates')
         return
-      case 'settings': return setModal('settings')
+      case 'timeline': if (vault) { setFocused(false); toggleTimeline() }
+        return
+      case 'history': if (vault) { setFocused(false); showHistory() }
+        return
+      case 'organize': if (vault) organize({ action: 'open' })
+        return
+      case 'trash': if (vault) { setError(''); setModal('trash') }
+        return
+      case 'manuscript-trash':
+        if (vault) return transition(() => { setManuscript({ operation: 'trash' }); setModal('manuscript') })
+        return
+      case 'beat': if (chapter && file.current) insertBeat(file.current.view)
+        return
+      case 'settings':
+      case 'appearance':
+      case 'health':
+      case 'proofreading':
+        setSettingsPage(action === 'settings' ? undefined : action)
+        return setModal('settings')
       case 'model': return setModal('model')
       case 'analyze':
         if (!chapter) return
@@ -844,6 +886,7 @@ export function App() {
     })
   }
   return <>
+    {preferenceError && modal !== 'settings' && <button className="settings-warning" onClick={() => run('settings')}>Settings could not be loaded. Review settings…</button>}
     {macTitlebar && (focused || welcome || modal === 'diff') && <div id="mac-titlebar" data-tauri-drag-region="" />}
     {modal === 'delete-sheet' && deletion && <DeleteSheet busy={busy} close={close} error={error}
       name={vault?.files.find(entry => entry.path === deletion.path)?.navigation.title || deletion.path.split('/').pop()!.replace(/\.md$/i, '')}
@@ -932,7 +975,7 @@ export function App() {
     </Suspense>}
     {modal === 'about' && <About close={close} />}
     {modal === 'templates' && <SheetTemplates close={close} />}
-    {modal === 'settings' && <Settings health={desktop && <HealthSettings {...health} />} workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
+    {modal === 'settings' && <Settings initial={settingsPage} workspace={!welcome} typewriter={typewriter} theme={themeChoice} chooseTheme={chooseTheme} highlight={highlight}
       changeHighlight={setHighlight} run={run} close={close} />}
     <ModelSettings open={modal === 'model'} close={close} />
     {modal === 'revision' && vault && <SaveRevision vault={vault.name} close={close} />}
@@ -1080,7 +1123,7 @@ export function App() {
         Entities: chapter ? () => { setTab('entities'); setProperties(true) } : undefined,
       }} />}
       {current && properties && modal !== 'diff' &&
-        <Properties health={health.preferences} settings={() => run('settings')} entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={annotations} key={current.path} file={current} tab={chapter ? tab : 'properties'} switchTab={setTab} open={select}
+        <Properties health={prefs?.chapter_health} settings={() => run('health')} entities={catalog.entities} wpm={vault?.wpm} files={vault?.files ?? []} editor={file} markers={annotations} key={current.path} file={current} tab={chapter ? tab : 'properties'} switchTab={setTab} open={select}
           results={<Entities catalog={catalog} current={current} editor={file} files={vault?.files ?? []} go={select}
             analysis={analysis} match={match} create={name => {
               setDiscovery(name)

@@ -103,9 +103,19 @@ pub fn search(target: Target, request: index::search::Request) -> ResultCli {
     Ok(())
 }
 
-pub fn lint(target: Target, dialect: &str) -> ResultCli {
-    let dialect = proofing::dialect(dialect);
-    let findings = proofing::lint(&target.root()?, dialect).map_err(fail)?;
+pub fn lint(target: Target, dialect: Option<&str>) -> ResultCli {
+    let root = target.root()?;
+    let settings = if dialect.is_none() {
+        Some(threadmark_core::preferences::resolved(Some(&root)).map_err(fail)?)
+    } else {
+        None
+    };
+    let dialect = proofing::dialect(
+        dialect
+            .or_else(|| settings.as_ref()?.effective["proofreading"]["language"].as_str())
+            .unwrap_or("US"),
+    );
+    let findings = proofing::lint(&root, dialect).map_err(fail)?;
     if target.json {
         report(&json!({"findings":findings}))?
     } else {
@@ -214,8 +224,9 @@ pub fn export(args: Export) -> ResultCli {
 
 pub fn health(target: Target, chapter: Option<String>) -> ResultCli {
     use threadmark_core::health;
-    let prefs = health::Preferences::load().map_err(fail)?;
-    let chapters = health::saved(&target.root()?, &prefs, chapter.as_deref()).map_err(fail)?;
+    let root = target.root()?;
+    let prefs = health::Preferences::for_vault(Some(&root)).map_err(fail)?;
+    let chapters = health::saved(&root, &prefs, chapter.as_deref()).map_err(fail)?;
     if target.json {
         return report(&json!({"enabled":prefs.enabled,"checks":prefs.checks,"chapters":chapters}));
     }
