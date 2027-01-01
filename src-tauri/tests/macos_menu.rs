@@ -22,34 +22,24 @@ fn main() -> tauri::Result<()> {
         }
     }
     let expected: &[(&str, &[&str])] = &[
-        (app.package_info().name.as_str(), &["about"]),
+        (app.package_info().name.as_str(), &["settings", "about"]),
         (
             "File",
             &[
                 "create",
                 "open",
+                "quick-start",
                 "vaults",
-                "book",
                 "close-vault",
                 "new-chapter",
                 "files",
-                "find",
-                "search",
-                "search-selection",
                 "save",
-                "revision",
-                "diff",
-                "settings",
-                "model",
+                "export",
             ],
         ),
-        ("Edit", &["undo", "redo"]),
-        ("Writing", &["scene", "goal", "analyze"]),
         (
-            "Format",
-            &[
-                "bold", "italic", "strike", "code", "quote", "0", "1", "2", "3",
-            ],
+            "Edit",
+            &["undo", "redo", "find", "search", "search-selection"],
         ),
         (
             "View",
@@ -59,11 +49,28 @@ fn main() -> tauri::Result<()> {
                 "properties",
                 "properties-tab",
                 "entities",
+                "timeline",
                 "split",
                 "focus",
                 "typewriter",
                 "theme",
+                "appearance",
             ],
+        ),
+        (
+            "Manuscript",
+            &["organize", "scene", "beat", "chapter", "book", "goal"],
+        ),
+        (
+            "Format",
+            &[
+                "bold", "italic", "strike", "code", "quote", "0", "1", "2", "3",
+            ],
+        ),
+        ("Tools", &["proofreading", "analyze", "templates", "model"]),
+        (
+            "History",
+            &["revision", "diff", "history", "trash", "manuscript-trash"],
         ),
         ("Help", &["guide", "help"]),
     ];
@@ -75,6 +82,19 @@ fn main() -> tauri::Result<()> {
         })
         .collect::<Vec<_>>();
     assert_eq!(actions, expected);
+    menu::enable_commands(app.handle().clone(), ["organize".to_owned()].into())
+        .expect("update menu");
+    for id in ["organize", "export"] {
+        let mut enabled = None;
+        for entry in menu.items()? {
+            if let MenuItemKind::Submenu(sub) = entry {
+                if let Some(MenuItemKind::MenuItem(item)) = sub.get(&format!("writer-{id}")) {
+                    enabled = Some(item.is_enabled()?);
+                }
+            }
+        }
+        assert_eq!(enabled, Some(id == "organize"));
+    }
     let (sender, receiver) = std::sync::mpsc::channel();
     app.listen("writer-action", move |event| {
         sender.send(event.payload().to_owned()).expect("menu event");

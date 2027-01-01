@@ -1223,3 +1223,51 @@ fn organizer_refreshes_both_chapters_and_rejects_stale_moves(
     assert!(!tmp.path().join("Acts.md").exists());
     Ok(())
 }
+
+#[test]
+fn scoped_settings_and_history_commands() -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let tmp = tempfile::tempdir()?;
+    let root = tmp.path();
+    let app = analysis::tests::mock_download(configure(mock_builder()), root)
+        .build(mock_context(noop_assets()))?;
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
+    let call = |cmd: &str, body| test_command(&window, cmd, body);
+    let vault = create_vault(root)?;
+    let settings = |args| call("preferences", args);
+    let edit = json!({"section":"proofreading","key":"language","value":"UK"});
+    assert!(settings(json!({"scope":"vault","edit":edit})).is_err());
+    assert!(settings(json!({"scope":"unknown","edit":edit})).is_err());
+    let prefs = settings(
+        json!({"scope":"application","edit":edit,"legacy":{"writing":{"typewriter":true}}}),
+    )?;
+    assert_eq!(prefs["application"]["writing"]["typewriter"], true);
+    let key = vault.preference_key.clone();
+    *app.state::<VaultState>().lock().expect("state") = Some(vault);
+    let patch = json!({"vaultKey":key,"scope":"vault","edit":{"section":"chapter_health","key":"enabled","value":false}});
+    let result = settings(patch.clone())?;
+    assert_eq!(result["effective"]["proofreading"]["language"], "UK");
+    assert_eq!(result["effective"]["chapter_health"]["enabled"], false);
+    assert_eq!(result["application"]["chapter_health"]["enabled"], true);
+    assert!(call("open_preferences", json!({"vaultKey":"stale"})).is_err());
+    let path = root.join(".threadmark/settings.toml");
+    fs::write(&path, "invalid =")?;
+    assert!(settings(patch).is_err());
+    assert_eq!(fs::read_to_string(path)?, "invalid =");
+    call("enable_commands", json!({"enabled":["trash"]}))?;
+    let sheet = call(
+        "create_sheet",
+        json!({"name":"Mara","aliases":[],"kind":"person"}),
+    )?;
+    let path = &sheet["path"];
+    call("sheet_references", json!({"path":path}))?;
+    for action in ["restore_sheet", "purge_sheet"] {
+        call("trash_sheet", json!({"path":path}))?;
+        let trash = call("list_sheet_trash", json!({}))?;
+        assert_eq!(trash[0]["path"], *path);
+        call(action, json!({"id":trash[0]["id"]}))?;
+        assert_eq!(call("list_sheet_trash", json!({}))?, json!([]));
+    }
+    Ok(())
+}
