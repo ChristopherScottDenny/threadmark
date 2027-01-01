@@ -43,6 +43,7 @@ function savedTitles(file: VaultFile) {
 interface Props {
   changes?: RevisionFile[]
   manuscript: {
+    organize: () => void
     manage: (request: ManuscriptAction) => void
     open: (file: VaultFile, scene: number) => void
     titles: string[]
@@ -121,6 +122,7 @@ function Tree({ changes, manuscript, sheets, folder: section, vault, active, sel
   return <>
     <details className="chapter-tree" open={section !== 'bible'}>
       <summary>Chapters<small>{chapters.length}</small>
+        <button className="new-sheet" onClick={event => { event.preventDefault(); manuscript.organize() }}>Organize</button>
         <button className="new-sheet" aria-label="New manuscript chapter" onClick={event => {
           event.preventDefault()
           event.currentTarget.closest('details')?.setAttribute('open', '')

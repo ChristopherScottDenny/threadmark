@@ -1173,3 +1173,53 @@ fn example_opens_first_chapter_with_fresh_identity() -> Result<(), Box<dyn std::
     assert!(create_named_vault(tmp.path(), "Janus", true).is_err());
     Ok(())
 }
+
+#[test]
+fn organizer_refreshes_both_chapters_and_rejects_stale_moves(
+) -> Result<(), Box<dyn std::error::Error>> {
+    use serde_json::json;
+    use tauri::test::{mock_builder, mock_context, noop_assets};
+    let tmp = tempfile::tempdir()?;
+    let app = analysis::tests::mock_download(configure(mock_builder()), tmp.path())
+        .build(mock_context(noop_assets()))?;
+    let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build()?;
+    let vault = create_vault(tmp.path())?;
+    let from = &vault.files[0].disk_path;
+    let original =
+        "---\ntitle: First\nposition: 1\n---\nIntro\n\n<!-- beat: Escape -->\n\nRun away.";
+    fs::write(from, original)?;
+    let to = tmp.path().join("Chapters/second.md");
+    fs::write(&to, "Late.")?;
+    *app.state::<VaultState>().lock().expect("state") = Some(read_vault(tmp.path())?);
+    let call = |revision: u64, request| {
+        test_command(
+            &window,
+            "organize",
+            json!({"revision":revision,"request":request}),
+        )
+    };
+    let open = call(0, json!({"action":"open"}))?;
+    assert_eq!(open["revision"], 1);
+    let request = json!({"action":"move","source":"1.1.1","target":"2.1","after":false});
+    let moved = call(1, request.clone())?;
+    assert_eq!(moved["undo"], true);
+    assert!(call(1, request).is_err());
+    let files = moved["vault"]["files"].as_array().ok_or("missing files")?;
+    assert!(files
+        .iter()
+        .any(|f| f["words"] == 1 && f["body"] == "Intro\n\n"));
+    assert!(files
+        .iter()
+        .any(|f| f["words"] == 3 && f["body"] == "Late.\n\n<!-- beat: Escape -->\n\nRun away."));
+    call(2, json!({"action":"undo"}))?;
+    assert_eq!(fs::read_to_string(from)?, original);
+    assert_eq!(fs::read_to_string(to)?, "Late.");
+    call(
+        3,
+        json!({"action":"add","title":"Opening","description":"First act"}),
+    )?;
+    assert!(tmp.path().join("Acts.md").exists());
+    call(4, json!({"action":"undo"}))?;
+    assert!(!tmp.path().join("Acts.md").exists());
+    Ok(())
+}

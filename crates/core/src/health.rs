@@ -109,8 +109,8 @@ pub struct Report {
 }
 
 #[derive(Default)]
-/// Normalized Story Bible names mapped to character status, or None for collisions.
-pub struct Catalog(HashMap<LinkKey, Option<bool>>);
+/// Normalized Story Bible names mapped to chapter fields and canonical titles, or None for collisions.
+pub struct Catalog(HashMap<LinkKey, Option<(String, &'static str)>>);
 
 impl Catalog {
     /// Register a sheet and its unique aliases.
@@ -118,10 +118,13 @@ impl Catalog {
         let header = split_frontmatter(markdown)?
             .0
             .unwrap_or_else(|| saphyr::YamlOwned::Mapping(Default::default()));
-        let person = optional_string(&header, "type")?.map_or_else(
-            || path.starts_with("StoryBible/Characters/"),
-            |kind| kind == "person",
-        );
+        let field = match optional_string(&header, "type")?.as_deref() {
+            Some("person") => "characters",
+            Some("place") => "places",
+            None if path.starts_with("StoryBible/Characters/") => "characters",
+            None if path.starts_with("StoryBible/Places/") => "places",
+            _ => "",
+        };
         let title = optional_string(&header, "title")?
             .filter(|t| !t.trim().is_empty())
             .unwrap_or_else(|| {
@@ -131,7 +134,7 @@ impl Catalog {
                     .to_string_lossy()
                     .replace(['-', '_'], " ")
             });
-        let names = std::iter::once(title)
+        let names = std::iter::once(title.clone())
             .chain(optional_strings(&header, "aliases")?.unwrap_or_default())
             .map(|s| normalize_link(&s))
             .collect::<HashSet<_>>();
@@ -140,10 +143,16 @@ impl Catalog {
                 self.0
                     .entry(name)
                     .and_modify(|v| *v = None)
-                    .or_insert(Some(person));
+                    .or_insert_with(|| Some((title.clone(), field)));
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn chapter_entry(&self, target: &str) -> Option<(&str, &str)> {
+        let (name, field) = self.0.get(&normalize_link(target))?.as_ref()?;
+        (!field.is_empty() && !name.contains(['[', ']', '|', '#', '\r', '\n']))
+            .then_some((name, field))
     }
 
     fn resolve(&self, field: Field, raw: &str) -> Option<Finding> {
@@ -159,7 +168,7 @@ impl Catalog {
             return None;
         }
         let reason = match self.0.get(&normalize_link(name)) {
-            Some(Some(true)) => return None,
+            Some(Some((_, "characters"))) => return None,
             Some(None) => "Ambiguous character",
             _ => "Missing character sheet",
         };

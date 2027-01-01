@@ -20,6 +20,7 @@ typst-as-lib = { version = "0.18.1", optional = true, features = ["typst-kit-fon
 typst-pdf = { version = "0.15", optional = true }
 regex = "1"
 natord = "1"
+tempfile = "3"
 zip = { version = "9.10.1", default-features = false }
 quick-xml = "0.41"
 thiserror.workspace = true

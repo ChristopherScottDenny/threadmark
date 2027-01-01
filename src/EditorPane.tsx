@@ -164,18 +164,12 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       sceneDoc = doc
       const starts = [0]
       boundaries = []
-      let activeId: string | undefined
       if (chapter) doc?.forEach((node, offset) => {
         if (node.type.name === 'hr') {
           starts.push(offset + node.nodeSize)
           boundaries.push({ pos: offset + node.nodeSize })
-          activeId = undefined
         } else if (node.type.name === 'beat_marker') {
           boundaries.push({ pos: offset, beat: offset })
-          activeId = (annotations.get(node) ?? readAnnotation('beat', node.attrs.value))?.id
-        } else if (node.type.name === 'beat-end_marker' && node.attrs.value === activeId) {
-          boundaries.push({ pos: offset })
-          activeId = undefined
         }
       })
       positions = starts

@@ -30,7 +30,7 @@ function marker(kind: Kind | 'beat-end') {
   const name = kind + '_marker'
   const attribute = 'data-' + kind
   return $node(name, () => ({
-    group: 'block', atom: true, draggable: true, selectable: true,
+    group: 'block', atom: true, draggable: kind === 'note', selectable: true,
     attrs: { value: {} },
     toDOM: node => {
       const el = document.createElement('div')

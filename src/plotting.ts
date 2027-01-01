@@ -66,7 +66,7 @@ function putBeat(file: VaultFile, beat: Beat | undefined, id: string, next: stri
   return [{ path: file.path, before: file.body, body: file.body.slice(0, beat.from) + raw + file.body.slice(beat.to) }]
 }
 
-type Mark = { scene: number, sceneId?: string, sceneName?: string, from: number, to: number, raw: string, id: string, label: string, end: boolean }
+type Mark = { scene: number, sceneId?: string, sceneName?: string, from: number, to: number, raw: string, id: string, label: string }
 const cache = new WeakMap<VaultFile, Mark[]>()
 function marks(file: VaultFile) {
   const saved = cache.get(file)
@@ -85,29 +85,21 @@ function marks(file: VaultFile) {
       sceneName: scenes.length > 1 || current.label ? current.name : undefined }
     const raw = file.body.slice(from, to)
     const text = raw.replace(/\r\n/g, '\n')
-    const end = /^<!-- beat-end: ([\w.-]+) -->$/.exec(text)
-    if (end) list.push({ ...location, raw, id: end[1], label: '', end: true })
     const match = /^<!-- beat:(?: (.+) |(\n[\s\S]+)\n)-->$/.exec(text)
     if (!match) continue
     const fields = readAnnotation('beat', match[2] ?? match[1])
-    if (fields) list.push({ ...location, raw, id: fields.id ?? '', label: fields.label, end: false })
+    if (fields) list.push({ ...location, raw, id: fields.id ?? '', label: fields.label })
   }
   cache.set(file, list)
   return list
 }
 
-export function hasExternalBeatEnd(files: VaultFile[], path: string, id: string) {
-  return files.some(file => file.path !== path && file.path.startsWith('Chapters/') &&
-    file.body.includes(id) && marks(file).some(mark => mark.end && mark.id === id))
-}
-
-type Anchor = Mark & { chapter: number }
-export type Beat = Anchor & { stop?: Anchor }
+export type Beat = Mark & { chapter: number }
 export function indexBeats(files: VaultFile[]) {
   const all = files.flatMap((file, chapter) => marks(file).map(mark => ({ ...mark, chapter })))
   const errors: string[] = []
   const beats: Beat[] = []
-  const groups = new Map<string, Anchor[]>()
+  const groups = new Map<string, Beat[]>()
   for (const mark of all) {
     if (!mark.id) continue
     if (!groups.has(mark.id)) groups.set(mark.id, [])
@@ -115,16 +107,10 @@ export function indexBeats(files: VaultFile[]) {
   }
   for (const mark of all) {
     const group = groups.get(mark.id) ?? []
-    const starts = group.filter(m => !m.end)
-    if (mark.end) {
-      if (!starts.length) errors.push('Orphan end ' + mark.id + ' in ' + files[mark.chapter].path)
-      continue
-    }
     if (!mark.id) { beats.push(mark); continue }
-    const ends = group.filter(m => m.end)
-    if (!valid(mark.id) || starts.length !== 1 || ends.length > 1 || group[0] !== mark) {
-      errors.push('Check duplicate, invalid or reversed markers for ' + mark.id + ' in ' + files[mark.chapter].path)
-    } else beats.push({ ...mark, stop: ends[0] })
+    if (!valid(mark.id) || group.length !== 1) {
+      errors.push('Check duplicate or invalid markers for ' + mark.id + ' in ' + files[mark.chapter].path)
+    } else beats.push(mark)
   }
   return { beats, errors }
 }
@@ -136,41 +122,17 @@ function identified(raw: string, id: string) {
 }
 
 export function copyChapter(file: VaultFile) {
-  const ids = new Map(marks(file).filter(m => !m.end && m.id).map(m => [m.id, crypto.randomUUID()]))
   let body = file.body
   for (const m of [...marks(file)].reverse()) {
-    const id = m.id ? ids.get(m.id) : crypto.randomUUID()
-    const raw = m.end ? (id ? '<!-- beat-end: ' + id + ' -->' : '') : identified(m.raw, id!)
-    body = body.slice(0, m.from) + raw + body.slice(m.to)
+    body = body.slice(0, m.from) + identified(m.raw, crypto.randomUUID()) + body.slice(m.to)
   }
   return identifyScenes(body, true)
 }
 
-// Slice only whole standalone comments. Unchanged anchors retain their exact prose position.
-export function position(files: VaultFile[], beat: Beat, id: string, start: number, end: number | null): ChapterEdit[] {
-  if (!valid(id) || !files[start] || (end !== null && (!files[end] || end < start))) throw Error('Invalid beat range')
-  const raw = beat.id ? beat.raw : identified(beat.raw, id)
-  const edits: ChapterEdit[] = []
-  files.forEach(({ path, body: before }, i) => {
-    let body = before
-    const stop = beat.stop
-    if (stop && stop.chapter === i && end !== i) body = body.slice(0, stop.from) + body.slice(stop.to)
-    if (beat.chapter === i) body = body.slice(0, beat.from) + (start === i ? raw : '') + body.slice(beat.to)
-    if (start === i && beat.chapter !== i) {
-      // Leave the first scene header in its required position.
-      const header = /^(?:[ \t]*\r?\n)* {0,3}<!-- scene: .+? -->[ \t]*(?=\r?\n|$)/.exec(body)
-      body = header ? header[0] + '\n\n' + raw + '\n\n' + body.slice(header[0].length) : raw + '\n\n' + body
-    }
-    if (end === i && stop?.chapter !== i) body += '\n\n<!-- beat-end: ' + id + ' -->\n'
-    if (body !== before) edits.push({ path, before, body })
-  })
-  const updated = files.map(f => {
-    const edit = edits.find(e => e.path === f.path)
-    return edit ? { ...f, body: edit.body } : f
-  })
-  const found = indexBeats(updated).beats.find(b => b.id === id)
-  if (found?.chapter !== start || (found.stop?.chapter ?? null) !== end) throw Error('Check Markdown around the destination before moving this beat.')
-  return edits
+
+export function identifyBeat(file: VaultFile, beat: Beat, id: string): ChapterEdit[] {
+  const body = file.body.slice(0, beat.from) + identified(beat.raw, id) + file.body.slice(beat.to)
+  return [{ path: file.path, before: file.body, body }]
 }
 
 export type DraftBeat = { id: string, beat?: Beat, chapter: number, value: string, label: string, milestone?: string }

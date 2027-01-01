@@ -291,7 +291,6 @@ impl Timeline {
                 status,
                 thread,
                 milestone,
-                end,
             } => {
                 let path = chapter(order, &name)?;
                 let mut fields = Yaml::Mapping(Default::default());
@@ -299,13 +298,6 @@ impl Timeline {
                 set(&mut fields, "id", &id)?;
                 edit_fields(&mut fields, Some(label), details, status)?;
                 append(files, &path, &raw_beat(&fields)?)?;
-                if let Some(end) = end {
-                    append(
-                        files,
-                        &chapter(order, &end)?,
-                        &format!("<!-- beat-end: {id} -->"),
-                    )?;
-                }
                 if let Some(t) = thread {
                     membership(files, self.thread(&t)?, &id, milestone, false)?;
                 }
@@ -345,9 +337,6 @@ impl Timeline {
             }
             Action::RemoveBeat { beat } => {
                 let b = self.beat(&beat)?;
-                if let Some(end) = &b.end {
-                    splice(files, end, "")?;
-                }
                 splice(files, &b.start, "")?;
                 for t in self.threads.values_mut() {
                     if links(&t.fields)?
@@ -358,64 +347,6 @@ impl Timeline {
                     }
                 }
                 Ok(beat)
-            }
-            Action::Move {
-                beat,
-                start,
-                end,
-                point,
-            } => {
-                if start.is_none() && end.is_none() && !point {
-                    return Err(fail("Supply --start, --end or --point"));
-                }
-                let b = self.beat(&beat)?;
-                let id = b.identify()?;
-                let dest = start
-                    .map(|s| chapter(order, &s))
-                    .transpose()?
-                    .unwrap_or_else(|| b.start.path.clone());
-                let last = end.map(|e| chapter(order, &e)).transpose()?;
-                if let Some(old) = &b.end {
-                    if point || last.as_ref().is_some_and(|p| p != &old.path) {
-                        splice(files, old, "")?;
-                    }
-                }
-                if dest != b.start.path {
-                    let raw = if id == beat {
-                        files[&b.start.path][b.start.range.clone()].replace("\r\n", "\n")
-                    } else {
-                        raw_beat(&b.fields)?
-                    };
-                    splice(files, &b.start, "")?;
-                    let text = files
-                        .get_mut(&dest)
-                        .ok_or_else(|| fail("Missing chapter"))?;
-                    let (_, body, _) =
-                        navigation_document(text.trim_start_matches('\u{feff}')).map_err(fail)?;
-                    let offset = text.len() - body.len();
-                    let scene = body
-                        .trim_start()
-                        .lines()
-                        .next()
-                        .filter(|l| l.starts_with("<!-- scene: ") && l.ends_with(" -->"));
-                    let at =
-                        scene.map_or(offset, |s| text.len() - body.trim_start().len() + s.len());
-                    let nl = newline(text);
-                    let prefix = if at > 0 && !text[..at].ends_with('\n') {
-                        format!("{nl}{nl}")
-                    } else {
-                        String::new()
-                    };
-                    text.insert_str(at, &format!("{prefix}{}{nl}{nl}", raw.replace('\n', nl)));
-                } else if id != beat {
-                    replace_beat(files, b)?;
-                }
-                if let Some(path) = last {
-                    if b.end.as_ref().is_none_or(|e| e.path != path) {
-                        append(files, &path, &format!("<!-- beat-end: {id} -->"))?;
-                    }
-                }
-                Ok(id)
             }
         }
     }

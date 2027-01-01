@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { hasExternalBeatEnd, readThread, type Threads } from './plotting'
+import { readThread, type Threads } from './plotting'
 import { useMemo, useState, type RefObject } from 'react'
 import { closeHistory } from '@milkdown/kit/prose/history'
 import { NodeSelection } from '@milkdown/kit/prose/state'
@@ -18,7 +18,7 @@ interface Props {
   summary?: boolean
 }
 
-export function Annotations({ markers, editor, path, files, open, summary }: Props) {
+export function Annotations({ markers, editor, files, open, summary }: Props) {
   const [issue, setIssue] = useState('')
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
@@ -42,9 +42,6 @@ export function Annotations({ markers, editor, path, files, open, summary }: Pro
       setIssue('')
       if (kind === 'beat' && fields.id) {
         const id = fields.id
-        if (hasExternalBeatEnd(files, path, id)) {
-          return setIssue('This beat ends in another chapter. Set its end to Point only in Story Timeline before removing it.')
-        }
         try {
           const threads = await invoke<Threads>('plot_files')
           const linked = Object.values(threads ?? {}).map(readThread).filter(t => t.beats.some(b => b.id === id))
@@ -53,17 +50,6 @@ export function Annotations({ markers, editor, path, files, open, summary }: Pro
           return setIssue('Could not check plot links. ' + String(error))
         }
         if (view.isDestroyed || editor.current?.view !== view || view.state.doc !== doc) return
-        // Keep paired markers in one undo step, without deleting the intervening prose.
-        const ends: number[] = []
-        let starts = 0
-        doc.forEach((block, offset) => {
-          if (block.type.name === 'beat-end_marker' && block.attrs.value === id) ends.push(offset)
-          if (block.type.name === 'beat_marker' && readAnnotation('beat', block.attrs.value)?.id === id) starts++
-        })
-        if (starts !== 1 || ends.length > 1 || ends.some(end => end < pos)) {
-          return setIssue('Check duplicate or reversed beat markers in Markdown before removing this beat.')
-        }
-        if (ends.length) tr.delete(ends[0], ends[0] + 1)
       }
       closeHistory(tr).delete(pos, pos + 1)
     } else tr.setSelection(NodeSelection.create(doc, pos))
