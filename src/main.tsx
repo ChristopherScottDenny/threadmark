@@ -8,6 +8,9 @@ import '@fontsource-variable/jetbrains-mono/wght.css'
 import '@fontsource-variable/jetbrains-mono/wght-italic.css'
 import { createRoot } from 'react-dom/client'
 import { loadWritingFonts } from './Appearance'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { isTauri } from '@tauri-apps/api/core'
+import { DetachedTimeline } from './TimelineWindow'
 import { App } from './App'
 import '@milkdown/crepe/theme/common/prosemirror.css'
 import '@milkdown/crepe/theme/common/reset.css'
@@ -18,5 +21,8 @@ import '@milkdown/crepe/theme/frame.css'
 import './style.css'
 
 void loadWritingFonts().then(() => {
-  createRoot(document.getElementById('root')!).render(<App />)
+  const label = isTauri() ? getCurrentWindow().label : ''
+  const detached = label.startsWith('timeline-')
+  document.body.classList.toggle('detached-timeline', detached)
+  createRoot(document.getElementById('root')!).render(detached ? <DetachedTimeline label={label} /> : <App />)
 })

@@ -77,12 +77,17 @@ function MentionCell({ bands, name, file, chapter }: { bands: Bands, name: strin
   </div>
 }
 
-function Section({ bands, rows, field, files }: { bands: Bands, rows: Map<string, Row>, field: 'characters' | 'places', files: VaultFile[] }) {
-  const [open, setOpen] = useState(true)
+type Visibility = {
+  view: { characters: boolean, places: boolean, heatmap: boolean }
+  update(patch: Partial<Visibility['view']>): void
+}
+
+function Section({ bands, rows, field, files, view, update }: Visibility & { bands: Bands, rows: Map<string, Row>, field: 'characters' | 'places', files: VaultFile[] }) {
+  const open = view[field]
   const label = field === 'characters' ? 'Characters' : 'Places'
   return <>
     <div className="plot-row mention-heading">
-      <button className="plot-label" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="plot-label" aria-expanded={open} onClick={() => update({ [field]: !open })}>
         {open ? '▾' : '▸'} {label} · {rows.size}
       </button>
     </div>
@@ -94,8 +99,8 @@ function Section({ bands, rows, field, files }: { bands: Bands, rows: Map<string
   </>
 }
 
-export function TimelineEntities({ preferenceKey, entities, files }: { preferenceKey: string, entities: EditorEntity[], files: VaultFile[] }) {
-  const [heatmap, setHeatmap] = useState(false)
+export function TimelineEntities({ preferenceKey, entities, files, view, update }: Visibility & { preferenceKey: string, entities: EditorEntity[], files: VaultFile[] }) {
+  const { heatmap } = view
   const groups = useMemo(() => groupMentions(entities, files), [entities, files])
   const key = 'threadmark.heatmap.' + preferenceKey
   const [manual, setManual] = useState(() => {
@@ -116,7 +121,7 @@ export function TimelineEntities({ preferenceKey, entities, files }: { preferenc
 
   return <div className="mentions" data-heatmap={heatmap}>
     <div className="mention-key">
-      <label><input type="checkbox" checked={heatmap} onChange={e => setHeatmap(e.target.checked)} /> Appearance heatmap</label>
+      <label><input type="checkbox" checked={heatmap} onChange={e => update({ heatmap: e.target.checked })} /> Appearance heatmap</label>
       {heatmap && <div className="heat-controls">
         <label>Sensitivity <small>Low</small>
           <input type="range" aria-label="Heatmap sensitivity" min={0} max={maximum - 5}
@@ -131,7 +136,7 @@ export function TimelineEntities({ preferenceKey, entities, files }: { preferenc
       </span>}
       <span>● Linked　○ Detected · A mention doesn’t establish presence.</span>
     </div>
-    <Section bands={bands} rows={groups.person} field="characters" files={files} />
-    <Section bands={bands} rows={groups.place} field="places" files={files} />
+    <Section view={view} update={update} bands={bands} rows={groups.person} field="characters" files={files} />
+    <Section view={view} update={update} bands={bands} rows={groups.place} field="places" files={files} />
   </div>
 }
