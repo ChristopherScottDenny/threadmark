@@ -459,6 +459,17 @@ Each column is a chapter
 in Explorer order, including chapters you haven’t written yet. Select a
 chapter heading to open it.
 
+### Move the timeline to another display
+
+Select **Detach** in the timeline toolbar and drag the new window to another
+display. Select **Redock** or close that window to return the timeline to the
+editor. Zoom, collapsed rows and the active chapter carry over.
+
+The detached window shows saved chapters. Select a chapter heading or beat to
+navigate in the main editor, including when the chapter is open in the other
+split pane. Timeline edits go through the main window. Closing or switching
+vaults closes the detached window.
+
 ### Track character and place mentions
 
 Collapse **Plot threads**, **Characters**, or **Places** independently.

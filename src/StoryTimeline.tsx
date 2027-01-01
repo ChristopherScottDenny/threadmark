@@ -11,7 +11,7 @@ import { ThreadColor, markerColor, timelineTheme } from './ThreadColor'
 import { loadMarkers, milestoneSymbol, MilestoneMarkers } from './MilestoneMarkers'
 import './timeline.css'
 
-type Props = {
+export type TimelineProps = {
   preferenceKey: string
   entities: EditorEntity[]
   indexWarning: string
@@ -34,24 +34,33 @@ const labelWidth = 208
 const defaultWidth = 144
 const heightLimit = () => Math.max(100, Math.floor(window.innerHeight * 0.48))
 const zoomLevels = [24, 48, 72, 108, defaultWidth, 180, 216, 288]
-export function StoryTimeline(props: Props) {
+export const initialView = {
+  height: 250, zoom: defaultWidth as number | null, threadsOpen: true, folded: [] as string[],
+  characters: true, places: true, heatmap: false, undo: undefined as PlotChange | undefined,
+}
+export type TimelineView = typeof initialView
+export function StoryTimeline(props: TimelineProps & {
+  detached?: boolean
+  transfer(): void
+  view: TimelineView
+  update(patch: Partial<TimelineView>): void
+}) {
+  const { view, update } = props
+  const { zoom, folded, threadsOpen, undo } = view
+  const setZoom = (zoom: number | null) => update({ zoom })
   const { expanded } = props
   const theme = timelineTheme(props.nord, props.dark)
   const dragOrigin = useRef(0)
-  const [height, resize] = useState(250)
   const [limit, setLimit] = useState(heightLimit)
   const [source, setSource] = useState<Threads>()
   const [refresh, reload] = useState(0)
   const [error, report] = useState('')
   const [markers, setMarkers] = useState(loadMarkers)
-  const [threadsOpen, setThreadsOpen] = useState(true)
-  const [folded, fold] = useState<string[]>([])
   const [panel, setPanel] = useState<Panel>()
   function show(next?: Panel) {
     setPanel(next)
     if (next) report('')
   }
-  const [undo, remember] = useState<PlotChange>()
   const [drag, dragging] = useState<{ beat: Beat, edge: string, offset: number }>()
   const [preview, hover] = useState<Move>()
   useEffect(() => {
@@ -66,7 +75,6 @@ export function StoryTimeline(props: Props) {
 
   const files = useMemo(() => orderedFiles(props.files.filter(f => f.path.startsWith('Chapters/'))), [props.files])
   const scroll = useRef<HTMLDivElement>(null)
-  const [zoom, setZoom] = useState<number | null>(defaultWidth)
   const [available, setAvailable] = useState(0)
   useLayoutEffect(() => {
     const element = scroll.current
@@ -133,10 +141,10 @@ export function StoryTimeline(props: Props) {
         }
         setSource(next)
       }
-      remember(reverse ? undefined : {
+      update({ undo: reverse ? undefined : {
         threads: threads.map(({ name, before, body }) => ({ name, before: body, body: before })),
         chapters: chapters.map(c => ({ path: c.path, before: saved.find(f => f.path === c.path)!.body, body: c.before })),
-      })
+      } })
       show(undefined)
       report('')
     }, report)
@@ -374,10 +382,10 @@ export function StoryTimeline(props: Props) {
 
   const unassigned = beats.filter(b => !arcs.some(a => a.beats.some(m => m.id === b.id)))
   if (!expanded) return null
-  const size = Math.min(height, limit)
-  const setHeight = (value: number) => resize(Math.max(100, Math.min(limit, Math.round(value))))
+  const size = Math.min(view.height, limit)
+  const setHeight = (value: number) => update({ height: Math.max(100, Math.min(limit, Math.round(value))) })
   return <section id="plot" style={{ '--paper': theme.paper } as CSSProperties} aria-label="Story Timeline">
-    <div className="plot-edge" role="separator" tabIndex={0} aria-label="Timeline height"
+    {!props.detached && <div className="plot-edge" role="separator" tabIndex={0} aria-label="Timeline height"
       aria-orientation="horizontal" aria-valuemin={100} aria-valuemax={limit} aria-valuenow={size}
       onPointerDown={event => {
         if (event.button !== 0 || !event.isPrimary) return
@@ -394,9 +402,10 @@ export function StoryTimeline(props: Props) {
         else if (event.key === 'End') setHeight(limit)
         else return
         event.preventDefault()
-      }} />
+      }} />}
     <div className="plot-tools">
       <strong>Story Timeline</strong>
+      <button onClick={props.transfer}>{props.detached ? 'Redock' : 'Detach'}</button>
       <button disabled={props.busy || !source} onClick={() => show({ type: 'thread', rows: [] })}>+ Thread</button>
       <button disabled={!props.create} onClick={props.create}>+ Beat</button>
       <MilestoneMarkers markers={markers} update={setMarkers} />
@@ -411,7 +420,7 @@ export function StoryTimeline(props: Props) {
         <button aria-pressed={zoom === null} disabled={!files.length} onClick={() => setZoom(zoom === null ? defaultWidth : null)}>Fit manuscript</button>
       </div>
     </div>
-    <div ref={scroll} className="plot-scroll" style={{ height: size }} onDrop={event => {
+    <div ref={scroll} className="plot-scroll" style={{ height: props.detached ? undefined : size }} onDrop={event => {
       event.preventDefault()
       if (drag && preview) show({ type: 'move', move: preview })
       hover(undefined)
@@ -423,7 +432,7 @@ export function StoryTimeline(props: Props) {
       {!files.length && <p>Create a chapter to start plotting.</p>}
       <div className="plot-sheet" data-dragging={!!drag} data-compact={compact}
         style={{ width: labelWidth + width * files.length, '--chapter-width': width + 'px', '--label-width': labelWidth + 'px' } as CSSProperties}>
-        <div className="plot-row plot-head"><button className="plot-label" aria-expanded={threadsOpen} onClick={() => setThreadsOpen(!threadsOpen)}>
+        <div className="plot-row plot-head"><button className="plot-label" aria-expanded={threadsOpen} onClick={() => update({ threadsOpen: !threadsOpen })}>
             {threadsOpen ? '▾' : '▸'} Plot threads
           </button>
           {files.map((f, i) => <button className="plot-cell" key={f.path} title={title(f) + ' · ' + f.path}
@@ -439,7 +448,7 @@ export function StoryTimeline(props: Props) {
             return <div key={arc.id}>
               <div className="plot-row plot-group">
                 <div className="plot-label" style={{ borderLeft: '4px solid ' + color }}>
-                  <button aria-label={(closed ? 'Expand ' : 'Collapse ') + arc.title} aria-expanded={!closed} onClick={() => fold(closed ? folded.filter(id => id !== arc.id) : [...folded, arc.id])}>{closed ? '▸' : '▾'}</button>
+                  <button aria-label={(closed ? 'Expand ' : 'Collapse ') + arc.title} aria-expanded={!closed} onClick={() => update({ folded: closed ? folded.filter(id => id !== arc.id) : [...folded, arc.id] })}>{closed ? '▸' : '▾'}</button>
                   <button aria-label={'Edit ' + arc.title} className="thread-title" onClick={() => openThread(arc)}>{arc.title}</button>
                   <button disabled={props.busy} aria-label={'Link beat to ' + arc.title} onClick={() => show({ type: 'link', arc })}>＋</button>
                 </div>
@@ -460,7 +469,7 @@ export function StoryTimeline(props: Props) {
           {!arcs.length && !!files.length && <p>Create a thread, then use ＋ beside its name to link a beat.</p>}
         </>}
         {props.indexWarning && <p role="status">{props.indexWarning}</p>}
-        <TimelineEntities preferenceKey={props.preferenceKey} entities={props.entities} files={files} />
+        <TimelineEntities view={view} update={update} preferenceKey={props.preferenceKey} entities={props.entities} files={files} />
       </div>
     </div>
     {panel && dialog(panel)}
