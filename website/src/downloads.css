@@ -31,7 +31,7 @@
 }
 
 /* Match the studio's Nord themes, with darker Frost links on Snow Storm. */
-:root:has(.studio) {
+:root[data-theme="dark"] {
   --sl-color-bg: #2e3440;
   --sl-color-bg-nav: #3b4252;
   --sl-color-bg-inline-code: #434c5e;
@@ -46,7 +46,7 @@
   --studio-plum: #b48ead;
   --studio-coral: #d08770;
 }
-:root[data-theme="light"]:has(.studio) {
+:root[data-theme="light"] {
   --sl-color-bg: #eceff4;
   --sl-color-bg-nav: #e5e9f0;
   --sl-color-bg-inline-code: #d8dee9;
@@ -74,13 +74,6 @@ main:has(.studio) .sl-markdown-content h2 {
   font: 500 clamp(2rem, 4vw, 2.75rem)/1.2 Georgia, serif;
   letter-spacing: -.03em;
 }
-main:has(.studio) .sl-markdown-content h3 {
-  border-inline-start: .22rem solid var(--studio-plum);
-  padding-inline-start: .75rem;
-}
-main:has(.studio) #install-threadmark-on-windows {
-  border-color: #81a1c1;
-}
 main:has(.studio) .sl-markdown-content h2::before {
   content: "";
   display: block;
@@ -90,7 +83,7 @@ main:has(.studio) .sl-markdown-content h2::before {
   border-radius: 1rem;
   background: var(--studio-coral);
 }
-main:has(.studio) #get-started::before { background: var(--studio-plum); }
+main:has(.studio) #what-you-can-do::before { background: var(--studio-plum); }
 main:has(.studio) #support-threadmark::before { background: var(--studio-marker); }
 main:has(.studio) .sl-markdown-content table { width: 100%; }
 main:has(.studio) .sl-markdown-content ul {
@@ -101,25 +94,27 @@ main:has(.studio) .sl-markdown-content ul {
   list-style: none;
 }
 main:has(.studio) .sl-markdown-content ul li {
+  padding-block: .9rem;
   margin: 0;
   border-bottom: 1px solid var(--sl-color-hairline);
 }
-main:has(.studio) li a {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: .9rem;
-  text-decoration: none;
-}
-main:has(.studio) li a::after { content: "→"; }
-main:has(.studio) li a:hover { text-decoration: underline; }
-
 /* Display Retina captures at their original logical size. */
-main:has(.studio) .sl-markdown-content ol img[src*="macos-"] {
+main .sl-markdown-content ol img[src*="macos-"] {
   width: min(100%, 270px);
   height: auto;
 }
-main:has(.studio) .sl-markdown-content ol img[src*="macos-security"] {
+main .sl-markdown-content ol img[src*="macos-security"] {
   width: min(100%, 478px);
   border-radius: .65rem;
+}
+
+.sl-markdown-content .download-options {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.sl-markdown-content .download-options > a {
+  margin: 0;
 }

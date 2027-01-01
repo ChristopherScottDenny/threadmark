@@ -1,4 +1,5 @@
 ---
+import DocsControls from './DocsControls.astro';
 import { Image } from 'astro:assets';
 import darkEditor from '../../docs/screenshots/dark.webp';
 import editor from '../../docs/screenshots/hero.webp';
@@ -6,6 +7,7 @@ import editor from '../../docs/screenshots/hero.webp';
 const { hero } = Astro.locals.starlightRoute.entry.data;
 ---
 
+<DocsControls />
 <div class="studio">
   <div>
     <p class="label">A Markdown studio for novelists</p>
