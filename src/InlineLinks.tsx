@@ -168,6 +168,7 @@ export function InlineLinks({ editor, entities, files, open, openBeside, highlig
       const actions: StoryActions = {}
       function offerSheet(sheet: VaultFile, text: string) {
         actions.open = () => open(sheet)
+        actions.split = () => openBeside(sheet)
         if (!aliases.has(sheet)) aliases.set(sheet, sheetNames(sheet).slice(1))
         const alias = aliases.get(sheet)?.find(value => key(value) === key(text))
         if (alias && key(alias) !== key(sheetName(sheet))) actions.alias = () => removeAlias(sheet, alias)

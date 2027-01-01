@@ -11,6 +11,7 @@ macro_rules! manuscript {
 
 const FILES: &[(&str, &str)] = manuscript![
     "book.yaml",
+    "Acts.md",
     "Chapters/01.md",
     "Chapters/02.md",
     "Chapters/03.md",

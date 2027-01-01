@@ -1,13 +1,14 @@
+import { ManuscriptBeatDialog } from './StoryBeatDialog'
 import { buildToolbar } from './storyToolbar'
 import { localFind } from './localFind'
 import { typewriter } from './typewriter'
 import { proofing, refreshProofing } from './proofing'
 import { flushSync } from 'react-dom'
 import { commands, consumeQuery, StoryDialog, type StoryCommand } from './StoryCommands'
-import type { EditorEntity } from './types/vault'
+import type { EditorEntity, ThreadEdit } from './types/vault'
 import { editedProse } from './proseSerialization'
 import { readAnnotation, type Marker, type Annotation } from './annotations'
-import { beats, insertBeat, sceneIdentity } from './beats'
+import { beats, insertBeat, sceneIdentity, beatEditors, type BeatEdit } from './beats'
 import { memo, useState, useEffectEvent, useLayoutEffect, useRef, type RefObject } from 'react'
 import type { Node } from '@milkdown/kit/prose/model'
 import { CrepeBuilder } from '@milkdown/crepe/builder'
@@ -16,7 +17,7 @@ import { toolbar } from '@milkdown/crepe/feature/toolbar'
 import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip'
 import { listenerConfigCtx } from '@milkdown/kit/plugin/listener'
 import type { EditorView } from '@milkdown/kit/prose/view'
-import { editorViewCtx, parserCtx, serializerCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
+import { documentSerializerCtx, markdownSourceKey, editorViewCtx, parserCtx, serializerCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
 import { hrSchema } from '@milkdown/kit/preset/commonmark'
 import { NodeSelection, TextSelection, type Selection } from '@milkdown/kit/prose/state'
 import { manuscript, proseInput, runFormat } from './manuscript'
@@ -25,7 +26,7 @@ export interface EditorHandle {
   focus(): void
   jumpToScene(index: number): void
   format(action: string): void
-  markdown(): string
+  markdown(state?: EditorView['state']): string
   view: EditorView
   parse(markdown: string): Node
   changed(): boolean
@@ -43,11 +44,13 @@ interface Props {
   onUpdate: (words: number, dirty: boolean, scenes: number) => void
   onAnnotations?: (items: Marker[]) => void
   onReady?: () => void
+  saveBeat?: (body: string, threads: ThreadEdit[]) => Promise<void>
   onError: (error: string) => void
 }
 
 // One mount per document. Crepe owns all DOM below the host and all edit history.
-export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onScene, onUpdate, onAnnotations, onReady, onError }: Props) {
+export const EditorPane = memo(function EditorPane({ ref, initial, entities, onCommand, chapter, createChapter, onScene, onUpdate, onAnnotations, onReady, onError, saveBeat }: Props) {
+  const [beat, setBeat] = useState<BeatEdit>()
   const [dialog, setDialog] = useState<{ command: StoryCommand, breakPos?: number }>()
   function openBreak(target: EventTarget) {
     const view = ref.current?.view
@@ -142,13 +145,14 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
     let original: Node
     let cachedDoc: Node
     let cachedBody: string
-    function markdown() {
-      const doc = ref.current!.view.state.doc
+    function markdown(state = ref.current!.view.state) {
+      const doc = state.doc
       if (doc === cachedDoc) return cachedBody
       if (doc.eq(original)) return initialText.current
       const body = editor.editor.action(ctx =>
-        editedProse(ctx.get(editorViewCtx).state, ctx.get(serializerCtx), ctx.get(parserCtx))
-      ) ?? editor.getMarkdown()
+        editedProse(state, ctx.get(serializerCtx), ctx.get(parserCtx))
+        ?? ctx.get(documentSerializerCtx)(doc, markdownSourceKey.getState(state))
+      )
       cachedDoc = doc
       // A rule at byte zero would be parsed as the start of YAML on reopen.
       cachedBody = chapter && /^---(?:\n|$)/.test(body) ? '\n' + body : body
@@ -212,7 +216,10 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
       if (disposed) return
       const view = editor.editor.action(ctx => ctx.get(editorViewCtx))
       const parse = editor.editor.action(ctx => ctx.get(parserCtx))
-      if (chapter) view.dom.dataset.chapter = 'true'
+      if (chapter) {
+        view.dom.dataset.chapter = 'true'
+        beatEditors.set(view, setBeat)
+      }
       proseInput(view, parse)
       removeListeners = manuscript(view, chapter, create)
       original = view.state.doc
@@ -247,6 +254,7 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
     return () => {
       disposed = true
       removeListeners?.()
+      if (ref.current) beatEditors.delete(ref.current.view)
       ref.current = null
       void ready.then(() => editor.destroy())
     }
@@ -259,6 +267,19 @@ export const EditorPane = memo(function EditorPane({ ref, initial, entities, onC
         event.stopPropagation()
         openBreak(event.target)
       }} />
+    {beat && <ManuscriptBeatDialog edit={beat}
+      close={() => { setBeat(undefined); ref.current?.focus() }}
+      save={async (text, threads) => {
+        const editor = ref.current!
+        const tr = beat.transaction(text)
+        if (threads.length) {
+          if (!saveBeat) throw Error('Cannot save thread changes here.')
+          const body = editor.markdown(editor.view.state.apply(tr))
+          await saveBeat(body, threads)
+          editor.markSaved(body)
+        }
+        editor.view.dispatch(tr)
+      }} />}
     {dialog && ref.current && <StoryDialog {...dialog} view={ref.current.view} entities={entities ?? []}
       close={() => { flushSync(() => setDialog(undefined)); ref.current?.focus() }} />}
   </>

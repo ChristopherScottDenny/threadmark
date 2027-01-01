@@ -34,23 +34,15 @@ export function writeThread(t: Thread, previous?: string) {
   return '---\n' + doc.toString() + '---\n' + previous.slice(match[0].length)
 }
 
-export function beatFields(beat: Beat) {
-  return readAnnotation('beat', markerValue(beat.raw))!
-}
-
 export function markerValue(raw: string) {
   return raw.replace(/\r\n/g, '\n').slice('<!-- beat:'.length, -4).replace(/^ /, '')
 }
 
-export function updateBeat(file: VaultFile, beat: Beat | undefined, id: string, label: string, details: string, status: string): ChapterEdit[] {
-  if (!label || /[\r\n]/.test(label) || label.includes('--') || details.includes('--')) {
-    throw Error('Enter a single-line label and avoid double hyphens in comments.')
-  }
-  const value = beat ? markerValue(beat.raw) : ''
-  const fields = readAnnotation('beat', value)!
-  if (beat && label === fields.label && details === fields.details && status === fields.status && id === beat.id) return []
-  const next = writeAnnotation('beat', value, { ...fields, label, details, status, id })
-  return putBeat(file, beat, id, next)
+export function updateBeat(file: VaultFile, beat: Beat | undefined, value: string): ChapterEdit[] {
+  const fields = readAnnotation('beat', value)
+  if (!fields?.id || !fields.label.trim() || value.includes('--')) throw Error('Invalid beat marker.')
+  if (beat && value === markerValue(beat.raw)) return []
+  return putBeat(file, beat, fields.id, value)
 }
 
 function putBeat(file: VaultFile, beat: Beat | undefined, id: string, next: string): ChapterEdit[] {
@@ -135,7 +127,7 @@ export function identifyBeat(file: VaultFile, beat: Beat, id: string): ChapterEd
   return [{ path: file.path, before: file.body, body }]
 }
 
-export type DraftBeat = { id: string, beat?: Beat, chapter: number, value: string, label: string, milestone?: string }
+export type DraftBeat = { selected?: Assignment[], unlinked?: boolean, id: string, beat?: Beat, chapter: number, value: string, label: string, milestone?: string }
 
 export function prepareThread(files: VaultFile[], rows: DraftBeat[]) {
   const pending = new Map<number, ChapterEdit>()
@@ -152,7 +144,49 @@ export function prepareThread(files: VaultFile[], rows: DraftBeat[]) {
     pending.set(chapter, { ...edit, before: file.body })
   }
   return {
-    beats: rows.map(({ id, milestone }) => ({ id, milestone })),
+    beats: rows.filter(row => !row.unlinked).map(({ id, milestone }) => ({ id, milestone })),
     chapters: [...pending.values()],
   }
+}
+
+export type Arc = Thread & { name: string }
+export type Assignment = { thread: string, milestone?: string }
+
+export function threadList(source: Threads, errors: string[]) {
+  const arcs: Arc[] = []
+  for (const [name, text] of Object.entries(source)) {
+    try {
+      const thread = readThread(text)
+      if (arcs.some(a => a.id === thread.id)) throw Error('Duplicate thread ID')
+      arcs.push({ ...thread, name })
+    } catch (e) { errors.push(name + ' — ' + String(e)) }
+  }
+  return arcs
+}
+
+export function assignments(arcs: Arc[], id?: string): Assignment[] {
+  return arcs.flatMap(arc => {
+    const link = arc.beats.find(b => b.id === id)
+    return link ? [{ thread: arc.id, milestone: link.milestone }] : []
+  })
+}
+
+// Combine all edits to a thread into one checked write, keeping other links in place.
+export function assignmentEdits(source: Threads, arcs: Arc[], changes: Map<string, Assignment[]>) {
+  return arcs.flatMap(arc => {
+    const beats = [...arc.beats]
+    for (const [id, selected] of changes) {
+      const index = beats.findIndex(b => b.id === id)
+      const next = selected.find(a => a.thread === arc.id)
+      if (!next) {
+        if (index >= 0) beats.splice(index, 1)
+      } else if (index < 0) beats.push({ id, milestone: next.milestone })
+      else if (beats[index].milestone !== next.milestone) {
+        beats[index] = { ...beats[index], milestone: next.milestone }
+      }
+    }
+    if (beats.length === arc.beats.length && beats.every((b, i) => b === arc.beats[i])) return []
+    const before = source[arc.name]
+    return [{ name: arc.name, before, body: writeThread({ ...arc, beats }, before) }]
+  })
 }

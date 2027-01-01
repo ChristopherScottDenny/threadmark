@@ -4,6 +4,7 @@ import { editorViewCtx } from '@milkdown/kit/core'
 
 const tools = [
   ['open', 'Open Story Bible', 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'],
+  ['split', 'Open in Split View', 'M3 4h18v16H3z M12 4v16 M5.5 8h4 M5.5 11h4 M15 12h4 M17 10l2 2-2 2'],
   ['create', 'Create sheet…', 'M5 3h9l5 5v13H5z M14 3v5h5 M9 14h6 M12 11v6'],
   ['edit', 'Edit link', 'M4 16 16 4l4 4L8 20H4z M13 7l4 4'],
   ['unlink', 'Remove link', 'M9 15l6-6 M4 4l16 16 M6 11l-2 2a5 5 0 0 0 7 7l2-2 M18 13l2-2a5 5 0 0 0-7-7l-2 2'],

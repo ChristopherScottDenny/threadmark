@@ -43,12 +43,14 @@ threadmark init janus --with-example --dry-run --json
 threadmark init janus --with-example
 ```
 
-The example includes five chapters, five plot threads, Story Bible sheets
-and book metadata. Open the folder in the desktop app to give it a fresh
+The example includes three acts, five chapters, five plot threads, Story Bible
+sheets and book metadata. From inside `janus`, run `threadmark move` without
+arguments to see the hierarchy and `threadmark plot list` to trace the beats
+across threads. Open the folder in the desktop app to give it a fresh
 vault identity. Choose either `--with-example` or `--with-example-chapter`.
 
-For an existing manuscript, copy the chapters, Story Bible, plot threads and
-`book.yaml` into the destination first. Run `threadmark init` with that folder
+For an existing manuscript, copy the chapters, Story Bible, plot threads,
+`book.yaml` and optional `Acts.md` into the destination first. Run `threadmark init` with that folder
 as the path. Leave out `.threadmark/` so a new copy gets its own identity
 when opened in the desktop app.
 
@@ -91,6 +93,8 @@ Run `threadmark move` for the current outline. Use `--vault PATH` from outside
 the vault. Addresses are one-based chapter, chapter.scene or chapter.scene.beat
 numbers. Acts use `a1`, `a2`, etc. The unassigned group is `a0`. Read the
 outline again after each move because the numbers follow reading order.
+Each chapter in the JSON outline includes its vault-relative `path` so scripts
+can match a file to its current address.
 
 ```bash
 threadmark move --json

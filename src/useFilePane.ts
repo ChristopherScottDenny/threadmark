@@ -18,7 +18,7 @@ export function useFilePane(vault: VaultSnapshot | null, replace: (index: number
   const [metadata, setMetadata] = useState<Document | null>(null)
   const yaml = useFrontmatter(saved?.frontmatter, metadata)
   const current = useMemo(() => {
-    if (!metadata || !saved?.path.startsWith('Chapters/')) return saved
+    if (!metadata || !saved) return saved
     const title = String(metadata.get('title') ?? '').trim() || null
     return { ...saved, navigation: { ...saved.navigation, title } }
   }, [saved, metadata])

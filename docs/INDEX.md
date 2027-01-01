@@ -73,8 +73,8 @@ installation.
 
 ## Get started
 
-- [Open a project and learn the writing workflow](/threadmark/writing/)
-- [Install the optional GLiNER model for offline named entity recognition (NER)](/threadmark/writing/#install-gliner)
+- [Open a project](/threadmark/writing/)
+- [Recommended writing workflow from acts to beats and plot threads](/threadmark/writing/#recommended-writing-workflow)
 - [Find a menu command or keyboard shortcut](/threadmark/writing/#find-a-command)
 - [Organize chapters and scenes](/threadmark/writing/#manage-chapters-and-scenes)
 - [Create and manage Story Bible sheets](/threadmark/writing/#manage-sheets-in-the-story-bible-browser)

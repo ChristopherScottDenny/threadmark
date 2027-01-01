@@ -18,7 +18,7 @@ folders are never overwritten. Choose **Open vault** for a folder that already c
 To explore a complete story, choose **Start with an example** in the Vault
 Manager. Keep the suggested name or enter your own, then choose a parent
 folder. Threadmark initializes a new vault and opens chapter one of
-*The Dead Man’s Key*. Its five chapters, Story Bible and plot threads are
+*The Dead Man’s Key*. Its three acts, five chapters, Story Bible and plot threads are
 yours to edit offline. Choose a different name or location to start again
 with a fresh copy.
 
@@ -59,6 +59,105 @@ threadmark init ./my-novel --with-example-chapter
 Open `my-novel` in the desktop app. The sample chapter has two scenes,
 inline story beats, and goals of 3,000 words and 15 minutes of reading
 time. The command preserves existing files.
+
+## Recommended writing workflow
+
+Start with one scene and a question you want the reader to ask. For example,
+if Nolan’s brother died three years ago, how did he sign a request this morning?
+Write until something changes. You can mark that change as a beat and build
+the rest of the outline as you go.
+
+### How the manuscript fits together
+
+Open **Explorer → Chapters → Organize** to see the whole manuscript in
+reading order. Each level contains the one below it.
+
+| Level | What belongs here | When to start another |
+| --- | --- | --- |
+| Act (optional) | A group of chapters with a common purpose, such as investigating a disappearance. | The story takes a new direction or the main goal changes. |
+| Chapter | One or more scenes that form a reading unit, saved in one file. | You want a reading break, a reveal or a fresh opening. |
+| Scene | A continuous stretch of action within a chapter. | Time, place or point of view shifts enough to warrant a break. |
+| Beat | A change within a scene, such as a discovery, decision or reversal. | Something changes what a character knows, wants or can do. |
+
+Every chapter starts with one scene. You can write a whole scene without
+marking any beats. Use a **note** for a task like “Check the ferry schedule.”
+Use a **beat** for an event like “Mara finds a second name on the manifest.”
+
+A **plot thread** follows a question or relationship across scenes and
+chapters. It links to beats wherever they occur. A **milestone** describes
+what one beat does for one thread. The same discovery can be a turning
+point in a family mystery and an early clue in a reporter’s investigation.
+There is still only one passage to revise.
+
+A beat’s **status** tracks your writing progress. Start with **Planned**
+and change it to **Written** when the passage is drafted. Its milestone
+describes its role in the story. For example, an event can be the **Climax**
+of one thread while you are still drafting the scene.
+
+### From a blank chapter to a first draft
+
+1. **Set up the next scene.** Give the chapter a working title above the
+   prose. In its Explorer menu, choose **Edit first scene**. Write one
+   sentence about what the viewpoint character wants. Add a location or
+   point of view if it helps you pick up the draft later.
+2. **Write the change.** On a blank line just before the action, type
+   `/beat` and give it a short label, such as *The ticket vanishes*.
+   Write the passage below it. Press Enter twice at the end of a paragraph
+   to start a new scene. Choose **+ New** beside **Chapters** for a new chapter.
+3. **Keep reference details close.** Type `[[` to link a character, place
+   or item to its Story Bible sheet. Click the link and choose **Open in
+   Split View** to check a detail while you write.
+4. **Follow one question.** Open **Story Timeline** and choose **+ Thread**.
+   Name the thread, then use **Link existing beat** to pick the event you
+   wrote. Choose a milestone if you know its role and save the thread.
+   For later beats, choose **Thread** and **Milestone** in **Story Beat**.
+   Use **+ Add thread** when one event advances two storylines.
+5. **Group chapters when the larger shape is clear.** In **Organize**,
+   choose **+ Act**, describe what changes in that part of the book and
+   drop chapters onto the act in reading order. Chapters outside acts
+   appear first. Act names and descriptions stay out of the exported book.
+
+### Read the timeline during revision
+
+Each column is a chapter. Expand a colored thread to see a row for each
+linked beat. Beats without a thread appear under **Unassigned**.
+
+Read **across** a thread to see when it returns. A long gap may build
+suspense, or readers may need a reminder. Read **down** a chapter column
+to see which questions it advances. Click a beat bar to read the passage
+before deciding what to change.
+
+Save a revision before rearranging the draft. Choose the action that
+matches your intent.
+
+- **Change what an event means.** Click the milestone or pencil and edit
+  the thread or milestone. The passage stays in place. Choose **Unassigned**
+  to remove a link, or **No milestone** to keep the link without a label.
+- **Change when an event happens.** Drag the beat to another chapter.
+  The highlighted cell shows its destination. The beat takes the prose
+  and notes below it up to the next beat, scene break or chapter end.
+  Prose before the first beat stays with the scene. Move the whole scene
+  in Explorer if you want that opening to travel too.
+- **Change the reading order.** Drag a chapter heading left or right.
+  This changes the manuscript and export order. Dragging a thread title
+  up or down only changes how you view the timeline.
+
+### Try it in the Janus example
+
+Choose **Start with an example** to open a fresh copy of *The Dead Man’s Key*.
+Read the story first if you want to avoid spoilers.
+
+1. In **Organize**, find *Act II — The paper trail*. Look under chapter two,
+   *The Third Stair*, for the scene *Under the porch*. Its first beat is
+   *The biscuit tin*. Moving the scene would take the other three beats in
+   *Under the porch* with it. Moving the act would take chapters two to four.
+2. In **Story Timeline**, find *Two recovered alive* in chapter three.
+   Open its **Story Beat** dialog. It is a **Turning point** for *The missing
+   brother* and **Development** for *The journalist*. Close the dialog and
+   click either bar to see the same passage.
+3. Find *The signed requests* in chapter five. Which three threads reach
+   their climax there? Collapse two of them and trace the remaining thread
+   back to its introduction.
 
 ## Find a command
 
@@ -228,8 +327,8 @@ for a scene break. Press Enter a third time immediately to replace that
 break with a new chapter file.
 
 Edit the title above the prose or in **Properties**. Both update the same
-chapter title in the explorer and header. Press Enter in the title to return
-to the prose.
+chapter title in the explorer and header. The line below the title becomes
+more prominent while you edit it. Press Enter to return to the prose.
 
 Every chapter starts with one scene. Its row stays hidden until you add a
 break or enter scene details. Choose **Edit first scene** from the chapter
@@ -482,8 +581,9 @@ hollow circle counts detected names. Hover over a marker for scene counts.
 A character can be mentioned without being present in the scene.
 
 Turn on **Appearance heatmap** above the character rows to compare chapters.
-Deeper blue means more linked and detected mentions combined. The same scale
-applies to every row. Blank cells mean zero mentions.
+Each row keeps its Properties color. Deeper shading means more linked and
+detected mentions combined. The same scale applies to every row. Blank
+cells mean zero mentions.
 
 **Auto** sets the darkest shade at the 90th percentile of nonempty cells,
 with a minimum of five mentions. Move **Sensitivity** toward **High** to
@@ -491,7 +591,7 @@ highlight smaller counts or **Low** to distinguish busier chapters.
 The legend updates as you drag. Threadmark remembers the manual setting
 on this device for each vault folder. Select **Auto** to reset it.
 
-Turn it off to restore the colors from Properties.
+Turn it off to give all nonempty cells the same shading.
 
 ### Customize milestone markers
 
@@ -508,18 +608,21 @@ a milestone show only their label.
    the current theme while keeping the saved color unchanged.
    Use **+ Add beat** for each new beat, choose its chapter and milestone,
    or use **Link existing beat**. Click a thread name to reopen its beat list.
-   Edit labels and milestones directly, or choose the pencil for the full
-   Story Beat window. **×** unlinks a beat without deleting it from the
+   Select a beat’s label to open the same **Story Beat** dialog you use in
+   the manuscript. Choose **Save beat** to return to the list, where you can
+   change milestones. **×** unlinks a beat without deleting it from the
    manuscript. Save the thread to apply all changes together. Use the arrow
    beside its name to collapse or expand the timeline rows.
    You can also save an empty thread.
 2. Choose **＋** in an empty chapter cell on the thread row. Enter *Elena
-   finds the letters* as the beat label. Under **Thread memberships**, choose
-   **Turning point** for *The missing prince* and save. The beat goes at
+   finds the letters* as the beat label. Choose *The missing prince* under
+   **Thread** and **Turning point** under **Milestone**, then save. The beat goes at
    the end of that chapter. You can also double-click an empty cell beside
    an existing beat.
-3. Select the bar to jump to the beat in the manuscript. Use the pencil
-   beside the beat to edit its label, description, status, and memberships.
+3. Select the bar to jump to the beat in the manuscript. Click the beat in
+   the manuscript, its pencil in the timeline, or its milestone to open
+   **Story Beat**. You can edit the thread and milestone alongside the label,
+   status, details, characters, location and tags.
 
 To place a beat while writing, use **+ Beat** or type `/beat` in the editor.
 You can leave beats unassigned. Before you create a thread, the **New beat**
@@ -527,16 +630,16 @@ row lets you add a beat to any chapter.
 
 ### Share a beat between threads
 
-Create a second thread called *The romance*. Choose **＋** beside its
-**thread name** to link an existing beat. Select *Elena finds the letters*
-and choose **Climax**. The same event is now a turning point in the mystery
-and the climax of the romance.
+Create a second thread called *The romance*. Open *Elena finds the letters*
+in **Story Beat** and choose **+ Add thread**. Select *The romance* in the
+new row and choose **Climax**. Save the beat. The same event is now a turning
+point in the mystery and the climax of the romance.
 
-The label, description, status and location are shared. Each thread
-has its own milestone. In the inspector, choose **Linked without milestone**
-to keep a beat on a thread without classifying it, or **Not linked** to
-remove it from that thread. Removing a thread deletes its planning file
-and leaves the beats in your chapters.
+The beat details are shared. Each thread has its own milestone. Change the
+**Thread** dropdown to move a beat from one thread to another. Choose
+**No milestone** to keep the link without classifying it. Choose **Unassigned**
+or remove a row with **×** to unlink the beat from that thread. The beat
+stays in your manuscript.
 
 ### Adjust the timeline
 
@@ -591,8 +694,23 @@ beat in Story Timeline before removing it.
 
 ## Organize the manuscript
 
-Open **Explorer → Chapters → Organize**. Drag an item above or below a
-sibling, or onto its new parent to append. For keyboard access, choose
+Drag chapters and scenes directly in **Explorer**. Drop on the upper or
+lower half of a row to insert before or after it. Drop a scene on a chapter
+title to append it.
+
+In **Story Timeline**, drag a chapter heading onto the left or right half
+of another heading to change the manuscript order in both views. Drag a
+plot thread title above or below another thread to move its entire group.
+Threadmark remembers this display order for each vault on this device.
+
+While dragging a beat, the highlighted cell in its row shows the destination
+chapter. Drop onto another beat to place it before or
+after that beat. Drop on a chapter heading or an empty cell to append to
+the chapter’s last scene. Thread memberships stay with the beat.
+
+For acts, keyboard moves or undo, open **Explorer → Chapters → Organize**.
+Drag an item above or below a sibling, or onto its new parent to append.
+For keyboard access, choose
 **Move…**, pick a destination and select **Move**. Right-clicking the item
 opens the same controls. Changes save immediately. **Undo** restores the
 latest operation while the saved manuscript still matches.
@@ -718,7 +836,7 @@ in the Markdown file.
 Open **Beats** for a numbered list in manuscript order. Click a title to
 jump to the marker, the pencil to edit it, or × to remove it.
 **Add beat** inserts at the current paragraph, or just after it if it contains prose.
-You can also type `/beat` on a blank line. Use **Organize** to move beats with prose.
+You can also type `/beat` on a blank line. Drag beats in **Story Timeline** to move them with prose.
 These edits belong to the manuscript and support Undo. Older YAML beats are preserved in the file.
 
 **Reset properties** drops pending metadata edits and keeps your prose edits.
@@ -927,7 +1045,10 @@ Names and aliases must be distinct across sheets. An existing file is never
 overwritten.
 
 Open **Story Bible** in the file explorer and select a character to edit
-their sheet. You can use headings to organize goals and relationships.
+their sheet. Edit the title above the thin line or in **Properties**. Both
+change the sheet’s canonical name. Keep the previous name as an alias to
+preserve existing wikilinks. Press Enter in the title to return to the text.
+You can use headings to organize goals and relationships.
 
 ![Mara Vale’s Story Bible sheet with her goals and relationships](./screenshots/story-bible.webp)
 
@@ -989,7 +1110,9 @@ Cmd-click on macOS or Ctrl-click elsewhere to open the sheet. Hold **Shift** too
 to open it beside the current document (**Cmd+Shift+click** on macOS or
 **Ctrl+Shift+click** on Windows and Linux). Click or
 right-click a reference for icons beside **Bold** and **Italic**. Hover over
-an icon to see its action. **Remove link** keeps the visible text.
+an icon to see its action. Choose **Open in Split View** to keep the
+manuscript visible beside the linked sheet. **Remove link** keeps the visible
+text.
 
 Click an underlined name to link it or open its Story Bible sheet. For a
 recognized alias, **Remove alias** asks for confirmation before removing it

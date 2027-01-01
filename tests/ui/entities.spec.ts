@@ -152,16 +152,32 @@ test('completes an alias, saves a wikilink and follows a backlink', async ({ pag
   await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toContain('Ada Lovelace')
 })
 
-test('opens a wikilink beside its source and reuses the other pane', async ({ page }) => {
+test('opens a wikilink beside its source and reuses the other pane', async ({ page }, testInfo) => {
   await page.locator('#explorer').getByText('Departure').click()
   const source = page.locator('main[aria-label="Chapters/b.md"]')
   const link = source.locator('.wiki-person')
   await expect(link).toHaveAttribute('title', /Shift .*open beside/)
-  for (let i = 0; i < 2; i++) {
-    await link.click({ modifiers: ['ControlOrMeta', 'Shift'] })
+  async function checkTitleWidth() {
+    await page.evaluate(() => document.fonts.ready)
+    const title = await source.locator('.chapter-title').boundingBox()
+    const paragraph = await source.locator('.ProseMirror p').first().boundingBox()
+    expect(title!.x).toBeCloseTo(paragraph!.x, 0)
+    expect(title!.width).toBeCloseTo(paragraph!.width, 0)
+  }
+  await checkTitleWidth()
+  for (const action of ['click', 'right', 'shortcut']) {
+    if (action === 'shortcut') await link.click({ modifiers: ['ControlOrMeta', 'Shift'] })
+    else {
+      await link.click({ button: action === 'right' ? 'right' : 'left' })
+      const split = page.getByRole('button', { name: 'Open in Split View', exact: true })
+      await expect(split).toBeVisible()
+      if (action === 'click') await source.screenshot({ path: testInfo.outputPath('wikilink-toolbar.png') })
+      await split.click()
+    }
     await expect(page.locator('main[data-active=true] .ProseMirror')).toHaveText('Mathematician and writer.')
     await expect(link).toBeVisible()
     await expect(page.locator('main:visible')).toHaveCount(2)
+    await checkTitleWidth()
   }
 })
 
