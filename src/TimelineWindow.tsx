@@ -1,16 +1,18 @@
+import type { OutlineMove } from './useOutlineDrag'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { StoryTimeline, initialView, type TimelineProps, type TimelineView } from './StoryTimeline'
 import type { Beat } from './plotting'
 import type { PlotChange, VaultFile } from './types/vault'
 
-type Status = Pick<TimelineProps, 'preferenceKey' | 'dark' | 'nord' | 'busy' | 'indexWarning'> & {
+type Status = Pick<TimelineProps, 'preferenceKey' | 'dark' | 'nord' | 'busy' | 'indexWarning' | 'plotVersion'> & {
   path?: string, create: boolean
 }
 type Snapshot = Pick<TimelineProps, 'files' | 'entities'> & { revision: string }
 type Request =
   | { type: 'ready' | 'close' | 'refresh' | 'create' }
   | { type: 'view', patch: Partial<TimelineView> }
+  | { type: 'move', change: OutlineMove, revision: string }
   | { type: 'open', path: string, beat?: Beat, revision: string }
   | { type: 'save', change: PlotChange, revision: string }
 type Reply =
@@ -27,13 +29,25 @@ function nativeWindow(session: string, action: 'open' | 'check' | 'close') {
 export function TimelineHost({ saved, ...props }: TimelineProps & { saved: VaultFile[] }) {
   const [session, connect] = useState('')
   const [error, report] = useState('')
-  const [view, setView] = useState(initialView)
+  const orderKey = 'threadmark.timeline.threadOrder.' + props.preferenceKey
+  const [view, setView] = useState(() => {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(orderKey) ?? '[]')
+      if (Array.isArray(ids) && ids.every(id => typeof id === 'string')) {
+        return { ...initialView, threadOrder: ids as string[] }
+      }
+    } catch { /* Ignore invalid local preferences. */ }
+    return initialView
+  })
+  useEffect(() => {
+    if (view.threadOrder.length) localStorage.setItem(orderKey, JSON.stringify(view.threadOrder))
+  }, [orderKey, view.threadOrder])
   const update = (patch: Partial<TimelineView>) => setView(old => ({ ...old, ...patch }))
-  const { preferenceKey, entities, dark, nord, busy, indexWarning } = props
+  const { preferenceKey, entities, dark, nord, busy, indexWarning, plotVersion } = props
   const path = props.active?.path
   const create = !!props.create
-  const status = useMemo(() => ({ preferenceKey, dark, nord, busy, indexWarning, path, create }),
-    [preferenceKey, dark, nord, busy, indexWarning, path, create])
+  const status = useMemo(() => ({ preferenceKey, dark, nord, busy, indexWarning, plotVersion, path, create }),
+    [preferenceKey, dark, nord, busy, indexWarning, plotVersion, path, create])
   // Never send pane buffers or Story Bible documents to the companion window.
   const chapters = useMemo(() => ({
     files: saved.filter(file => file.path.startsWith('Chapters/')), revision: crypto.randomUUID(),
@@ -47,6 +61,9 @@ export function TimelineHost({ saved, ...props }: TimelineProps & { saved: Vault
       case 'view': return update(request.patch)
       case 'refresh': if (!busy) props.refresh(); return
       case 'create': return props.create?.()
+      case 'move':
+        if (!busy && request.revision === snapshot.revision) props.move(request.change)
+        return
       case 'open': {
         const file = props.files.find(f => f.path === request.path)
         if (file && request.revision === snapshot.revision) props.open(file, request.beat)
@@ -154,6 +171,7 @@ export function DetachedTimeline({ label }: { label: string }) {
       send({ type: 'view', patch })
     }}
     create={status.create ? () => send({ type: 'create' }) : undefined}
+    move={change => send({ type: 'move', change, revision })}
     open={(file, beat) => send({ type: 'open', path: file.path, beat, revision })}
     refresh={() => send({ type: 'refresh' })}
     save={(change, done, failed) => {

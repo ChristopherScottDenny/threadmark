@@ -1,3 +1,4 @@
+import { useOutlineDrag, type OutlineMove } from './useOutlineDrag'
 import { savePreference, usePreferences } from './preferences'
 import type { Scope } from './types/preferences'
 import type { ManuscriptAction } from './ManuscriptDialog'
@@ -45,6 +46,8 @@ function savedTitles(file: VaultFile) {
 interface Props {
   changes?: RevisionFile[]
   manuscript: {
+    move: (change: OutlineMove) => void
+    busy: boolean
     organize: () => void
     manage: (request: ManuscriptAction) => void
     open: (file: VaultFile, scene: number) => void
@@ -78,6 +81,7 @@ function Tree({ changes, manuscript, sheets, folder: section, vault, active, sel
   const [menu, setMenu] = useState<{ file: VaultFile, x: number, y: number, scene?: number, label?: string }>()
   const [expanded, setExpanded] = useState<string[]>([])
   const [search, setSearch] = useState('')
+  const drag = useOutlineDrag(manuscript.move, manuscript.busy)
   if (!vault) return <>Open a vault to browse files.</>
 
   function row(file: VaultFile) {
@@ -93,7 +97,9 @@ function Tree({ changes, manuscript, sheets, folder: section, vault, active, sel
   }
 
   function actions(file: VaultFile, content: React.ReactNode, label = title(file), number?: number) {
-    return <div className="sheet-row" key={number ?? file.path} onContextMenu={event => {
+    return <div className="sheet-row"
+      {...(file.path.startsWith('Chapters/') ? drag({ path: file.path, scene: number === undefined ? undefined : number + 1 }) : {})}
+      key={number ?? file.path} onContextMenu={event => {
       event.preventDefault()
       setMenu({ file, x: event.clientX, y: event.clientY, scene: number, label })
     }}>

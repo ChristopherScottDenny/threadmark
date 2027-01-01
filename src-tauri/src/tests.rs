@@ -1159,6 +1159,7 @@ fn example_opens_first_chapter_with_fresh_identity() -> Result<(), Box<dyn std::
     );
     assert_eq!(first.files.len(), 27);
     assert!(first.root.join("book.yaml").is_file());
+    assert!(first.root.join("Acts.md").is_file());
     assert_eq!(fs::read_dir(first.root.join("Plot Threads"))?.count(), 5);
     assert!(!first.root.join(".threadmark/config.json").exists());
     vaults::prepare(&mut first)?;

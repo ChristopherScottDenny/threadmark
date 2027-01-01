@@ -234,6 +234,7 @@ export interface ThreadEdit { name: string, before: string | null, body: string 
 export interface PlotChange { chapters: ChapterEdit[], threads: ThreadEdit[] }
 
 export interface OutlineItem {
+  path?: string
   address: string
   label: string
   description?: string

@@ -18,9 +18,15 @@ summaries, Story Bible sheets and plot threads contain spoilers.
 
 ## Explore the manuscript after reading
 
+Follow the [recommended writing workflow](../docs/WRITING.md#recommended-writing-workflow)
+for a guided tour of the example.
+
+- Open **Explorer → Chapters → Organize**. Act I introduces the mystery in
+  chapter one. Act II follows the investigation through chapters two to four.
+  Act III brings the threads together in chapter five.
 - Follow the brass key from the cabin to Harbor Lockup. Compare the two
   lighthouse entries in the Story Bible. Which one holds the evidence?
-- Open Plot Threads. **Two recovered alive** changes what Nolan’s search
+- Open **Story Timeline** and expand **Plot threads**. **Two recovered alive** changes what Nolan’s search
   means to the reader while Mara is still gathering evidence. Compare its
   milestones in **The missing brother** and **The journalist**.
 - Trace **The price of publication** from Ruth’s request through the Sunday
@@ -32,7 +38,7 @@ summaries, Story Bible sheets and plot threads contain spoilers.
 
 ## Maintaining the example
 
-The [JANUS source](janus) contains the chapters, Story Bible, plot threads
+The [JANUS source](janus) contains the act outline, chapters, Story Bible, plot threads
 and book metadata. Update the [embedded file list](../crates/core/src/example.rs)
 when adding, moving or removing files. The repository ignores untracked
 files under `examples/janus/` so opening the source folder cannot add a

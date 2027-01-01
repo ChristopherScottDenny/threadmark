@@ -491,6 +491,10 @@ fn manuscript_moves_preserve_blocks_and_order() {
     assert!(saved.contains("> ---"));
     let outline = json(&v, &["move"], 0);
     assert_eq!(
+        outline["children"][0]["children"][0]["path"],
+        "Chapters/2.md"
+    );
+    assert_eq!(
         outline["children"][0]["children"][0]["children"][1]["children"][0]["label"],
         "Bell"
     );
