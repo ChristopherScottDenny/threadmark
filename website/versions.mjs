@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const git = (...args) => execFileSync('git', ['-C', '..', ...args], { maxBuffer: 32 << 20 });
@@ -11,6 +11,13 @@ for (const tag of tags) {
   versions.push({ name: minor, path: versions.length ? minor : '', ref: tag });
 }
 versions.push({ name: 'Next', path: versions.length ? 'next' : '', ref: process.env.DOCS_NEXT_REF });
+// Older tags have a single writing guide. Keep their navigation and URLs intact.
+for (const version of versions) {
+  const files = version.ref
+    ? git('ls-tree', '-r', '--name-only', version.ref + ':docs').toString().split('\n')
+    : readdirSync('../docs', { recursive: true });
+  version.guides = files.filter(file => /^guides\/[^/]+\.md$/.test(file));
+}
 const temp = mkdtempSync('.docs-');
 try {
   for (const version of versions) {
@@ -20,12 +27,17 @@ try {
     const base = path ? '/threadmark/' + path : '/threadmark';
     mkdirSync(source + '/screenshots', { recursive: true });
     const read = file => ref ? git('show', ref + ':docs/' + file) : readFileSync('../docs/' + file);
-    for (const file of ['INDEX.md', 'CLI.md', 'WRITING.md', 'SCHEMA.md']) {
-      const markdown = read(file).toString().replace(
-        /\]\((?:https:\/\/christopherscottdenny\.github\.io)?\/threadmark\//g, '](' + base + '/'
-      );
+    if (version.guides.length) {
+      mkdirSync(join(source, 'guides'));
+      writeFileSync(join(source, 'guides.json'), read('guides.json'));
+    }
+    for (const file of ['INDEX.md', 'CLI.md', 'WRITING.md', 'SCHEMA.md', ...version.guides]) {
+      const markdown = read(file).toString()
+        .replace(/\]\((?:https:\/\/christopherscottdenny\.github\.io)?\/threadmark\//g, '](' + base + '/')
+        .replace(/\]\((CLI|SCHEMA|guides\/[a-z-]+)\.md(?=#|\))/g,
+          (_, slug) => '](' + base + '/' + slug.toLowerCase() + '/');
       writeFileSync(join(source, file), markdown);
-      for (const [, image] of markdown.matchAll(/!\[[^\]]*\]\(\.\/(screenshots\/[\w.-]+)\)/g)) {
+      for (const [, image] of markdown.matchAll(/!\[[^\]]*\]\(\.\.?\/(screenshots\/[\w.-]+)\)/g)) {
         writeFileSync(join(source, image), read(image));
       }
     }
