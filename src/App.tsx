@@ -1,3 +1,4 @@
+import { resolveMove, type OutlineMove } from './useOutlineDrag'
 import { desktopGroups } from './commands'
 import { Organizer } from './Organizer'
 import type { Organization, OrganizeRequest } from './types/vault'
@@ -68,6 +69,7 @@ export function App() {
   const { data, error: preferenceError } = usePreferenceFiles(savedVault?.preference_key)
   const prefs = data?.effective
   const welcome = desktop && !savedVault
+  const [plotVersion, setPlotVersion] = useState(0)
   const [timeline, setTimeline] = useState(false)
   const toggleTimeline = () => setTimeline(open => !open)
   const [vaultSession, setVaultSession] = useState(0)
@@ -754,12 +756,19 @@ export function App() {
     }))
     setRecentFiles(files => files.filter(recent => recent !== path))
   }
-  function organize(request: OrganizeRequest) {
+  function moveOutline(move: OutlineMove) {
+    organize({ action: 'open' }, move)
+  }
+  function organize(request: OrganizeRequest, move?: OutlineMove) {
     if (busy || !vault) return
     void transition(async () => {
-      const result = await invoke<Organization>('organize', { request, revision: organization?.revision ?? 0 })
+      let result = await invoke<Organization>('organize', { request, revision: organization?.revision ?? 0 })
+      if (move) {
+        request = resolveMove(result, move)
+        result = await invoke<Organization>('organize', { request, revision: result.revision })
+      }
       setOrganization(result)
-      setModal('organize')
+      if (!move) setModal('organize')
       setVault(result.vault)
       if (request.action === 'open') return
       for (const target of [left, right]) {
@@ -1008,6 +1017,7 @@ export function App() {
         Settings: () => run('settings'),
       }} />}
       {desktop && <Explorer changes={revisionStatus.files} manuscript={{
+        move: moveOutline, busy,
         organize: () => organize({ action: 'open' }),
         titles: pane.sceneTitles,
         manage: request => {
@@ -1042,7 +1052,7 @@ export function App() {
         const reading = !selected && !!reference
         const entry = reading ? reference : target.current
         const readOnly = locked || refreshing.some(i => i === target.index)
-        const isChapter = entry?.path.startsWith('Chapters/')
+        const isChapter = !!entry?.path.startsWith('Chapters/')
         if (side && !entry) return null
         return <main key={side} ref={target.scroll} data-typewriter={(focused && selected && typewriter) || undefined}
           hidden={!selected && (!entry || focused || modal === 'diff')}
@@ -1094,9 +1104,9 @@ export function App() {
           </section>}
           {reading && <ReferencePane key={entry?.path} editor={file} version={editorVersion} liveVersion={reading && entry === current && pane.dirty ? editVersion : null} body={entry === current ? undefined : entry?.body} />}
           {!reading && entry && <section id={selected ? 'preview' : undefined} aria-label="Vault file" inert={readOnly || modal === 'diff'}>
-            {isChapter && <div className="chapter-heading">
-              <input className="chapter-title" aria-label="Chapter title" placeholder={title(entry)}
-                readOnly={!canEdit(target.yaml, true)} value={String(target.yaml.get('title') ?? '')}
+            {(isChapter || entry.path.startsWith('StoryBible/')) && <div className="chapter-heading">
+              <input className="chapter-title" aria-label={isChapter ? 'Chapter title' : 'Story Bible title'} placeholder={title(entry)}
+                readOnly={!canEdit(target.yaml, isChapter)} value={String(target.yaml.get('title') ?? '')}
                 onChange={event => {
                   const next = target.yaml.clone()
                   if (event.target.value) next.set('title', event.target.value)
@@ -1113,6 +1123,23 @@ export function App() {
             </div>}
             <EditorPane onCommand={run} entities={catalog.entities} key={target.reloadVersion} ref={target.file}
               onAnnotations={isChapter ? target.setAnnotations : undefined} onReady={editorReady} createChapter={() => run('new-chapter')}
+              saveBeat={async (body, threads) => {
+                const index = target.index
+                if (index === null || operation.current) throw Error('Wait for the manuscript to finish saving and try again.')
+                let failure = 'Could not save the manuscript.'
+                await transition(async saved => {
+                  const before = saved.find(f => f.path === entry.path)?.body ?? entry.body
+                  try {
+                    const [updated] = await invoke<VaultFile[]>('save_plot', {
+                      chapters: [{ path: entry.path, before, body }], threads,
+                    })
+                    replace(index, updated)
+                    setPlotVersion(version => version + 1)
+                    failure = ''
+                  } catch (e) { failure = String(e); throw e }
+                })
+                if (failure) throw Error(failure)
+              }}
               chapter={isChapter} initial={entry.body} onScene={target.setScene} onUpdate={target.updateFile} onError={setError} />
           </section>}
         </main>
@@ -1134,7 +1161,7 @@ export function App() {
           update={value => { setMetadata(value); setError('') }}
           close={() => { setProperties(false); file.current?.focus() }} />}
     </div>
-    {vault && !focused && modal !== 'diff' && <TimelineHost saved={savedVault!.files} preferenceKey={vault.preference_key} entities={catalog.entities} indexWarning={catalog.warning} nord={nord} dark={dark} expanded={timeline} key={vaultSession} files={vault.files} active={current}
+    {vault && !focused && modal !== 'diff' && <TimelineHost plotVersion={plotVersion} move={moveOutline} saved={savedVault!.files} preferenceKey={vault.preference_key} entities={catalog.entities} indexWarning={catalog.warning} nord={nord} dark={dark} expanded={timeline} key={vaultSession} files={vault.files} active={current}
       busy={busy || dirty} open={(entry, beat) => select(entry, undefined, undefined, undefined, beat)}
       create={chapter && !busy ? () => { if (file.current) insertBeat(file.current.view) } : undefined}
       refresh={() => void transition(async () => {

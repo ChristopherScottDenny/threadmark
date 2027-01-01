@@ -7,6 +7,8 @@ test.beforeEach(async ({ page }) => {
       frontmatter: 'id: start\nposition: 1\ntitle: Opening\ncustom: keep\n', words: 3,
       body: sessionStorage.getItem('chapterBody') ?? 'First\n\n<!-- beat: Escape -->\n\n***\n\n<!-- scene: POV: Ada | Title: Arrival -->\n\nSecond\n\n<!-- note: Check -->' }
     const files = [chapter]
+    if (sessionStorage.getItem('secondChapter')) files.push({ ...chapter, path: 'Chapters/end.md',
+      navigation: { id: 'end', title: 'Ending', position: 2 }, body: '<!-- beat: Finale -->' })
     if (sessionStorage.getItem('withSheets')) {
       files.push({ ...chapter, path: 'StoryBible/Characters/ada.md', body: '', frontmatter: 'title: Ada\ntype: person\naliases: [Countess]',
         navigation: { id: 'ada', title: 'Ada', position: 0 } })
@@ -25,6 +27,20 @@ test.beforeEach(async ({ page }) => {
           const outline = node('root', 'Book', [node('a0', 'Unassigned', [node('1', 'Opening', [
             node('1.1', 'Start', [node('1.1.1', 'Escape')]), node('1.2', 'Arrival')
           ])])])
+          const chapters = outline.children[0].children
+          chapters[0].path = files[0].path
+          if (sessionStorage.getItem('secondChapter')) chapters.push({ ...node('2', 'Ending', [
+            node('2.1', 'End', [node('2.1.1', 'Finale')]),
+          ]), path: files[1].path })
+          if (request.source === '1' && request.target === '2' && request.after) {
+            files[0].navigation.position = 2
+            files[1].navigation.position = 1
+          }
+          if (request.source === '1.1.1' && request.target === '2.1.1') {
+            const marker = '<!-- beat: Escape -->'
+            files[0].body = files[0].body.replace(marker + '\n\n', '')
+            files[1].body = marker + '\n\n' + files[1].body
+          }
           return { vault: snapshot(), outline, revision: revision + 1, undo: request.action === 'move' }
         }
         if (command === 'restore_vault') return snapshot()
@@ -388,4 +404,41 @@ test('Organizer offers the same beat transfer by keyboard and drag', async ({ pa
   await expect.poll(last).toEqual({ action: 'undo' })
   await modal.locator('.organize-row').filter({ hasText: 'Escape' }).dragTo(modal.getByText('Arrival'))
   await expect.poll(last).toEqual(move)
+})
+
+test('Explorer and timeline move manuscript rows without opening Organize', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('secondChapter', 'true'))
+  await page.reload()
+  const last = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('lastMove')!))
+  const chapters = page.locator('.chapter-tree .file-row')
+  await chapters.last().dragTo(chapters.first(), { targetPosition: { x: 10, y: 3 } })
+  await expect.poll(last).toEqual({ action: 'move', source: '2', target: '1', after: false })
+  await page.locator('.scene-row').first().dragTo(chapters.last())
+  await expect.poll(last).toEqual({ action: 'move', source: '1.1', target: '2', after: false })
+  await page.getByLabel('Toggle Story Timeline').click()
+  const bars = page.locator('.plot-bar button')
+  await bars.first().dragTo(page.locator('.plot-head .plot-cell').last())
+  await expect.poll(last).toEqual({ action: 'move', source: '1.1.1', target: '2.1', after: false })
+  await bars.first().dragTo(bars.last(), { targetPosition: { x: 12, y: 3 } })
+  await expect.poll(last).toEqual({ action: 'move', source: '1.1.1', target: '2.1.1', after: false })
+  const positions = () => bars.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left))
+  await expect.poll(async () => {
+    const [escape, finale] = await positions()
+    return escape - finale
+  }).toBe(0)
+  await expect(bars).toHaveText(['Escape', 'Finale'])
+  await expect(page.locator('#organizer')).toHaveCount(0)
+})
+
+test('dragging a timeline chapter right updates both views and carries beats', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('secondChapter', 'true'))
+  await page.reload()
+  await page.getByLabel('Toggle Story Timeline').click()
+  const headings = page.locator('.plot-head .plot-cell')
+  await expect(headings).toHaveText(['Opening', 'Ending'])
+  await headings.first().dragTo(headings.last(), { targetPosition: { x: 120, y: 5 } })
+  await expect(headings).toHaveText(['Ending', 'Opening'])
+  await expect(page.locator('.chapter-tree .file-row span')).toHaveText(['Ending', 'Opening'])
+  await expect(page.locator('.plot-bar button')).toHaveText(['Finale', 'Escape'])
+  await expect(page.locator('#organizer')).toHaveCount(0)
 })

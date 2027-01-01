@@ -3,7 +3,7 @@ import { parseItems } from './listItems'
 import { caption, priorities, readAnnotation, statuses, writeAnnotation, type AnnotationKind } from './annotations'
 import { closeHistory, isHistoryTransaction } from '@milkdown/kit/prose/history'
 import { $node, $prose, $remark } from '@milkdown/kit/utils'
-import { Plugin, TextSelection } from '@milkdown/kit/prose/state'
+import { Plugin, TextSelection, type Transaction } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
 
 // CommonMark's HTML transformer wraps standalone comments in a paragraph.
@@ -101,10 +101,13 @@ function marker(kind: Kind | 'beat-end') {
   }))
 }
 
+export type BeatEdit = { value: string, transaction(text: string): Transaction }
+export const beatEditors = new WeakMap<EditorView, (edit: BeatEdit) => void>()
+
 export function editBeat(view: EditorView, pos: number, value: string, end = pos, kind: Kind = 'beat') {
-  showMarkerDialog(kind, kind === 'scene' ? sceneLabel(value) : value, text => {
+  const original = view.state.doc
+  function transaction(text: string) {
     if (kind === 'scene' && view.dom.dataset.chapter) text = identifiedScene(text, sceneId(value))
-    if (view.isDestroyed) return
     const { tr, schema } = view.state
     if (value) tr.setNodeMarkup(pos, undefined, { value: text })
     else {
@@ -113,13 +116,21 @@ export function editBeat(view: EditorView, pos: number, value: string, end = pos
       ])
       tr.setSelection(TextSelection.create(tr.doc, pos + 2))
     }
-    view.dispatch(closeHistory(tr).scrollIntoView())
+    return closeHistory(tr).scrollIntoView()
+  }
+  const edit = kind === 'beat' && beatEditors.get(view)
+  if (edit) return edit({ value, transaction(text) {
+    if (view.isDestroyed || view.state.doc !== original) throw Error('The manuscript changed. Reopen this beat.')
+    return transaction(text)
+  } })
+  showMarkerDialog(kind, kind === 'scene' ? sceneLabel(value) : value, text => {
+    if (!view.isDestroyed) view.dispatch(transaction(text))
   }, !!view.dom.dataset.chapter, () => {
     if (!view.isDestroyed) view.focus()
   })
 }
 
-export function showMarkerDialog(kind: Kind, value: string, save: (text: string) => void, chapter = false, onClose?: () => void, initialLabel?: string) {
+export function showMarkerDialog(kind: Kind, value: string, save: (text: string) => void | false, chapter = false, onClose?: () => void, extra?: HTMLElement) {
   const dialog = document.createElement('dialog')
   const beat = kind === 'beat'
   const titles = { beat: 'Story Beat', scene: 'Scene details', note: 'Editorial note' }
@@ -136,12 +147,14 @@ export function showMarkerDialog(kind: Kind, value: string, save: (text: string)
       ${beat ? `<label>Characters<input name="characters" data-story-links="person" placeholder="[[Elena]], [[Adrian]]"></label>
         <label>Location<input name="location" data-story-links="place" placeholder="[[Station]]"></label>` : ''}
       <label>Tags<input name="tags" placeholder="Comma-separated"></label>`}
-    <div><button>Save ${kind}</button><button type="button">Cancel</button></div>
+    <div><button type="submit">Save ${kind}</button><button type="button">Cancel</button></div>
   </form>`
+  const submit = dialog.querySelector<HTMLButtonElement>('button[type=submit]')!
   dialog.querySelector('button[type=button]')!.addEventListener('click', () => dialog.close())
+  if (extra) submit.parentElement!.before(extra)
   const label = dialog.querySelector('input')!
   const fields = kind === 'scene' ? undefined : readAnnotation(kind, value)
-  label.value = initialLabel ?? fields?.label ?? value
+  label.value = fields?.label ?? value
   const displayList = (items: string[]) => items.map(item => item.replace(/([\\,])/g, '\\$1')).join(', ')
   const control = (name: string) => dialog.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('[name=' + name + ']')!
   if (fields && kind !== 'scene') {
@@ -179,7 +192,7 @@ export function showMarkerDialog(kind: Kind, value: string, save: (text: string)
       label.reportValidity()
       return
     }
-    save(text)
+    if (save(text) === false) event.preventDefault()
   }
   dialog.onclose = () => {
     dialog.remove()
@@ -188,6 +201,7 @@ export function showMarkerDialog(kind: Kind, value: string, save: (text: string)
   document.body.append(dialog)
   dialog.showModal()
   label.select()
+  return { dialog, submit }
 }
 
 export function insertBeat(view: EditorView, kind: Kind = 'beat') {

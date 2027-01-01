@@ -131,6 +131,17 @@ fn bundled_example_is_offline_and_never_replaces_a_draft() -> Result<(), Box<dyn
     assert!(!path.join(".threadmark/config.json").exists());
     assert_eq!(fs::read_dir(path.join("Chapters"))?.count(), 5);
     assert_eq!(fs::read_dir(path.join("Plot Threads"))?.count(), 5);
+    let book = threadmark_core::reorder::Book::load(&path)?;
+    let groups = &book.outline().children;
+    // The first group contains chapters outside acts.
+    assert_eq!(
+        groups.iter().map(|a| a.children.len()).collect::<Vec<_>>(),
+        [0, 1, 3, 1]
+    );
+    let second = &groups[2].children[0];
+    assert_eq!(second.label, "The Third Stair");
+    assert_eq!(second.children[0].label, "Under the porch");
+    assert_eq!(second.children[0].children[0].label, "The biscuit tin");
     assert!(run(&["validate".as_ref(), path.as_os_str()])
         .status
         .success());
@@ -139,6 +150,7 @@ fn bundled_example_is_offline_and_never_replaces_a_draft() -> Result<(), Box<dyn
     let mut ids = std::collections::HashSet::new();
     for chapter in chapters {
         assert!(!chapter.title.starts_with("Chapter "));
+        assert!(!fs::read_to_string(path.join(&chapter.path))?.contains("<!-- beat-end:"));
         assert!(ids.insert(uuid::Uuid::parse_str(
             chapter.id.as_deref().ok_or("missing chapter ID")?
         )?));

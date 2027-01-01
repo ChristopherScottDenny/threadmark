@@ -1,3 +1,4 @@
+import { parse } from 'yaml'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixture'
 
@@ -1346,18 +1347,54 @@ for (const format of ['pdf', 'epub']) {
   })
 }
 
+test('Story Bible title edits share the Properties field and preserve the sheet', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
+  await openWithExplorer(page)
+  await page.locator('#explorer').getByText('Story Bible').click()
+  await page.locator('#explorer').getByText('Ada').click()
+  await page.locator('#toggle-properties').click()
+  const heading = page.getByRole('textbox', { name: 'Story Bible title' })
+  await expect(heading).toHaveValue('Ada')
+  expect(await heading.evaluate(input => getComputedStyle(input.parentElement!, '::after').borderBottomWidth)).toBe('1px')
+  await heading.fill('Ada Lovelace')
+  await expect(page.locator('#properties').getByLabel('Title', { exact: true })).toHaveValue('Ada Lovelace')
+  await expect(page.locator('#explorer .file-row[aria-current=page]')).toContainText('Ada Lovelace')
+  await expect(page.locator('#preview .ProseMirror')).toHaveText('A character')
+  const yaml = () => page.evaluate(() => sessionStorage.getItem('StoryBible/Characters/ada.md'))
+  await expect.poll(async () => parse(await yaml() ?? '')).toEqual({
+    id: 'ada-1', title: 'Ada Lovelace', aliases: ['Countess'], custom: 'keep',
+  })
+  await expect(heading).toBeFocused()
+  await heading.press('Enter')
+  await expect(page.locator('#preview .ProseMirror')).toBeFocused()
+  await expect(heading).toHaveValue('Ada Lovelace')
+})
+
 test('chapter title autosaves independently of prose and Enter returns to writing', async ({ page }) => {
   await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
   await openWithExplorer(page)
   await page.getByText('Morning').click()
   const heading = page.getByRole('textbox', { name: 'Chapter title' })
+  const separator = () => heading.evaluate(input => {
+    const style = getComputedStyle(input.parentElement!, '::after')
+    return { width: style.borderBottomWidth, opacity: Number(style.opacity) }
+  })
   await heading.fill('First Light')
+  await expect(heading).toHaveCSS('outline-style', 'none')
+  await expect(heading).toHaveCSS('box-shadow', 'none')
+  await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  const focusedRule = await separator()
+  expect(focusedRule.width).toBe('1px')
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('Chapters/d.md'))).toContain('title: First Light # note')
   await expect(heading).toBeFocused()
   await heading.press('Enter')
   const prose = page.locator('#preview .ProseMirror')
   await expect(prose).toBeFocused()
   await expect(prose).toHaveText('Day breaks')
+  const rule = await separator()
+  expect(rule.width).toBe('1px')
+  expect(rule.opacity).toBeGreaterThan(0)
+  expect(rule.opacity).toBeLessThan(focusedRule.opacity)
 })
 
 test('chapter health follows edits and remembers check selection when disabled', async ({ page }) => {

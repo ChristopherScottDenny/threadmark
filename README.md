@@ -35,6 +35,7 @@ mystery with linked Story Bible entries and five plot threads.
 
 | Task | What you can do |
 | --- | --- |
+| [Follow the recommended workflow](docs/WRITING.md#recommended-writing-workflow) | Draft a scene, group chapters into acts and trace a beat across plot threads in the Janus example. |
 | [Organize a draft](docs/WRITING.md#manage-chapters-and-scenes) | Insert or duplicate chapters and scenes, and recover deleted drafts from Manuscript Trash. |
 | [Plot a story](docs/WRITING.md#story-timeline) | Map beats across chapters, share a beat between plot threads, and assign a different milestone in each thread. |
 | [Build a Story Bible](docs/WRITING.md#manage-sheets-in-the-story-bible-browser) | Create characters, places, and items from editable templates. Link them by name or alias with `@` or `[[`. |

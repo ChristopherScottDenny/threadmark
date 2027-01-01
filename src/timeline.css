@@ -31,8 +31,6 @@
 #plot .plot-dialog button:not([type]) { background: #305d98; color: white }
 .plot-cell[aria-current=true] { background: #5287cc0d }
 .plot-dialog textarea { min-width: 0; padding: 8px; color: inherit; background: var(--paper); border: 1px solid #8888; resize: vertical }
-.plot-dialog fieldset { min-width: 0; display: grid; gap: 10px; border: 1px solid #8885; max-height: 26vh; overflow: auto }
-.plot-dialog fieldset label { grid-template-columns: 1fr 55%; align-items: center; overflow-wrap: anywhere }
 .plot-zoom { display: flex; align-items: center; border-left: 1px solid #8885; padding-left: 6px }
 .plot-zoom button[aria-pressed=true] { background: #5489cf26 }
 #plot .plot-sheet[data-compact=true] .plot-cell { min-width: 0; padding: 0; font-size: 10px; text-overflow: clip }
@@ -45,7 +43,7 @@
 .plot-dialog:has(.thread-beats) form { width: 100%; float: none; margin: 0; grid-template-columns: minmax(0, 1fr) auto }
 .plot-dialog:has(.thread-beats) form > :not(label) { grid-column: 1 / -1 }
 .thread-beats { display: grid; gap: 10px; max-height: 48vh; overflow: auto; padding: 3px }
-.thread-beat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 135px) auto auto; gap: 6px; border-top: 1px solid #8884; padding-top: 10px }
+.thread-beat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 135px) auto; gap: 6px; border-top: 1px solid #8884; padding-top: 10px }
 .thread-beat small { grid-column: 1 / -1; opacity: .75 }
 .thread-beat select[aria-label=Chapter] { font-size: 11px; padding: 3px }
 .thread-add { display: flex; gap: 8px }
@@ -63,8 +61,7 @@
 .heat-controls input[type=range] { width: 110px; margin: 0; cursor: pointer }
 .heat-controls, .mention-key, .mention-key label, .heat-key { display: flex; align-items: center; gap: 5px }
 .heat-key b { padding: 3px 6px; border-radius: 3px }
-.heat-key b, .mentions[data-heatmap=true] .mention-cell { background: color-mix(in srgb, #348aca var(--heat), transparent) }
-.mentions[data-heatmap=true] .mention-cell span { color: inherit }
+.heat-key b, .mentions[data-heatmap=true] .mention-cell { background: color-mix(in srgb, var(--tone, currentColor) var(--heat), transparent) }
 .mention-key { flex-wrap: wrap; column-gap: 16px; position: sticky; left: 0; width: fit-content; max-width: 90vw; padding: 8px 14px }
 .mention-row .plot-label i { background: var(--tone); width: 9px; height: 9px; border-radius: 50%; flex: none; margin: 0 8px }
 .mention-row .plot-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
@@ -84,3 +81,5 @@
 
 body.detached-timeline #root { grid-template-rows: minmax(0, 1fr) }
 .detached-timeline #plot { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0 }
+
+.thread-beat-label { text-align: left; min-width: 0 }

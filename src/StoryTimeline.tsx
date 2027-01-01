@@ -1,10 +1,11 @@
+import { useOutlineDrag, type OutlineMove } from './useOutlineDrag'
+import { StoryBeatDialog } from './StoryBeatDialog'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { orderedFiles, title } from './Explorer'
 import { Modal } from './Modal'
-import { showMarkerDialog } from './beats'
-import { caption, statuses, readAnnotation } from './annotations'
-import { prepareThread, markerValue, type DraftBeat, beatFields, updateBeat, indexBeats, milestones, identifyBeat, readThread, writeThread, type Beat, type Thread, type Threads } from './plotting'
+import { caption, readAnnotation } from './annotations'
+import { prepareThread, markerValue, type DraftBeat, updateBeat, indexBeats, milestones, identifyBeat, threadList, assignments, assignmentEdits, type Assignment, type Arc, writeThread, type Beat, type Thread, type Threads } from './plotting'
 import { TimelineEntities } from './TimelineEntities'
 import type { EditorEntity, PlotChange, ThreadEdit, VaultFile } from './types/vault'
 import { ThreadColor, markerColor, timelineTheme } from './ThreadColor'
@@ -12,6 +13,7 @@ import { loadMarkers, milestoneSymbol, MilestoneMarkers } from './MilestoneMarke
 import './timeline.css'
 
 export type TimelineProps = {
+  plotVersion: number
   preferenceKey: string
   entities: EditorEntity[]
   indexWarning: string
@@ -21,20 +23,20 @@ export type TimelineProps = {
   files: VaultFile[]
   active?: VaultFile
   busy: boolean
+  move(change: OutlineMove): void
   open(file: VaultFile, beat?: Beat): void
   create?(): void
   refresh(): void
   save(change: PlotChange, done: (saved: VaultFile[]) => void, failed: (reason: string) => void): void
 }
-type Arc = Thread & { name: string }
 type Inspector = { type: 'inspect', beat: Beat } | { type: 'create', chapter: number, thread?: string }
-type Panel = Inspector | { type: 'thread', arc?: Arc, rows: DraftBeat[] } | { type: 'link', arc: Arc, id?: string }
+type Panel = Inspector | { type: 'thread', id: string, arc?: Arc, rows: DraftBeat[], editing?: DraftBeat, draftTitle?: string } | { type: 'link', arc: Arc, id?: string }
 const labelWidth = 208
 const defaultWidth = 144
 const heightLimit = () => Math.max(100, Math.floor(window.innerHeight * 0.48))
 const zoomLevels = [24, 48, 72, 108, defaultWidth, 180, 216, 288]
 export const initialView = {
-  height: 250, zoom: defaultWidth as number | null, threadsOpen: true, folded: [] as string[],
+  height: 250, zoom: defaultWidth as number | null, threadsOpen: true, folded: [] as string[], threadOrder: [] as string[],
   characters: true, places: true, heatmap: false, undo: undefined as PlotChange | undefined,
 }
 export type TimelineView = typeof initialView
@@ -50,6 +52,7 @@ export function StoryTimeline(props: TimelineProps & {
   const { expanded } = props
   const theme = timelineTheme(props.nord, props.dark)
   const dragOrigin = useRef(0)
+  const threadTitle = useRef<HTMLInputElement>(null)
   const [limit, setLimit] = useState(heightLimit)
   const [source, setSource] = useState<Threads>()
   const [refresh, reload] = useState(0)
@@ -68,7 +71,7 @@ export function StoryTimeline(props: TimelineProps & {
     invoke<Threads>('plot_files').then(value => { if (!cancelled) setSource(value) })
       .catch(reason => { if (!cancelled) report(String(reason)) })
     return () => { cancelled = true }
-  }, [expanded, refresh])
+  }, [expanded, refresh, props.plotVersion])
 
   const files = useMemo(() => orderedFiles(props.files.filter(f => f.path.startsWith('Chapters/'))), [props.files])
   const scroll = useRef<HTMLDivElement>(null)
@@ -109,16 +112,11 @@ export function StoryTimeline(props: TimelineProps & {
 
   const { beats, errors, arcs } = useMemo(() => {
     const index = indexBeats(expanded ? files : [])
-    const arcs: Arc[] = []
-    for (const [name, text] of Object.entries(source ?? {})) {
-      try {
-        const thread = readThread(text)
-        if (arcs.some(a => a.id === thread.id)) throw Error('Duplicate thread ID')
-        arcs.push({ ...thread, name })
-      } catch (e) { index.errors.push(name + ' — ' + String(e)) }
-    }
+    const arcs = threadList(source ?? {}, index.errors)
+    const rank = new Map(view.threadOrder.map((id, i) => [id, i]))
+    arcs.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size))
     return { ...index, arcs }
-  }, [source, files, expanded])
+  }, [source, files, expanded, view.threadOrder])
 
   // Marker offsets and chapter selectors belong to the snapshot that opened the form.
   useEffect(() => {
@@ -151,31 +149,46 @@ export function StoryTimeline(props: TimelineProps & {
     commit({ chapters, threads: [change] })
   }
 
-  function inspect(panel: Inspector, data: FormData) {
+  function inspect(panel: Inspector, value: string, selected: Assignment[]) {
     const beat = panel.type === 'inspect' ? panel.beat : undefined
     const chapter = panel.type === 'create' ? panel.chapter : panel.beat.chapter
-    const threads: ThreadEdit[] = []
-    const id = beat?.id || crypto.randomUUID()
-    for (const arc of arcs) {
-      const choice = data.get('membership-' + arc.id)
-      const previous = arc.beats.find(b => b.id === id)
-      if (typeof choice !== 'string' || choice === (previous ? previous.milestone ?? '' : 'absent')) continue
-      const links = arc.beats.filter(b => b.id !== id)
-      if (choice !== 'absent') links.push({ ...previous, id, milestone: choice || undefined })
-      const before = source![arc.name]
-      threads.push({ name: arc.name, before, body: writeThread({ ...arc, beats: links }, before) })
-    }
-    const chapters = updateBeat(files[chapter], beat, id, String(data.get('label')).trim(),
-      String(data.get('details')), String(data.get('status')))
+    const id = readAnnotation('beat', value)!.id!
+    const threads = assignmentEdits(source!, arcs, new Map([[id, selected]]))
+    const chapters = updateBeat(files[chapter], beat, value)
     if (threads.length || chapters.length) commit({ chapters, threads })
     else show(undefined)
   }
 
 
+  const drag = useOutlineDrag(change => {
+    update({ undo: undefined })
+    props.move(change)
+  }, props.busy || !!errors.length)
+  const dragThread = useOutlineDrag(({ source, target, after }) => {
+    const moved = arcs.find(arc => arc.name === source.path)
+    const remaining = arcs.filter(arc => arc !== moved)
+    const index = remaining.findIndex(arc => arc.name === target.path)
+    if (!moved || index < 0) return
+    remaining.splice(index + Number(after), 0, moved)
+    update({ threadOrder: remaining.map(arc => arc.id) })
+  }, arcs.length < 2)
+  const beatLocations = useMemo(() => {
+    const counts = new Map<string, number>()
+    return new Map(beats.map(b => {
+      const key = b.chapter + '.' + b.scene
+      const beat = (counts.get(key) ?? 0) + 1
+      counts.set(key, beat)
+      return [b, { path: files[b.chapter].path, scene: b.scene, beat, label: b.label }]
+    }))
+  }, [beats, files])
+  function column(file: VaultFile, row?: string) {
+    return drag({ path: file.path, scene: 'last' }, 'column', row)
+  }
+
   function creationCell(chapter: number, thread?: Arc) {
     const file = files[chapter]
     const label = 'Create beat in ' + title(file) + (thread ? ' for ' + thread.title : '')
-    return <button className="plot-cell plot-create" key={file.path} title={label} aria-label={label}
+    return <button className="plot-cell plot-create" {...column(file)} key={file.path} title={label} aria-label={label}
       disabled={props.busy || !source} aria-current={file === props.active}
       onClick={() => show({ type: 'create', chapter, thread: thread?.id })}>＋</button>
   }
@@ -183,21 +196,24 @@ export function StoryTimeline(props: TimelineProps & {
   function bar(beat: Beat, color: string, arc?: Arc) {
     const milestone = arc?.beats.find(b => b.id === beat.id)?.milestone
     const symbol = milestone ? milestoneSymbol(markers, milestone) : ''
-    return <div className="plot-row" key={beat.chapter + '-' + beat.from}>
+    const row = [arc?.id, beat.chapter, beat.from].join(':')
+    return <div className="plot-row" key={row}>
       <div className="plot-label">
-        {arc ? <button onClick={() => show({ type: 'link', arc, id: beat.id })}>{milestone ? caption(milestone.replace('-', ' ')) : 'Set milestone'}</button>
-          : <small>Unassigned</small>}
+        <button disabled={props.busy || !source} title="Edit thread and milestone"
+          onClick={() => show({ type: 'inspect', beat })}>
+          {milestone ? caption(milestone.replace('-', ' ')) : arc ? 'Set milestone' : 'Unassigned'}
+        </button>
         <button disabled={props.busy || !source} title="Inspect beat" aria-label={'Inspect ' + beat.label}
           onClick={() => show({ type: 'inspect', beat })}>✎</button>
       </div>
-      {files.map((file, i) => <div key={file.path}
+      {files.map((file, i) => <div key={file.path} {...column(file, row)}
         onDoubleClick={() => {
           if (!props.busy && source) show({ type: 'create', chapter: i, thread: arc?.id })
         }}
         aria-current={file === props.active} className="plot-cell" />)}
       <div className="plot-bar" style={{ left: labelWidth + inset + width * beat.chapter, width: width - 2 * inset,
         borderColor: color, background: 'color-mix(in srgb, ' + color + ' 18%, var(--paper))' }}>
-        <button title={[beat.label, beat.sceneName, milestone && caption(milestone.replace('-', ' ')), 'Open beat'].filter(Boolean).join(' · ')} onClick={() => props.open(files[beat.chapter], beat)}>
+        <button {...drag(beatLocations.get(beat)!, 'row', row)} title={[beat.label, beat.sceneName, milestone && caption(milestone.replace('-', ' ')), 'Click to open or drag to move with prose'].filter(Boolean).join(' · ')} onClick={() => props.open(files[beat.chapter], beat)}>
           {symbol && <b aria-hidden="true" style={{ color }}>{symbol} </b>}{beat.label}</button>
       </div>
     </div>
@@ -208,7 +224,7 @@ export function StoryTimeline(props: TimelineProps & {
       const beat = beats.find(b => b.id === id)
       return beat ? [{ id, milestone, beat, chapter: beat.chapter, label: beat.label, value: markerValue(beat.raw) }] : []
     })
-    show({ type: 'thread', arc, rows })
+    show({ type: 'thread', id: arc.id, arc, rows })
   }
 
   function threadBeats(p: Extract<Panel, { type: 'thread' }>) {
@@ -216,26 +232,41 @@ export function StoryTimeline(props: TimelineProps & {
     function add(beat?: Beat) {
       const chapter = beat?.chapter ?? Math.max(0, files.findIndex(f => f.path === props.active?.path))
       const row = { id: beat?.id || crypto.randomUUID(), beat, chapter, label: beat?.label ?? '', value: beat ? markerValue(beat.raw) : '' }
-      show({ ...p, rows: [...rows, row] })
+      if (beat) show({ ...p, rows: [...rows, row] })
+      else details(row)
     }
     function change(row: DraftBeat, patch: Partial<DraftBeat>) {
       setPanel({ ...p, rows: rows.map(r => r === row ? { ...r, ...patch } : r) })
     }
     function details(row: DraftBeat) {
-      showMarkerDialog('beat', row.value, text => {
-        change(row, { value: text, label: readAnnotation('beat', text)!.label })
-      }, false, undefined, row.label)
+      const draftTitle = threadTitle.current?.value
+      show({ ...p, editing: row, draftTitle })
     }
+    const editing = p.editing
+    const options = arcs.filter(a => a.id !== p.id).map(({ id, title }) => ({ id, title }))
+    options.unshift({ id: p.id, title: p.draftTitle?.trim() || 'New plot thread' })
     return <section className="thread-beats" aria-label="Thread beats">
+      {editing && <StoryBeatDialog value={editing.value} busy={props.busy} threads={options}
+        initial={[
+          ...(editing.unlinked ? [] : [{ thread: p.id, milestone: editing.milestone }]),
+          ...(editing.selected ?? assignments(arcs, editing.id)).filter(a => a.thread !== p.id),
+        ]}
+        close={() => show({ ...p, editing: undefined })}
+        save={(text, selected) => {
+          const own = selected.find(a => a.thread === p.id)
+          const row = { ...editing, value: text, label: readAnnotation('beat', text)!.label,
+            selected, milestone: own?.milestone, unlinked: !own }
+          show({ ...p, editing: undefined, rows: rows.includes(editing)
+            ? rows.map(r => r === editing ? row : r) : [...rows, row] })
+        }} />}
       <strong>Beats</strong>
       {rows.map((row, i) => <div className="thread-beat" key={row.id} role="group" aria-label={'Beat ' + (i + 1)}>
-        <input aria-label="Beat label" placeholder="Beat label" required autoFocus={!row.beat}
-          value={row.label} onChange={e => change(row, { label: e.target.value })} />
-        <select aria-label="Milestone" value={row.milestone ?? ''} onChange={e => change(row, { milestone: e.target.value || undefined })}>
+        <button type="button" className="thread-beat-label" title={row.label}
+          aria-label={'Edit beat details: ' + row.label} onClick={() => details(row)}>{row.label} ✎</button>
+        {row.unlinked ? <small>Unlinked on save</small> : <select aria-label="Milestone" value={row.milestone ?? ''} onChange={e => change(row, { milestone: e.target.value || undefined })}>
           <option value="">No milestone</option>
           {[...new Set([...milestones, ...(row.milestone ? [row.milestone] : [])])].map(m => <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
-        </select>
-        <button type="button" title="Edit beat details" aria-label={'Edit beat details: ' + (row.label || (i + 1))} onClick={() => details(row)}>✎</button>
+        </select>}
         <button type="button" aria-label="Remove from list" onClick={() => show({ ...p, rows: rows.filter(r => r !== row) })}>×</button>
         {row.beat ? <small>{title(files[row.chapter])} · Shared edits apply to the manuscript</small> :
           <select aria-label="Chapter" value={row.chapter} onChange={e => change(row, { chapter: Number(e.target.value) })}>
@@ -257,7 +288,17 @@ export function StoryTimeline(props: TimelineProps & {
   function dialog(p: Panel) {
     const close = () => show(undefined)
     const arc = 'arc' in p ? p.arc : undefined
-    const fields = p.type === 'inspect' ? beatFields(p.beat) : { label: '', details: '', status: 'planned' }
+    if (p.type === 'inspect' || p.type === 'create') {
+      return <StoryBeatDialog value={p.type === 'inspect' ? markerValue(p.beat.raw) : ''}
+        threads={arcs} initial={p.type === 'inspect' ? assignments(arcs, p.beat.id) : p.thread ? [{ thread: p.thread }] : []}
+        busy={props.busy} close={close} save={(text, selected) => {
+          try { inspect(p, text, selected) } catch (reason) { report(String(reason)) }
+        }}>
+        {p.type === 'create' && <small>Saved at the end of {title(files[p.chapter])}.</small>}
+        {error && <span role="alert">{error}</span>}
+        {props.busy && <small>Waiting for manuscript changes to save…</small>}
+      </StoryBeatDialog>
+    }
     const membership = p.type === 'link' && p.id ? p.arc.beats.find(b => b.id === p.id) : undefined
     return <Modal className="plot-dialog" onCancel={close}>
       <form onSubmit={event => {
@@ -265,9 +306,8 @@ export function StoryTimeline(props: TimelineProps & {
         const data = new FormData(event.currentTarget)
         const field = (key: string) => String(data.get(key) ?? '').trim()
         try {
-          if (p.type === 'inspect' || p.type === 'create') return inspect(p, data)
           if (p.type === 'thread') {
-            const id = arc?.id ?? crypto.randomUUID()
+            const id = p.id
             if (!field('title')) throw Error('Enter a title.')
             const draft = prepareThread(files, p.rows)
             // Keep unresolved links and custom membership fields when editing a thread.
@@ -277,7 +317,13 @@ export function StoryTimeline(props: TimelineProps & {
               return beats.some(b => b.id === link.id) ? [] : [link]
             }) ?? []
             links.push(...draft.beats.filter(row => !arc?.beats.some(link => link.id === row.id)))
-            edit(arc?.name ?? id + '.md', { id, title: field('title'), color: field('color'), beats: links }, draft.chapters)
+            const name = arc?.name ?? id + '.md'
+            const before = source![name] ?? null
+            const body = writeThread({ id, title: field('title'), color: field('color'), beats: links }, before ?? undefined)
+            const changes = new Map<string, Assignment[]>()
+            for (const row of p.rows) if (row.selected) changes.set(row.id, row.selected)
+            const other = assignmentEdits(source!, arcs.filter(a => a.id !== id), changes)
+            commit({ chapters: draft.chapters, threads: [{ name, before, body }, ...other] })
           } else if (p.type === 'link') {
             const beat = beats[Number(field('beat'))]
             if (!p.id && !beat) throw Error('Choose a beat first.')
@@ -289,32 +335,9 @@ export function StoryTimeline(props: TimelineProps & {
           }
         } catch (e) { report(String(e)) }
       }}>
-        {p.type === 'inspect' || p.type === 'create' ? <>
-          <strong>{p.type === 'create' ? 'New beat · ' + title(files[p.chapter]) : 'Beat inspector'}</strong>
-          {p.type === 'create' && <small>Saved at the end of this chapter.</small>}
-          <label>Beat label<input name="label" autoFocus defaultValue={fields.label} required /></label>
-          <label>Description<textarea rows={4} name="details" defaultValue={fields.details} /></label>
-          <label>Status<select name="status" defaultValue={fields.status}>
-            {[...new Set([...statuses.beat, fields.status])].map(s => <option key={s} value={s}>{caption(s)}</option>)}
-          </select></label>
-          <fieldset><legend>Thread memberships</legend>
-            {!arcs.length && <small>Create a thread to link this beat.</small>}
-            {arcs.map(a => {
-              const link = p.type === 'inspect' ? a.beats.find(b => b.id === p.beat.id) : undefined
-              const selected = p.type === 'create' && p.thread === a.id
-              return <label key={a.id}>{a.title}
-                <select name={'membership-' + a.id} defaultValue={link ? link.milestone ?? '' : selected ? '' : 'absent'}>
-                  <option value="absent">Not linked</option>
-                  <option value="">Linked without milestone</option>
-                  {[...new Set([...milestones, ...(link?.milestone ? [link.milestone] : [])])].map(m =>
-                    <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
-                </select>
-              </label>
-            })}
-          </fieldset>
-        </> : p.type === 'thread' ? <>
+        {p.type === 'thread' ? <>
           <strong>{arc ? 'Edit thread' : 'New plot thread'}</strong>
-          <label>Thread title<input name="title" required autoFocus defaultValue={arc?.title} /></label>
+          <label>Thread title<input ref={threadTitle} name="title" required autoFocus defaultValue={arc?.title} /></label>
           <ThreadColor colors={theme.colors} current={arc?.color} used={arcs.map(a => a.color.toLowerCase())} />
           {threadBeats(p)}
           {arc && <button type="button" onClick={() => {
@@ -367,7 +390,7 @@ export function StoryTimeline(props: TimelineProps & {
     <div className="plot-tools">
       <strong>Story Timeline</strong>
       <button onClick={props.transfer}>{props.detached ? 'Redock' : 'Detach'}</button>
-      <button disabled={props.busy || !source} onClick={() => show({ type: 'thread', rows: [] })}>+ Thread</button>
+      <button disabled={props.busy || !source} onClick={() => show({ type: 'thread', id: crypto.randomUUID(), rows: [] })}>+ Thread</button>
       <button disabled={!props.create} onClick={props.create}>+ Beat</button>
       <MilestoneMarkers markers={markers} update={setMarkers} />
       <button disabled={!undo || props.busy} onClick={() => undo && commit(undo, true)}>Undo timeline edit</button>
@@ -390,7 +413,8 @@ export function StoryTimeline(props: TimelineProps & {
         <div className="plot-row plot-head"><button className="plot-label" aria-expanded={threadsOpen} onClick={() => update({ threadsOpen: !threadsOpen })}>
             {threadsOpen ? '▾' : '▸'} Plot threads
           </button>
-          {files.map((f, i) => <button className="plot-cell" key={f.path} title={title(f) + ' · ' + f.path}
+          {files.map((f, i) => <button className="plot-cell" {...drag({ path: f.path }, 'heading')}
+            key={f.path} title={title(f) + ' · ' + f.path + ' · Drag to reorder chapters'}
             aria-label={title(f)} aria-current={props.active === f} onClick={() => props.open(f)}>
             {compact ? (i % Math.ceil(24 / width) === 0 ? i + 1 : '') : title(f)}
           </button>)}
@@ -401,14 +425,14 @@ export function StoryTimeline(props: TimelineProps & {
             const color = markerColor(arc.color, theme)
             const closed = folded.includes(arc.id)
             return <div key={arc.id}>
-              <div className="plot-row plot-group">
+              <div className="plot-row plot-group" {...dragThread({ path: arc.name })}>
                 <div className="plot-label" style={{ borderLeft: '4px solid ' + color }}>
                   <button aria-label={(closed ? 'Expand ' : 'Collapse ') + arc.title} aria-expanded={!closed} onClick={() => update({ folded: closed ? folded.filter(id => id !== arc.id) : [...folded, arc.id] })}>{closed ? '▸' : '▾'}</button>
-                  <button aria-label={'Edit ' + arc.title} className="thread-title" onClick={() => openThread(arc)}>{arc.title}</button>
+                  <button aria-label={'Edit ' + arc.title} className="thread-title" title="Click to edit or drag to reorder threads" onClick={() => openThread(arc)}>{arc.title}</button>
                   <button disabled={props.busy} aria-label={'Link beat to ' + arc.title} onClick={() => show({ type: 'link', arc })}>＋</button>
                 </div>
                 {files.map((f, i) => rows.some(b => b.chapter === i)
-                  ? <div className="plot-cell" key={f.path}><div style={{ background: color, height: 5, borderRadius: 4 }} /></div>
+                  ? <div className="plot-cell" {...column(f)} key={f.path}><div style={{ background: color, height: 5, borderRadius: 4 }} /></div>
                   : creationCell(i, arc))}
               </div>
               {!closed && rows.map(b => bar(b, color, arc))}

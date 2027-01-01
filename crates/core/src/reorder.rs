@@ -138,7 +138,7 @@ pub struct Item {
     divider: String,
     #[serde(skip)]
     text: String,
-    #[serde(skip)]
+    #[serde(skip_serializing_if = "String::is_empty")]
     path: String,
     /// Direct descendants in reading order.
     pub children: Vec<Item>,
