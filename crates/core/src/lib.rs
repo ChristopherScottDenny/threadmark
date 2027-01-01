@@ -104,6 +104,7 @@ pub mod export;
 pub mod manuscript;
 #[cfg(feature = "proofing")]
 pub mod proofing;
+pub mod reorder;
 
 /// Markdown parsing and analysis utilities.
 pub mod parser;

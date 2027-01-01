@@ -155,6 +155,47 @@ fn run(log_dir: Option<&Path>) -> ResultCli {
                 print_output(&path.display().to_string())
             }
         }
+        Command::Move {
+            vault,
+            json,
+            dry_run,
+            after,
+            new_act,
+            description,
+            source,
+            target,
+        } => {
+            let root = Target { vault, json }.root()?;
+            let mut book = threadmark_core::reorder::Book::load(&root).map_err(fail)?;
+            if let Some(title) = new_act {
+                book.add_act(&title, description.as_deref().unwrap_or_default())
+                    .map_err(fail)?;
+            } else if let (Some(from), Some(to)) = (source, target) {
+                book.relocate(&from, &to, after).map_err(fail)?;
+            } else {
+                if json {
+                    return report(book.outline());
+                }
+                fn lines(item: &threadmark_core::reorder::Item, out: &mut Vec<String>) {
+                    out.push(format!("{}  {}", item.address, item.label));
+                    for child in &item.children {
+                        lines(child, out)
+                    }
+                }
+                let mut out = Vec::new();
+                lines(book.outline(), &mut out);
+                return print_output(&out.join("\n"));
+            }
+            if !dry_run {
+                book.apply(&root, false).map_err(fail)?
+            }
+            let paths = book.changed();
+            if json {
+                report(&json!({"changed":paths,"dry_run":dry_run}))
+            } else {
+                print_output(&paths.join("\n"))
+            }
+        }
         Command::Plot(args) => plot::run(args),
         Command::Health { target, chapter } => automation::health(target, chapter),
         Command::Outline { target, scenes } => automation::outline(target, scenes),

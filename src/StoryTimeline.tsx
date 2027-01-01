@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { orderedFiles, title } from './Explorer'
 import { Modal } from './Modal'
 import { showMarkerDialog } from './beats'
 import { caption, statuses, readAnnotation } from './annotations'
-import { prepareThread, markerValue, type DraftBeat, beatFields, updateBeat, indexBeats, milestones, position, readThread, writeThread, type Beat, type Thread, type Threads } from './plotting'
+import { prepareThread, markerValue, type DraftBeat, beatFields, updateBeat, indexBeats, milestones, identifyBeat, readThread, writeThread, type Beat, type Thread, type Threads } from './plotting'
 import { TimelineEntities } from './TimelineEntities'
 import type { EditorEntity, PlotChange, ThreadEdit, VaultFile } from './types/vault'
 import { ThreadColor, markerColor, timelineTheme } from './ThreadColor'
@@ -27,9 +27,8 @@ export type TimelineProps = {
   save(change: PlotChange, done: (saved: VaultFile[]) => void, failed: (reason: string) => void): void
 }
 type Arc = Thread & { name: string }
-type Move = { beat: Beat, start: number, end: number | null }
 type Inspector = { type: 'inspect', beat: Beat } | { type: 'create', chapter: number, thread?: string }
-type Panel = Inspector | { type: 'thread', arc?: Arc, rows: DraftBeat[] } | { type: 'link', arc: Arc, id?: string } | { type: 'move', move: Move }
+type Panel = Inspector | { type: 'thread', arc?: Arc, rows: DraftBeat[] } | { type: 'link', arc: Arc, id?: string }
 const labelWidth = 208
 const defaultWidth = 144
 const heightLimit = () => Math.max(100, Math.floor(window.innerHeight * 0.48))
@@ -61,8 +60,6 @@ export function StoryTimeline(props: TimelineProps & {
     setPanel(next)
     if (next) report('')
   }
-  const [drag, dragging] = useState<{ beat: Beat, edge: string, offset: number }>()
-  const [preview, hover] = useState<Move>()
   useEffect(() => {
     if (!expanded) return
     let cancelled = false
@@ -126,8 +123,6 @@ export function StoryTimeline(props: TimelineProps & {
   // Marker offsets and chapter selectors belong to the snapshot that opened the form.
   useEffect(() => {
     setPanel(undefined)
-    dragging(undefined)
-    hover(undefined)
   }, [files])
 
   function commit(change: PlotChange, reverse = false) {
@@ -176,15 +171,6 @@ export function StoryTimeline(props: TimelineProps & {
     else show(undefined)
   }
 
-  function moveTo(event: DragEvent, chapter: number) {
-    if (!drag) return
-    event.preventDefault()
-    const { beat, edge } = drag
-    const start = edge === 'end' ? beat.chapter : chapter - drag.offset
-    const end = edge === 'end' ? chapter : !beat.stop ? null :
-      edge === 'start' ? beat.stop.chapter : beat.stop.chapter + start - beat.chapter
-    hover(!files[start] || (end !== null && (end < start || !files[end])) ? undefined : { beat, start, end })
-  }
 
   function creationCell(chapter: number, thread?: Arc) {
     const file = files[chapter]
@@ -197,35 +183,22 @@ export function StoryTimeline(props: TimelineProps & {
   function bar(beat: Beat, color: string, arc?: Arc) {
     const milestone = arc?.beats.find(b => b.id === beat.id)?.milestone
     const symbol = milestone ? milestoneSymbol(markers, milestone) : ''
-    const range = { beat, start: beat.chapter, end: beat.stop?.chapter ?? null }
-    function handle(edge: string) {
-      return { draggable: true, onDragStart(event: DragEvent) {
-        event.stopPropagation()
-        event.dataTransfer.setData('application/x-threadmark-beat', beat.id || 'point')
-        const left = event.currentTarget.parentElement!.getBoundingClientRect().left
-        const offset = edge === 'move' ? Math.floor((event.clientX - left + inset) / width) : 0
-        dragging({ beat, edge, offset })
-      }, onDragEnd() { dragging(undefined); hover(undefined) } }
-    }
     return <div className="plot-row" key={beat.chapter + '-' + beat.from}>
       <div className="plot-label">
         {arc ? <button onClick={() => show({ type: 'link', arc, id: beat.id })}>{milestone ? caption(milestone.replace('-', ' ')) : 'Set milestone'}</button>
           : <small>Unassigned</small>}
         <button disabled={props.busy || !source} title="Inspect beat" aria-label={'Inspect ' + beat.label}
           onClick={() => show({ type: 'inspect', beat })}>✎</button>
-        <button aria-label={'Move or resize ' + beat.label} onClick={() => show({ type: 'move', move: range })}>↔</button>
       </div>
-      {files.map((file, i) => <div key={file.path} onDragOver={e => moveTo(e, i)}
+      {files.map((file, i) => <div key={file.path}
         onDoubleClick={() => {
           if (!props.busy && source) show({ type: 'create', chapter: i, thread: arc?.id })
         }}
-        aria-current={file === props.active} className={'plot-cell' + (preview?.beat === beat && preview.start <= i && (preview.end ?? preview.start) >= i ? ' destination' : '')} />)}
-      <div className="plot-bar" style={{ left: labelWidth + inset + width * beat.chapter, width: width * ((beat.stop?.chapter ?? beat.chapter) - beat.chapter + 1) - 2 * inset,
+        aria-current={file === props.active} className="plot-cell" />)}
+      <div className="plot-bar" style={{ left: labelWidth + inset + width * beat.chapter, width: width - 2 * inset,
         borderColor: color, background: 'color-mix(in srgb, ' + color + ' 18%, var(--paper))' }}>
-        {!compact && beat.stop && <span title="Resize start" {...handle('start')}>┃</span>}
-        <button {...handle('move')} title={[beat.label, beat.sceneName, milestone && caption(milestone.replace('-', ' ')), 'Open beat'].filter(Boolean).join(' · ')} onClick={() => props.open(files[beat.chapter], beat)}>
+        <button title={[beat.label, beat.sceneName, milestone && caption(milestone.replace('-', ' ')), 'Open beat'].filter(Boolean).join(' · ')} onClick={() => props.open(files[beat.chapter], beat)}>
           {symbol && <b aria-hidden="true" style={{ color }}>{symbol} </b>}{beat.label}</button>
-        {!compact && <span title="Resize end" {...handle('end')}>┃</span>}
       </div>
     </div>
   }
@@ -285,7 +258,6 @@ export function StoryTimeline(props: TimelineProps & {
     const close = () => show(undefined)
     const arc = 'arc' in p ? p.arc : undefined
     const fields = p.type === 'inspect' ? beatFields(p.beat) : { label: '', details: '', status: 'planned' }
-    const options = files.map((f, i) => <option key={f.path} value={i}>{title(f)}</option>)
     const membership = p.type === 'link' && p.id ? p.arc.beats.find(b => b.id === p.id) : undefined
     return <Modal className="plot-dialog" onCancel={close}>
       <form onSubmit={event => {
@@ -310,16 +282,10 @@ export function StoryTimeline(props: TimelineProps & {
             const beat = beats[Number(field('beat'))]
             if (!p.id && !beat) throw Error('Choose a beat first.')
             const id = p.id || beat?.id || crypto.randomUUID()
-            const chapters = (p.id || beat.id) ? [] : position(files, beat, id, beat.chapter, null)
+            const chapters = (p.id || beat.id) ? [] : identifyBeat(files[beat.chapter], beat, id)
             const links = p.arc.beats.filter(b => b.id !== id)
             links.push({ ...membership, id, milestone: field('milestone') || undefined })
             edit(p.arc.name, { ...p.arc, beats: links }, chapters)
-          } else {
-            const { beat } = p.move
-            const end = field('end') === '' ? null : Number(field('end'))
-            const chapters = position(files, beat, beat.id || crypto.randomUUID(), Number(field('start')), end)
-            if (chapters.length) commit({ chapters, threads: [] })
-            else close()
           }
         } catch (e) { report(String(e)) }
       }}>
@@ -354,7 +320,7 @@ export function StoryTimeline(props: TimelineProps & {
           {arc && <button type="button" onClick={() => {
             if (confirm('Remove ' + arc.title + ' and its thread file? Manuscript beats will remain.')) edit(arc.name, null)
           }}>Remove thread</button>}
-        </> : p.type === 'link' ? <>
+        </> : <>
           <strong>{p.arc.title}</strong>
           {membership ? <span>{beats.find(b => b.id === p.id)?.label ?? 'Missing beat ' + p.id}</span> :
             <label>Beat<select required name="beat" defaultValue="">
@@ -367,11 +333,6 @@ export function StoryTimeline(props: TimelineProps & {
             {milestones.map(m => <option key={m} value={m}>{caption(m.replace('-', ' '))}</option>)}
           </select></label>
           {membership && <button disabled={props.busy} type="button" onClick={() => edit(p.arc.name, { ...p.arc, beats: p.arc.beats.filter(b => b.id !== p.id) })}>Unlink beat</button>}
-        </> : p.type === 'move' && <>
-          <strong>Move or resize · {p.move.beat.label}</strong>
-          <label>Start chapter<select name="start" defaultValue={p.move.start}>{options}</select></label>
-          <label>End chapter<select name="end" defaultValue={p.move.end ?? ''}><option value="">Point only</option>{options}</select></label>
-          <small>Changes apply to every thread. Moved starts go to the beginning of a chapter and moved ends to the bottom. Prose stays in place.</small>
         </>}
         {error && <span role="alert">{error}</span>}
         {props.busy && <small>Waiting for manuscript changes to save…</small>}
@@ -420,17 +381,11 @@ export function StoryTimeline(props: TimelineProps & {
         <button aria-pressed={zoom === null} disabled={!files.length} onClick={() => setZoom(zoom === null ? defaultWidth : null)}>Fit manuscript</button>
       </div>
     </div>
-    <div ref={scroll} className="plot-scroll" style={{ height: props.detached ? undefined : size }} onDrop={event => {
-      event.preventDefault()
-      if (drag && preview) show({ type: 'move', move: preview })
-      hover(undefined)
-      dragging(undefined)
-    }}>
+    <div ref={scroll} className="plot-scroll" style={{ height: props.detached ? undefined : size }}>
       {error && <p role="alert">{error}</p>}
-      {preview && <div className="plot-preview">{preview.beat.label} · {title(files[preview.start])}{preview.end !== null && ' → ' + title(files[preview.end])}</div>}
       {errors.map((message, i) => <p role="alert" key={i}>{message}. Repair in Markdown and reload.</p>)}
       {!files.length && <p>Create a chapter to start plotting.</p>}
-      <div className="plot-sheet" data-dragging={!!drag} data-compact={compact}
+      <div className="plot-sheet" data-compact={compact}
         style={{ width: labelWidth + width * files.length, '--chapter-width': width + 'px', '--label-width': labelWidth + 'px' } as CSSProperties}>
         <div className="plot-row plot-head"><button className="plot-label" aria-expanded={threadsOpen} onClick={() => update({ threadsOpen: !threadsOpen })}>
             {threadsOpen ? '▾' : '▸'} Plot threads
@@ -452,7 +407,7 @@ export function StoryTimeline(props: TimelineProps & {
                   <button aria-label={'Edit ' + arc.title} className="thread-title" onClick={() => openThread(arc)}>{arc.title}</button>
                   <button disabled={props.busy} aria-label={'Link beat to ' + arc.title} onClick={() => show({ type: 'link', arc })}>＋</button>
                 </div>
-                {files.map((f, i) => rows.some(b => b.chapter <= i && (b.stop?.chapter ?? b.chapter) >= i)
+                {files.map((f, i) => rows.some(b => b.chapter === i)
                   ? <div className="plot-cell" key={f.path}><div style={{ background: color, height: 5, borderRadius: 4 }} /></div>
                   : creationCell(i, arc))}
               </div>

@@ -264,7 +264,7 @@ session. The shortcuts are Cmd+[ and Cmd+] on macOS, Ctrl+[ and Ctrl+] elsewhere
 Click the chapter title beside those buttons to choose a chapter in manuscript
 order. Click the scene name or number to choose a scene. After a beat marker,
 the header also shows the beat label. Use it to jump between beats in this
-scene. The label clears at the next scene or a matching beat end, and changes
+scene. The label clears at the next scene and changes
 when you reach the next beat. A checkmark shows your current location.
 Select the checked item to jump to its start.
 
@@ -359,7 +359,7 @@ move with the arrow keys, press Enter to choose, or Escape to dismiss.
 
 | Command | Result |
 | --- | --- |
-| `/beat` | Add a draggable beat with an optional note. |
+| `/beat` | Add a beat with an optional note. |
 | `/scene` | Insert a `***` scene break with optional title, goal, POV and location. |
 | `/note` | Add an editorial reminder. Click it to edit. |
 | `/epigraph` | Insert a Markdown quote with optional attribution. |
@@ -515,10 +515,7 @@ a milestone show only their label.
    **Turning point** for *The missing prince* and save. The beat goes at
    the end of that chapter. You can also double-click an empty cell beside
    an existing beat.
-3. Select **↔** beside the beat, choose a later **End chapter**, and save.
-   The bar now spans both chapters and everything between them. Choose
-   **Point only** to remove the end.
-4. Select the bar to jump to the beat in the manuscript. Use the pencil
+3. Select the bar to jump to the beat in the manuscript. Use the pencil
    beside the beat to edit its label, description, status, and memberships.
 
 To place a beat while writing, use **+ Beat** or type `/beat` in the editor.
@@ -532,7 +529,7 @@ Create a second thread called *The romance*. Choose **＋** beside its
 and choose **Climax**. The same event is now a turning point in the mystery
 and the climax of the romance.
 
-The label, description, status, and chapter range are shared. Each thread
+The label, description, status and location are shared. Each thread
 has its own milestone. In the inspector, choose **Linked without milestone**
 to keep a beat on a thread without classifying it, or **Not linked** to
 remove it from that thread. Removing a thread deletes its planning file
@@ -540,12 +537,8 @@ and leaves the beats in your chapters.
 
 ### Adjust the timeline
 
-- Drag the middle of a bar to move it or an edge to resize it. Review the
-  destination chapters and save. A moved start goes near the top of its new
-  chapter and a moved end goes at the bottom. The prose stays in place.
 - Use **−** and **+** to zoom, **Fit manuscript** to see the whole draft,
-  or the percentage to return to 100%. At narrow widths, use **↔** to
-  adjust a range by keyboard. Drag the timeline’s top edge to resize it,
+  or the percentage to return to 100%. Drag the timeline’s top edge to resize it,
   or focus the edge and use the Up and Down arrow keys.
 - **Undo timeline edit** reverses the most recent timeline change while
   the saved files still match. Save a Git revision before larger changes.
@@ -590,10 +583,27 @@ Plot threads retain their links during deletion. Restoring the original
 chapter or scene reconnects its beats. Use **Missing beat → Review** in the
 timeline to unlink a beat you no longer plan to restore.
 
-Removing an individual beat in **Annotations** also removes its end marker
-in the same chapter, leaving the prose intact. Undo restores both markers.
-For a beat linked to a thread, unlink it in Story Timeline first. For a range
-ending in another chapter, choose **Point only** before removing the beat.
+Removing a beat in **Annotations** leaves the prose intact. Unlink a shared
+beat in Story Timeline before removing it.
+
+## Organize the manuscript
+
+Open **Explorer → Chapters → Organize**. Drag an item above or below a
+sibling, or onto its new parent to append. For keyboard access, choose
+**Move…**, pick a destination and select **Move**. Right-clicking the item
+opens the same controls. Changes save immediately. **Undo** restores the
+latest operation while the saved manuscript still matches.
+
+Moving a beat takes its prose and notes up to the next beat, scene or
+chapter boundary. Prose before the first beat stays with the scene.
+Moving a scene takes all its beats. Empty chapters remain available.
+When prose moves between chapters, Threadmark adds confirmed character and
+place links to the destination. The original chapter keeps its property
+entries so you can decide whether they still belong in your plan.
+
+Choose **+ Act** to create an optional group, then move chapters into it.
+Unassigned chapters appear first. Move an act to reorder its chapters as
+a group. Act titles are for planning and do not appear in exports.
 
 ## Navigate scenes
 
@@ -697,7 +707,7 @@ in the Markdown file.
 Open **Beats** for a numbered list in manuscript order. Click a title to
 jump to the marker, the pencil to edit it, or × to remove it.
 **Add beat** inserts at the current paragraph, or just after it if it contains prose.
-You can also type `/beat` on a blank line. Drag markers to reorder them.
+You can also type `/beat` on a blank line. Use **Organize** to move beats with prose.
 These edits belong to the manuscript and support Undo. Older YAML beats are preserved in the file.
 
 **Reset properties** drops pending metadata edits and keeps your prose edits.

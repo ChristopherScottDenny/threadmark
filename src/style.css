@@ -573,7 +573,7 @@ body.nord, body.nord #root {
 .ProseMirror [data-beat] {
   width: fit-content; max-width: 100%; overflow-wrap: anywhere;
   margin: 1em 0; padding: .3em .9em; border-radius: 1em;
-  font: 500 14px/1.5 "Inter Variable", system-ui; text-indent: 0; cursor: grab;
+  font: 500 14px/1.5 "Inter Variable", system-ui; text-indent: 0; cursor: pointer;
   background: #829b9830; border: 1px solid #829b9866;
 }
 dialog .beat-form { display: grid; gap: 1em; margin: 0; float: none }
@@ -1337,7 +1337,7 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .trashed-entry div { flex: 1 1 140px; min-width: 0 }
 .trashed-entry small { display: block; opacity: .75 }
 
-#explorer .chapter-tree > summary { font-size: 12px; font-weight: 600; gap: 5px; padding-inline: 5px }
+#explorer .chapter-tree > summary { flex-wrap: wrap; font-size: 12px; font-weight: 600; gap: 5px; padding-inline: 5px }
 #explorer .chapter-tree .new-sheet { width: auto; flex: none; padding: 4px 6px; font-size: 12px; background: #58948824 }
 #explorer .scene-tree summary .sheet-row { width: calc(100% - 24px) }
 #explorer .scene-tree .scene-row { min-width: 0; flex: 1 }
@@ -1391,3 +1391,17 @@ main[data-active="true"] .pane-title { border-color: currentColor; font-weight: 
 .chapter-health h4 { margin: 0 0 4px; opacity: .75 }
 .chapter-health button { display: block; font: inherit; color: inherit; background: transparent; cursor: pointer; text-align: left; border: 0; padding: 4px 0; overflow-wrap: anywhere; text-decoration: underline; text-underline-offset: 3px }
 #preferences summary { cursor: pointer }
+
+#organizer { width: min(650px, 84vw); font: 14px/1.5 "Inter Variable", system-ui, sans-serif }
+#organizer .organize-tools, #organizer form, .organize-row { display: flex; align-items: center; gap: 10px }
+.organize-tools strong, .organize-row span, #organizer label { flex: 1; min-width: 0 }
+#organizer form { margin-bottom: 12px; flex-wrap: wrap }
+#organizer select { display: block; width: 100%; padding: 6px }
+#organizer input { padding: 6px; min-width: 0 }
+.organize-list { max-height: 54vh; overflow: auto }
+.organize-row { padding: 4px 6px; border-block: 2px solid transparent }
+.organize-row[draggable=true] { cursor: grab }
+.organize-row small { opacity: .72 }
+.organize-row:hover, .organize-row:focus-within, .organize-row[data-drop=Into] { background: #58948828 }
+.organize-row[data-drop=Before] { border-top-color: #589488 }
+.organize-row[data-drop=After] { border-bottom-color: #589488 }

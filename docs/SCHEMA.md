@@ -97,9 +97,18 @@ fresh IDs, including its inline beats. Trash restoration preserves IDs.
 New desktop chapters and Story Bible sheets use UUIDs
 independent of filenames. The vault UUID identifies the book.
 
-An inline beat belongs to the scene containing its start comment. Thread
-membership and explicit ranges are independent of this containment. Moving a
-divider changes containment without editing a beat or its thread links.
+Each beat belongs to one scene. Prose before the first beat stays with the
+scene. From a beat comment through the next beat, scene divider or chapter end
+(exclusive), all prose and notes move with that beat. Moving a scene preserves
+its header and all its beats. The last scene leaving a chapter leaves an
+implicit empty scene. Moving a chapter updates positions without renaming files.
+
+Optional `Acts.md` in the vault root stores an ordered YAML `acts` list in
+frontmatter. Each entry has a UUID `id`, a `title`, a `description` and a
+`chapters` list of vault-relative paths. Unassigned chapters precede acts.
+An inserted chapter following a grouped chapter inherits that act until
+the next assigned chapter. Chapter positions retain the complete reading
+order for export. Act headings and descriptions stay out of compiled prose.
 
 Manuscript Trash uses one local `.threadmark/trash/<uuid>/` folder per
 deletion. `manuscript.json` records the chapter path, ID, title and time,
@@ -150,7 +159,7 @@ statuses. Threadmark preserves these entries separately when editing prose.
 ### Inline beat identity and plot threads
 
 A standalone beat in a chapter can have a string `id`. Threadmark generates
-UUIDs for new chapter beats and when editing, copying, linking or extending an unidentified beat.
+UUIDs for new chapter beats and when editing, copying or linking an unidentified beat.
 Opening a chapter does not convert existing markers. The older chapter
 frontmatter `beats` array remains separate. Keep identifiers unique across the
 vault. Use letters, digits, underscores, periods or single hyphens, starting
@@ -165,18 +174,10 @@ status: planned
 -->
 ```
 
-The comment anchors a point in reading order. An optional standalone end
-comment later in the same or another chapter extends it into a range.
-
-```markdown
-<!-- beat-end: 7352fb90-0d85-441e-83fe-57f8279af023 -->
-```
-
-Ranges can overlap. Moving markers keeps their IDs. Duplicating a chapter or scene
-assigns fresh beat IDs and copies only paired ends. A duplicate start, multiple
-ends, an end before its start or an orphan end requires repair in Markdown.
-Keep the intended start and its matching end, then give any independent copy
-a new ID. Remove an unwanted end to turn the range back into a point.
+The beat ends implicitly at the next beat or scene boundary. Older
+`<!-- beat-end: ID -->` comments are inert and safe to remove. No migration
+is required. Move operations preserve IDs and thread memberships. Copies
+get fresh IDs. Assign independent IDs to duplicate markers before linking.
 
 Each file under `Plot Threads/*.md` describes one thread. New filenames use
 the thread UUID. Renaming a thread changes its title. The Markdown body is

@@ -18,6 +18,15 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, { isTauri: true, files, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
       metadata: { currentWindow: { label: 'main' } }, transformCallback: () => 1,
       async invoke(command: string, args: {index: number, body: string, frontmatter: string, change: Record<string,any>}) {
+        if (command === 'organize') {
+          const { request, revision } = args as any
+          sessionStorage.setItem('lastMove', JSON.stringify(request))
+          const node = (address: string, label: string, children: any[] = []) => ({ address, label, children })
+          const outline = node('root', 'Book', [node('a0', 'Unassigned', [node('1', 'Opening', [
+            node('1.1', 'Start', [node('1.1.1', 'Escape')]), node('1.2', 'Arrival')
+          ])])])
+          return { vault: snapshot(), outline, revision: revision + 1, undo: request.action === 'move' }
+        }
         if (command === 'restore_vault') return snapshot()
         if (command === 'editor_index') return { entities: [], skipped: [] }
         if (command === 'save_file') { files[args.index].body = args.body; return { body: args.body, words: 3 } }
@@ -208,7 +217,7 @@ test('implicit scene stays hidden while the beat menu follows the caret', async 
   await expect(page.locator('.scene-row')).toHaveText('Scene 1')
 })
 
-test('beat scope ends at a divider or its own end marker', async ({page}) => {
+test('beat scope ends at a divider and ignores legacy end markers', async ({page}) => {
   const body = 'Intro\n\n<!-- beat: First -->\n\nBefore\n\n***\n\nAfter\n\n<!-- beat:\nid: last\nlabel: Last\n-->\n\nDuring\n\n<!-- beat-end: last -->\n\nOutside'
   await page.evaluate(value => sessionStorage.setItem('chapterBody', value), body)
   await page.reload()
@@ -225,7 +234,7 @@ test('beat scope ends at a divider or its own end marker', async ({page}) => {
   await expect(page.locator('#beat-title-menu button')).toHaveText(['Last'])
   await page.keyboard.press('Escape')
   await editor.getByText('Outside').click()
-  await expect(beat).toHaveCount(0)
+  await expect(beat).toHaveText('Last')
 })
 
 test('split, merge and undo preserve scene identities and beat ownership', async ({page}) => {
@@ -346,7 +355,7 @@ test('deleting a chapter in split view keeps the surviving editor bound to its s
   await expect(editor).toHaveText('Surviving text')
 })
 
-test('beat removal respects thread links and undoes both range markers together', async ({ page }) => {
+test('beat removal respects thread links and preserves prose on undo', async ({ page }) => {
   await page.evaluate(() => {
     sessionStorage.setItem('chapterBody', 'Start\n\n<!-- beat:\nid: ring\nlabel: Bell\n-->\n\nKeep me\n\n<!-- beat-end: ring -->\n\nEnd')
     sessionStorage.setItem('withThread', '1')
@@ -360,8 +369,23 @@ test('beat removal respects thread links and undoes both range markers together'
   await expect(editor.locator('[data-beat], [data-beat-end]')).toHaveCount(2)
   await page.evaluate(() => sessionStorage.removeItem('withThread'))
   await remove.click()
-  await expect(editor.locator('[data-beat], [data-beat-end]')).toHaveCount(0)
+  await expect(editor.locator('[data-beat]')).toHaveCount(0)
   await expect(editor.locator('p')).toHaveText(['Start', 'Keep me', 'End'])
   await page.keyboard.press('ControlOrMeta+z')
   await expect(editor.locator('[data-beat], [data-beat-end]')).toHaveCount(2)
+})
+
+test('Organizer offers the same beat transfer by keyboard and drag', async ({ page }) => {
+  await page.getByRole('button', { name: 'Organize', exact: true }).click()
+  const modal = page.getByRole('dialog', { name: 'Organize manuscript' })
+  await modal.getByLabel('Move Escape').press('Enter')
+  await modal.getByRole('combobox').selectOption('Into 1.2')
+  await modal.getByRole('button', { name: 'Move', exact: true }).press('Enter')
+  const last = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('lastMove')!))
+  const move = { action: 'move', source: '1.1.1', target: '1.2', after: false }
+  await expect.poll(last).toEqual(move)
+  await modal.getByText('Undo').click()
+  await expect.poll(last).toEqual({ action: 'undo' })
+  await modal.locator('.organize-row').filter({ hasText: 'Escape' }).dragTo(modal.getByText('Arrival'))
+  await expect.poll(last).toEqual(move)
 })

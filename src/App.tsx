@@ -1,3 +1,5 @@
+import { Organizer } from './Organizer'
+import type { Organization, OrganizeRequest } from './types/vault'
 import { canEdit } from './WritingGoal'
 import { ReferencePane } from './ReferencePane'
 import type { Beat } from './plotting'
@@ -57,7 +59,7 @@ const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
-type Dialog = 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'example' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
+type Dialog = 'organize' | 'export' | 'manuscript' | 'new-sheet' | 'delete-sheet' | 'trash' | 'match' | 'templates' | 'guide' | 'about' | 'remove-alias' | 'book' | 'create' | 'example' | 'entity' | 'wiki-sheet' | 'vaults' | 'split' | 'files' | 'palette' | 'help' | 'diff' | 'revision' | 'model' | 'settings' | null
 
 export function App() {
   const health = useHealth()
@@ -153,6 +155,7 @@ export function App() {
     setEntityTarget(target)
     setModal('entity')
   }, [])
+  const [organization, setOrganization] = useState<Organization>()
   const [manuscript, setManuscript] = useState<ManuscriptAction>()
   const pendingScene = useRef<{ path: string, scene: number } | null>(null)
   const [modal, setModal] = useState<Dialog>(null)
@@ -709,6 +712,22 @@ export function App() {
     }))
     setRecentFiles(files => files.filter(recent => recent !== path))
   }
+  function organize(request: OrganizeRequest) {
+    if (busy || !vault) return
+    void transition(async () => {
+      const result = await invoke<Organization>('organize', { request, revision: organization?.revision ?? 0 })
+      setOrganization(result)
+      setModal('organize')
+      setVault(result.vault)
+      if (request.action === 'open') return
+      for (const target of [left, right]) {
+        const i = target.index
+        if (i === null) continue
+        const entry = result.vault.files[i]
+        if (entry.body !== vault.files[i].body || entry.frontmatter !== vault.files[i].frontmatter) target.open(i, entry)
+      }
+    })
+  }
   function runManuscript(work: (saved: VaultFile[]) => Promise<Outcome>) {
     if (busy) return
     void transition(async saved => {
@@ -829,6 +848,8 @@ export function App() {
     {modal === 'delete-sheet' && deletion && <DeleteSheet busy={busy} close={close} error={error}
       name={vault?.files.find(entry => entry.path === deletion.path)?.navigation.title || deletion.path.split('/').pop()!.replace(/\.md$/i, '')}
       counts={deletion.counts} remove={moveToTrash} />}
+    {modal === 'organize' && organization && <Organizer key={organization.revision} state={organization}
+      run={organize} close={close} busy={busy} error={error} />}
     {manuscript && vault && <Manuscript request={manuscript} vault={vault}
       run={runManuscript} busy={busy} error={modal === 'manuscript' ? error : ''} close={close} />}
     {modal === 'trash' && <SheetTrash busy={busy} close={close} error={error} restore={id => {
@@ -944,6 +965,7 @@ export function App() {
         Settings: () => run('settings'),
       }} />}
       {desktop && <Explorer changes={revisionStatus.files} manuscript={{
+        organize: () => organize({ action: 'open' }),
         titles: pane.sceneTitles,
         manage: request => {
           if (busy) return

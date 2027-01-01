@@ -232,3 +232,22 @@ export interface TimelineEntry extends Revision {
 export interface ChapterEdit { path: string, before: string, body: string }
 export interface ThreadEdit { name: string, before: string | null, body: string | null }
 export interface PlotChange { chapters: ChapterEdit[], threads: ThreadEdit[] }
+
+export interface OutlineItem {
+  address: string
+  label: string
+  description?: string
+  children: OutlineItem[]
+}
+
+export interface Organization {
+  vault: VaultSnapshot
+  outline: OutlineItem
+  revision: number
+  undo: boolean
+}
+
+export type OrganizeRequest =
+  | { action: 'open' | 'undo' }
+  | { action: 'add', title: string, description: string }
+  | { action: 'move', source: string, target: string, after: boolean }

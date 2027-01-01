@@ -42,13 +42,10 @@ restores both the beat and its memberships.
 
 Use **−** and **+** to zoom or **Fit manuscript** to follow the window
 width. Select the percentage to restore 100%. At narrow widths, numbered
-columns replace titles and the **↔** control remains available for resizing.
-
-Select a bar to jump to the beat. Drag its center to move it or its edge
-to resize it. The **↔** button opens the same chapter selectors by keyboard.
-Review the destinations and save. Moving a start places its comment at the
-top of the new chapter and moving an end puts it at the bottom. Both changes
-apply across all linked threads. **Undo timeline edit** reverses the latest
+columns replace titles. Select a bar to jump to the beat. Use **Organize**
+in the Explorer to move beats with their prose, scenes, chapters and optional
+acts. **Undo** in Organize reverses the latest structural change.
+**Undo timeline edit** reverses the latest
 timeline operation while the saved files still match. See [the Markdown
 schema](SCHEMA.md#inline-beat-identity-and-plot-threads) for storage and repair.
 
