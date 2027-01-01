@@ -27,18 +27,31 @@ try {
     const base = path ? '/threadmark/' + path : '/threadmark';
     mkdirSync(source + '/screenshots', { recursive: true });
     const read = file => ref ? git('show', ref + ':docs/' + file) : readFileSync('../docs/' + file);
+    mkdirSync(join(source, 'guides'));
     if (version.guides.length) {
-      mkdirSync(join(source, 'guides'));
       writeFileSync(join(source, 'guides.json'), read('guides.json'));
     }
-    for (const file of ['INDEX.md', 'CLI.md', 'WRITING.md', 'SCHEMA.md', ...version.guides]) {
-      const markdown = read(file).toString()
+    // Pre-guide tags lack the installation and removal pages added by the hotfix.
+    const files = new Set(['INDEX.md', 'CLI.md', 'WRITING.md', 'SCHEMA.md', 'UNINSTALL.md', 'guides/install.md', ...version.guides]);
+    for (const file of files) {
+      const shared = !version.guides.length && ['UNINSTALL.md', 'guides/install.md'].includes(file);
+      const load = shared ? name => readFileSync('../docs/' + name) : read;
+      let content = load(file).toString();
+      if (file === 'INDEX.md' && !version.guides.length) {
+        // Keep the tagged guide links and put the shared hero above the download.
+        const home = readFileSync('../docs/INDEX.md', 'utf8');
+        const hero = home.split('\n---\n')[0];
+        const download = home.slice(home.indexOf('## Download Threadmark'), home.indexOf('[Get started]'));
+        const links = content.slice(content.indexOf('## Get started'));
+        content = [hero, '---', '', download + '[Installation instructions](/threadmark/guides/install/)', '', links].join('\n');
+      }
+      const markdown = content
         .replace(/\]\((?:https:\/\/christopherscottdenny\.github\.io)?\/threadmark\//g, '](' + base + '/')
         .replace(/\]\((CLI|SCHEMA|guides\/[a-z-]+)\.md(?=#|\))/g,
           (_, slug) => '](' + base + '/' + slug.toLowerCase() + '/');
       writeFileSync(join(source, file), markdown);
       for (const [, image] of markdown.matchAll(/!\[[^\]]*\]\(\.\.?\/(screenshots\/[\w.-]+)\)/g)) {
-        writeFileSync(join(source, image), read(image));
+        writeFileSync(join(source, image), load(image));
       }
     }
     const env = { ...process.env, DOCS_SOURCE: source, DOCS_BASE: base,

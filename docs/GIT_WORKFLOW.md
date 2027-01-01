@@ -86,13 +86,23 @@ Required status checks (identical for `develop` and `main`):
 
 | Check | Workflow |
 | --- | --- |
-| `ci-success` | `ci.yml` (rolls up the Rust matrix and the optional frontend job) |
+| `ci-success` | `ci.yml` (requires Rust tests, audit and coverage, frontend checks, desktop tests and coverage, plus packaging on develop PRs) |
 | `branch-policy` | `branch-policy.yml` |
 | `repo-hygiene` | `repo-hygiene.yml` |
 | `dependency-audit` | `dependency-audit.yml` |
 | `CLAAssistant` | `cla.yml` |
 
 Require `ci-success` rather than individual matrix jobs so the matrix can change without editing protection rules. `Cargo.lock` is committed and CI builds with `--locked`.
+
+On pull requests into `main`, Rust and Tauri tests use Intel macOS runners
+for the Mac checks. CLI and desktop installer builds run separately and are
+advisory. A queued, cancelled, or failed package build does not delay
+`ci-success`. Review any failures before tagging a release. Pull requests into
+`develop` still require desktop packaging.
+
+For version tags, publication waits for tests, coverage, dependency checks,
+repository hygiene, and all CLI and desktop packages. Branch policy and CLA
+checks apply at PR time. The release job verifies all 12 assets before publishing.
 
 The initial `develop` branch must be created in GitHub separately; workflows validate branch names and targets, but only branch protection enforces them.
 

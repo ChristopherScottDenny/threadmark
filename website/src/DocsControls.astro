@@ -1,0 +1,70 @@
+---
+const current = process.env.DOCS_VERSION;
+type Version = { name: string; path: string; guides: string[] };
+const versions: Version[] = JSON.parse(process.env.DOCS_VERSIONS ?? '[]');
+const page = Astro.url.pathname.slice(import.meta.env.BASE_URL.length).replace(/^\//, '');
+function versionUrl(version: Version) {
+  const base = '/threadmark/' + (version.path ? version.path + '/' : '');
+  const file = page.replace(/\/$/, '') + '.md';
+  return base + (page.startsWith('guides/') && file !== 'guides/install.md' && !version.guides.includes(file) ? 'writing/' : page);
+}
+const latest = versions.length ? versionUrl(versions[0]) : '/threadmark/';
+---
+{versions.length > 1 && (
+  <label data-pagefind-ignore>
+    Documentation
+    <select id="docs-version">
+      {versions.map(version => (
+        <option selected={current === version.name} value={versionUrl(version)}>
+          {version.name}{!version.path ? ' (Latest)' : version.name === 'Next' ? ' (Development)' : ''}
+        </option>
+      ))}
+    </select>
+  </label>
+)}
+{current && current !== versions[0]?.name && (
+  <p data-pagefind-ignore>
+    {current === 'Next' ? 'These features may change before release.' : 'You’re reading an older version of the documentation.'}
+    {' '}<a href={latest}>View the latest stable version ({versions[0]?.name}).</a>
+  </p>
+)}
+
+<script>
+  import { enhanceDownload } from './downloads';
+
+  // The dev server reads GitHub Markdown directly, without versions.mjs.
+  if (import.meta.env.DEV) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('.sl-markdown-content a')) {
+      const match = /^(guides\/[a-z-]+|CLI|SCHEMA)\.md(#.*)?$/.exec(link.getAttribute('href') ?? '');
+      if (match) link.href = '/threadmark/' + match[1].toLowerCase() + '/' + (match[2] ?? '');
+    }
+  }
+
+  // Installation instructions moved off the landing page.
+  if (['#install-threadmark-on-macos', '#install-threadmark-on-windows'].includes(location.hash)
+    && document.querySelector('.studio')) {
+    location.replace(import.meta.env.BASE_URL.replace(/\/$/, '') + '/guides/install/' + location.hash);
+  }
+
+  // Forward bookmarks from the original single-page writing guide.
+  if (/\/writing\/?$/.test(location.pathname) && location.hash) {
+    const anchor = document.getElementById(location.hash.slice(1));
+    const link = anchor?.closest('li, p')?.querySelector('a');
+    if (anchor?.tagName === 'SPAN' && link instanceof HTMLAnchorElement) location.replace(link.href);
+  }
+
+  const button = document.querySelector<HTMLAnchorElement>("a.download-button");
+  if (button) {
+    // Keep the original releases link when GitHub is unreachable.
+    enhanceDownload(button, /\/cli\/?$/.test(location.pathname)).catch(() => {});
+  }
+
+  document.querySelector<HTMLSelectElement>('#docs-version')?.addEventListener('change', function () {
+    location.assign(this.value);
+  });
+</script>
+<style>
+  label { font-size: var(--sl-text-sm); }
+  select { margin-inline-start: .4rem; padding: .3rem; color: inherit; background: var(--sl-color-bg); border: 1px solid var(--sl-color-gray-4); border-radius: .3rem; }
+  p { border-inline-start: .25rem solid var(--sl-color-orange); padding: .6rem 1rem; background: var(--sl-color-orange-low); }
+</style>

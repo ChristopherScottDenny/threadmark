@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [develop, main]
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -24,7 +25,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os:
+          - ubuntu-latest
+          - ${{ github.base_ref == 'main' && 'macos-15-intel' || 'macos-latest' }}
+          - windows-latest
 
     steps:
       - name: Checkout repository
@@ -179,7 +183,7 @@ jobs:
 
   desktop-tests:
     name: Tauri desktop tests
-    runs-on: macos-latest
+    runs-on: ${{ github.base_ref == 'main' && 'macos-15-intel' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
@@ -201,7 +205,14 @@ jobs:
           path: target/pr-checklist/desktop-coverage
           if-no-files-found: error
 
+  # Keep packaging out of the main PR dependency graph so a queued runner
+  # cannot delay ci-success. The release workflow builds its own signed packages.
+  advisory-packages:
+    if: github.base_ref == 'main'
+    uses: ./.github/workflows/release-desktop.yml
+
   desktop-packages:
+    if: github.base_ref != 'main' && github.ref_type != 'tag'
     uses: ./.github/workflows/release-desktop.yml
 
   ci-success:
@@ -210,14 +221,23 @@ jobs:
     needs: [rust-core, rust-audit, rust-coverage, frontend-check, desktop-tests, desktop-packages]
     runs-on: ubuntu-latest
     steps:
-      - name: Verify all jobs succeeded
+      - name: Verify required jobs succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RUST: ${{ needs.rust-core.result }}
+          AUDIT: ${{ needs.rust-audit.result }}
+          COVERAGE: ${{ needs.rust-coverage.result }}
+          FRONTEND: ${{ needs.frontend-check.result }}
+          DESKTOP: ${{ needs.desktop-tests.result }}
+          PACKAGES: ${{ needs.desktop-packages.result }}
+          REQUIRE_PACKAGES: ${{ github.base_ref != 'main' && github.ref_type != 'tag' }}
         run: |
-          echo "Job results: $RESULTS"
-          for r in $RESULTS; do
-            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
-              echo "A required job finished with: $r" >&2
+          required=(RUST AUDIT COVERAGE FRONTEND DESKTOP)
+          if [[ "$REQUIRE_PACKAGES" == true ]]; then
+            required+=(PACKAGES)
+          fi
+          for job in "${required[@]}"; do
+            echo "$job: ${!job}"
+            if [[ "${!job}" != success ]]; then
               exit 1
             fi
           done

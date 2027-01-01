@@ -132,7 +132,7 @@ description: Find a guide for each step from your first chapter to export.
 
 - <span id="configure-entity-recognition"></span>[Configure entity recognition](guides/recognition.md#configure-entity-recognition)
 - <span id="live-analysis"></span>[Live analysis](guides/recognition.md#live-analysis)
-- <span id="install-the-offline-model"></span>[Install the offline model](guides/recognition.md#install-the-offline-model)
+- <span id="install-gliner"></span><span id="install-the-offline-model"></span>[Install the offline GLiNER model](guides/recognition.md#install-the-offline-model)
 
 **[Story Bible templates](guides/templates.md)**
 

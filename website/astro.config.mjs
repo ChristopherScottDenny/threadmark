@@ -4,7 +4,7 @@ import starlight from '@astrojs/starlight';
 
 const manifest = (process.env.DOCS_SOURCE ?? '../docs') + '/guides.json';
 const groups = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : [
-  { label: 'Guides', items: ['writing', 'cli'] },
+  { label: 'Guides', items: ['guides/install', 'writing', 'cli', 'uninstall'] },
   { label: 'Reference', items: ['schema'] },
 ];
 
@@ -17,7 +17,11 @@ export default defineConfig({
       title: 'Threadmark Documentation',
       favicon: '/favicon.png',
       description: 'Guides and references for writing with Threadmark.',
-      components: { PageTitle: './src/PageTitle.astro' },
+      components: {
+        PageTitle: './src/PageTitle.astro',
+        Hero: './src/Hero.astro',
+        ThemeProvider: './src/ThemeProvider.astro',
+      },
       customCss: ['./src/downloads.css'],
       social: [
         {

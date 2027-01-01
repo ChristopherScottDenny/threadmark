@@ -1,9 +1,13 @@
 ---
 title: Threadmark
 description: Write your novel offline in plain Markdown, from outline to finished manuscript.
+template: splash
+hero:
+  title: Threadmark
+  tagline: Write your novel offline. Keep every chapter in plain Markdown on your computer.
 ---
 
-Write your novel offline. Keep every chapter in plain Markdown on your computer.
+## What you can do
 
 - [Plan your story](/threadmark/guides/workflow/) with acts, scenes, and plot threads.
 - [Build a Story Bible](/threadmark/guides/bible/) for characters and places.
@@ -15,7 +19,5 @@ Write your novel offline. Keep every chapter in plain Markdown on your computer.
 <a class="download-button" href="https://github.com/ChristopherScottDenny/threadmark/releases">Download Threadmark on GitHub</a>
 
 [Get started](/threadmark/guides/install/) · [CLI guide](/threadmark/cli/)
-
-![The chapter editor with the chapter list and Story Bible open on the left](./screenshots/hero.webp)
 
 [Support Threadmark on Ko-fi](https://ko-fi.com/christopherdenny) · [Third-party licenses](/threadmark/frontend-licenses.txt)
