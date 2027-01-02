@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-<!-- reviewed-through: 12abf1bd97323b145d93e2d61ea66be9b47010be -->
+## v0.5.0-rc.1 - 2027-01-02
+
+**v0.5.0-rc.1 is a release candidate for testing. Back up your vault before trying it.**
 
 ### Highlights
 
@@ -26,6 +28,8 @@ without sending your vault.
 - Use the Chapter Checklist to find missing properties and unresolved character links.
 - Open a read-only reference beside the draft, including another view of the same file.
 - Explore a writable copy of the example novel *The Dead Man’s Key*.
+- Expand native commands and prepare release documentation and automation
+- Add desktop release notes, numbered candidates and stable release emails
 
 ### Changed
 
