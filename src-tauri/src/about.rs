@@ -1,28 +1,42 @@
-use std::path::Path;
+use std::{path::Path, process::Command};
 use tauri::Manager;
 
 #[tauri::command]
 pub(crate) async fn open_subscription() -> Result<(), String> {
-    open_page("https://buttondown.com/threadmark")
+    launch(Page::Newsletter.command())
 }
 
 #[tauri::command]
 pub(crate) async fn open_support() -> Result<(), String> {
-    open_page("https://ko-fi.com/christopherdenny")
+    launch(Page::Support.command())
 }
 
-fn open_page(url: &'static str) -> Result<(), String> {
-    // Keep the browser destination fixed. No URL or vault data comes from the webview.
-    #[cfg(target_os = "macos")]
-    let launcher = "open";
-    #[cfg(windows)]
-    let launcher = "explorer.exe";
-    #[cfg(not(any(target_os = "macos", windows)))]
-    let launcher = "xdg-open";
-    let mut child = std::process::Command::new(launcher)
-        .arg(url)
-        .spawn()
-        .map_err(|e| e.to_string())?;
+enum Page {
+    Newsletter,
+    Support,
+}
+
+impl Page {
+    fn command(self) -> Command {
+        let url = match self {
+            Self::Newsletter => "https://buttondown.com/threadmark",
+            Self::Support => "https://ko-fi.com/christopherdenny",
+        };
+        // Keep the browser destination fixed. No URL or vault data comes from the webview.
+        #[cfg(target_os = "macos")]
+        let launcher = "open";
+        #[cfg(windows)]
+        let launcher = "explorer.exe";
+        #[cfg(not(any(target_os = "macos", windows)))]
+        let launcher = "xdg-open";
+        let mut command = Command::new(launcher);
+        command.arg(url);
+        command
+    }
+}
+
+fn launch(mut command: Command) -> Result<(), String> {
+    let mut child = command.spawn().map_err(|e| e.to_string())?;
     #[cfg(windows)]
     std::thread::spawn(move || child.wait());
     #[cfg(not(windows))]
@@ -90,6 +104,37 @@ pub(crate) async fn read_notice<R: tauri::Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn browser_commands_use_only_the_expected_destination() {
+        for (page, url) in [
+            (Page::Support, "https://ko-fi.com/christopherdenny"),
+            (Page::Newsletter, "https://buttondown.com/threadmark"),
+        ] {
+            let command = page.command();
+            assert_eq!(
+                command.get_args().collect::<Vec<_>>(),
+                [std::ffi::OsStr::new(url)]
+            );
+        }
+    }
+
+    #[test]
+    fn missing_browser_launcher_reports_an_error() -> std::io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        assert!(launch(Command::new(dir.path().join("missing"))).is_err());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn browser_launcher_checks_exit_status() {
+        assert!(launch(Command::new("true")).is_ok());
+        assert_eq!(
+            launch(Command::new("false")),
+            Err("Could not open browser".into())
+        );
+    }
 
     #[test]
     fn build_metadata_and_fixed_notice_paths() -> std::io::Result<()> {
