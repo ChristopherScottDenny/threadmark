@@ -9,7 +9,8 @@ check() { # expected head base body [head repo] [base repo]
   if { [[ $1 == pass && $rc -eq 0 ]] || [[ $1 == fail && $rc -ne 0 ]]; }; then
     echo "ok   $1: $2 -> $3"
   else
-    echo "FAIL expected $1: $2 -> $3 (rc=$rc)"; failed=1
+    echo "FAIL expected $1: $2 -> $3 (rc=$rc)"
+    failed=1
   fi
 }
 check pass feature/vault-init develop "Closes #1"

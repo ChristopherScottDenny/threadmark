@@ -10,6 +10,7 @@ Example:
 Remove --dry-run to push the branch and create the pull request. Run
 scripts/pr-checklist.sh for the selected base before creating the PR.
 """
+
 import argparse
 import os
 import re
@@ -18,7 +19,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 TEMPLATE_HEADINGS = [
@@ -31,9 +31,7 @@ TEMPLATE_HEADINGS = [
 ]
 FEATURE_BRANCH = re.compile(r"feature/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 HOTFIX_BRANCH = re.compile(r"hotfix/[a-z0-9]+(?:-[a-z0-9]+)*\Z")
-ISSUE_REFERENCE = re.compile(
-    r"(?i)(?:^|[^a-z0-9])(?:closes|fixes|refs)\s+#[0-9]+\b"
-)
+ISSUE_REFERENCE = re.compile(r"(?i)(?:^|[^a-z0-9])(?:closes|fixes|refs)\s+#[0-9]+\b")
 
 
 class PRScriptError(Exception):
@@ -169,9 +167,7 @@ def render_template(
     if not changes or any(not item.strip() for item in changes):
         raise PRScriptError("Provide at least one non-empty --change.")
     if not test_results or any(not item.strip() for item in test_results):
-        raise PRScriptError(
-            "Provide at least one --test-result; use 'Not run: <reason>' when appropriate."
-        )
+        raise PRScriptError("Provide at least one --test-result; use 'Not run: <reason>' when appropriate.")
     if docs_status not in {"updated", "none"}:
         raise PRScriptError("--docs-status must be 'updated' or 'none'.")
 
@@ -216,9 +212,7 @@ def add_issue_closures(body: str, issues: list[int]) -> str:
         return body
     existing = {
         int(match.group(1))
-        for match in re.finditer(
-            r"(?i)(?:closes|fixes|refs)\s+#([0-9]+)", strip_comments(body)
-        )
+        for match in re.finditer(r"(?i)(?:closes|fixes|refs)\s+#([0-9]+)", strip_comments(body))
     }
     missing = [number for number in issues if number not in existing]
     if missing:
@@ -240,9 +234,7 @@ def validate_body(body: str) -> None:
     lines = body.splitlines()
     headings = [line[3:] for line in lines if line.startswith("## ")]
     if headings != TEMPLATE_HEADINGS:
-        raise PRScriptError(
-            "PR body must use the repository template headings in their original order."
-        )
+        raise PRScriptError("PR body must use the repository template headings in their original order.")
 
     summary = strip_comments(section_content(body, "Summary")).strip()
     if not summary:
@@ -268,9 +260,7 @@ def validate_body(body: str) -> None:
     updated = "- [x] Documentation updated where needed" in documentation
     no_changes = "- [x] No documentation changes needed" in documentation
     if updated == no_changes:
-        raise PRScriptError(
-            "Check exactly one documentation option in the PR body."
-        )
+        raise PRScriptError("Check exactly one documentation option in the PR body.")
 
 
 def validate_branch(branch: str, base: str, body: str) -> None:
@@ -293,9 +283,7 @@ def validate_branch(branch: str, base: str, body: str) -> None:
     if base != expected:
         raise PRScriptError(f"Branch '{branch}' must target '{expected}', not '{base}'.")
     if needs_issue and not ISSUE_REFERENCE.search(strip_comments(body)):
-        raise PRScriptError(
-            "PR body must reference an issue with Closes, Fixes, or Refs #N."
-        )
+        raise PRScriptError("PR body must reference an issue with Closes, Fixes, or Refs #N.")
 
 
 def positive_int(value: str) -> int:
@@ -376,9 +364,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def create_pr(args: argparse.Namespace) -> str:
-    repo_dir = Path(
-        run_command(["git", "rev-parse", "--show-toplevel"], cwd=SCRIPT_DIR)
-    )
+    repo_dir = Path(run_command(["git", "rev-parse", "--show-toplevel"], cwd=SCRIPT_DIR))
     branch = run_command(
         ["git", "branch", "--show-current"],
         cwd=repo_dir,
@@ -395,9 +381,7 @@ def create_pr(args: argparse.Namespace) -> str:
     issues = list(dict.fromkeys(args.issue or []))
     base = args.base or settings.get("PR_BASE") or infer_base(branch)
 
-    body_file = args.body_file or (
-        Path(settings["PR_BODY_FILE"]) if settings.get("PR_BODY_FILE") else None
-    )
+    body_file = args.body_file or (Path(settings["PR_BODY_FILE"]) if settings.get("PR_BODY_FILE") else None)
     body_inputs = (
         args.summary,
         args.change,
@@ -419,9 +403,7 @@ def create_pr(args: argparse.Namespace) -> str:
                 "Provide --summary, at least one --change, at least one --test-result, "
                 "and --docs-status, or use --body-file."
             )
-        template_value = settings.get(
-            "PR_TEMPLATE_FILE", ".github/pull_request_template.md"
-        )
+        template_value = settings.get("PR_TEMPLATE_FILE", ".github/pull_request_template.md")
         template_path = resolve_repo_path(template_value, repo_dir)
         template = template_path.read_text(encoding="utf-8")
         body = render_template(
@@ -448,17 +430,9 @@ def create_pr(args: argparse.Namespace) -> str:
     assignees = split_csv(settings.get("PR_DEFAULT_ASSIGNEES", ""))
     reviewers = split_csv(args.reviewers or "")
     project = args.project if args.project is not None else settings.get("PR_DEFAULT_PROJECT", "")
-    milestone = (
-        args.milestone
-        if args.milestone is not None
-        else settings.get("PR_DEFAULT_MILESTONE", "")
-    )
+    milestone = args.milestone if args.milestone is not None else settings.get("PR_DEFAULT_MILESTONE", "")
     draft_setting = settings.get("PR_DRAFT", "false").strip().lower()
-    is_draft = (
-        args.draft
-        if args.draft is not None
-        else draft_setting in {"1", "true", "yes", "on"}
-    )
+    is_draft = args.draft if args.draft is not None else draft_setting in {"1", "true", "yes", "on"}
 
     gh_command = [
         "gh",
@@ -505,9 +479,7 @@ def create_pr(args: argparse.Namespace) -> str:
         cwd=repo_dir,
     )
     if dirty:
-        raise PRScriptError(
-            "Working tree is not clean. Commit or stash changes before creating a PR."
-        )
+        raise PRScriptError("Working tree is not clean. Commit or stash changes before creating a PR.")
 
     print(f"Fetching origin/{base}...")
     run_command(["git", "fetch", "origin", base], cwd=repo_dir)

@@ -6,7 +6,7 @@ on:
   push:
     branches: [develop, main]
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: '17 5 * * 1'
   workflow_dispatch:
   workflow_call:
 

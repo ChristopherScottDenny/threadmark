@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Validates PR head/base pairing. Inputs: HEAD_REF, BASE_REF, HEAD_REPO, BASE_REPO, PR_BODY (env).
 set -euo pipefail
+: "${HEAD_REF?Set HEAD_REF to the pull request branch}"
 fail=0
-err() { echo "::error::$1"; fail=1; }
+err() {
+  echo "::error::$1"
+  fail=1
+}
 
 kebab='[a-z0-9]+(-[a-z0-9]+)*'
 feature_re="^feature/${kebab}$"

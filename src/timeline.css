@@ -1,85 +1,385 @@
-#root:has(> #plot) { grid-template-rows: auto minmax(0,1fr) auto auto }
-#plot { background: var(--paper); min-width: 0; font-size: 12px }
-#plot button { border: 0; border-radius: 5px; margin: 0; font-size: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 5px 8px }
-#plot button:hover, #plot button[aria-current=true] { background: #5489cf26 }
-#plot button:disabled { opacity: .5; cursor: default }
-#plot p { padding-left: 12px }
-.plot-tools, .plot-row, .plot-label, .plot-bar { display: flex; align-items: center }
-.plot-tools { overflow: auto; padding: 3px 6px; gap: 6px }
-.plot-tools > * { flex-shrink: 0 }
-.plot-edge { height: 7px; cursor: ns-resize; touch-action: none; user-select: none; background: linear-gradient(#8885, #8885) center / 100% 1px no-repeat }
-.plot-edge:is(:hover, :focus-visible, :active) { background: #5489cf80 }
-.plot-tools strong { padding-inline: 6px }
-.plot-scroll { overflow: auto; border-top: 1px solid #8883 }
-.plot-sheet { min-width: 100% }
-.plot-row { position: relative; height: 34px; border-bottom: 1px solid #8882 }
-.plot-label, .plot-cell { box-sizing: border-box; flex: none; height: 100%; padding: 0 8px }
-.plot-label { width: var(--label-width); background: var(--paper); position: sticky; left: 0; z-index: 1 }
-.plot-label button:first-child:not([aria-expanded]), .plot-label .thread-title { text-align: left; flex: 1 }
-.plot-label small { flex: 1; padding-left: 8px }
-.plot-cell { width: var(--chapter-width); align-content: center; border-left: 1px solid #8883 }
-.plot-head { position: sticky; top: 0; z-index: 2; background: var(--paper); font-weight: 600 }
-.plot-group { background: #8881 }
-.plot-bar { position: absolute; border: 1px solid; border-radius: 6px; box-sizing: border-box; height: 27px }
-.plot-bar button { flex: 1; cursor: pointer; text-align: left }
-.plot-dialog form, .plot-dialog label { display: grid; gap: 9px }
-.plot-dialog form { width: min(340px, 70vw); gap: 16px }
-.plot-dialog input, .plot-dialog select { min-width: 0; padding: 6px; color: inherit; background: var(--paper); border: 1px solid #8888; border-radius: 5px }
-.plot-dialog input[type=color] { padding: 0 }
-.plot-dialog form > div { text-align: right }
-#plot .plot-dialog button { background: #8882 }
-#plot .plot-dialog button:not([type]) { background: #305d98; color: white }
-.plot-cell[aria-current=true] { background: #5287cc0d }
-.plot-dialog textarea { min-width: 0; padding: 8px; color: inherit; background: var(--paper); border: 1px solid #8888; resize: vertical }
-.plot-zoom { display: flex; align-items: center; border-left: 1px solid #8885; padding-left: 6px }
-.plot-zoom button[aria-pressed=true] { background: #5489cf26 }
-#plot .plot-sheet[data-compact=true] .plot-cell { min-width: 0; padding: 0; font-size: 10px; text-overflow: clip }
-.plot-sheet[data-compact=true] .plot-cell > div { margin-inline: 5% }
-#plot .plot-sheet[data-compact=true] .plot-bar button { padding-inline: 0; min-width: 0; height: 100% }
-.plot-sheet[data-compact=true] .plot-bar { overflow: hidden; border-width: 1px 0; border-radius: 3px }
-#plot button.plot-create { border-left: 1px solid #8883; color: color-mix(in srgb, currentColor 50%, transparent); border-radius: 0 }
-#plot button.plot-create:is(:hover, :focus-visible) { color: inherit; background: #5489cf26 }
-.plot-dialog:has(.thread-beats) { width: min(560px, 80vw) }
-.plot-dialog:has(.thread-beats) form { width: 100%; float: none; margin: 0; grid-template-columns: minmax(0, 1fr) auto }
-.plot-dialog:has(.thread-beats) form > :not(label) { grid-column: 1 / -1 }
-.thread-beats { display: grid; gap: 10px; max-height: 48vh; overflow: auto; padding: 3px }
-.thread-beat { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 135px) auto; gap: 6px; border-top: 1px solid #8884; padding-top: 10px }
-.thread-beat small { grid-column: 1 / -1; opacity: .75 }
-.thread-beat select[aria-label=Chapter] { font-size: 11px; padding: 3px }
-.thread-add { display: flex; gap: 8px }
-
-.plot-dialog:has(.thread-colors) form > label:first-of-type { grid-column: 1 / -1 }
-.thread-colors { display: flex; align-items: center; flex-wrap: wrap; gap: 9px }
-#plot .thread-colors button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #8886 }
-#plot .thread-colors button:is([aria-pressed=true], :focus-visible) { outline: 2px solid currentColor; outline-offset: 2px }
-#plot .thread-colors label { display: flex; align-items: center; gap: 5px; margin-left: auto }
-.thread-colors input { width: 36px; height: 26px }
-.mention-heading { background: #8881 }
-#plot .plot-row > button.plot-label { font-weight: 600; padding-left: 14px; background: var(--paper) }
-#plot .plot-row > button.plot-label:hover { text-decoration: underline }
-#plot .heat-controls button[aria-pressed=true] { background: #348aca35; font-weight: 600 }
-.heat-controls input[type=range] { width: 110px; margin: 0; cursor: pointer }
-.heat-controls, .mention-key, .mention-key label, .heat-key { display: flex; align-items: center; gap: 5px }
-.heat-key b { padding: 3px 6px; border-radius: 3px }
-.heat-key b, .mentions[data-heatmap=true] .mention-cell { background: color-mix(in srgb, var(--tone, currentColor) var(--heat), transparent) }
-.mention-key { flex-wrap: wrap; column-gap: 16px; position: sticky; left: 0; width: fit-content; max-width: 90vw; padding: 8px 14px }
-.mention-row .plot-label i { background: var(--tone); width: 9px; height: 9px; border-radius: 50%; flex: none; margin: 0 8px }
-.mention-row .plot-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.mention-row .plot-label small { text-align: right }
-.mention-cell { display: flex; gap: 8px; align-items: center; justify-content: center; overflow: hidden; background: color-mix(in srgb, var(--tone) 12%, transparent); container-type: inline-size }
-.mention-cell span { display: flex; align-items: center; gap: 3px; font-size: 16px; color: color-mix(in srgb, var(--tone) 65%, currentColor) }
-.mention-cell b { font-size: 11px; font-weight: 600 }
-@container (width < 65px) {
-  .mention-cell b { display: none }
-  .mention-cell span { font-size: 11px }
+#root:has(> #plot) {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+#plot {
+  background: var(--paper);
+  min-width: 0;
+  font-size: 12px;
+}
+#plot button {
+  border: 0;
+  border-radius: 5px;
+  margin: 0;
+  font-size: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 5px 8px;
+}
+#plot button:hover,
+#plot button[aria-current='true'] {
+  background: #5489cf26;
+}
+#plot button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#plot p {
+  padding-left: 12px;
+}
+.plot-tools,
+.plot-row,
+.plot-label,
+.plot-bar {
+  display: flex;
+  align-items: center;
+}
+.plot-tools {
+  overflow: auto;
+  padding: 3px 6px;
+  gap: 6px;
+}
+.plot-tools > * {
+  flex-shrink: 0;
+}
+.plot-edge {
+  height: 7px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(#8885, #8885) center / 100% 1px no-repeat;
+}
+.plot-edge:is(:hover, :focus-visible, :active) {
+  background: #5489cf80;
+}
+.plot-tools strong {
+  padding-inline: 6px;
+}
+.plot-scroll {
+  overflow: auto;
+  border-top: 1px solid #8883;
+}
+.plot-sheet {
+  min-width: 100%;
+}
+.plot-row {
+  position: relative;
+  height: 34px;
+  border-bottom: 1px solid #8882;
+}
+.plot-label,
+.plot-cell {
+  box-sizing: border-box;
+  flex: none;
+  height: 100%;
+  padding: 0 8px;
+}
+.plot-label {
+  width: var(--label-width);
+  background: var(--paper);
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.plot-label button:first-child:not([aria-expanded]),
+.plot-label .thread-title {
+  text-align: left;
+  flex: 1;
+}
+.plot-label small {
+  flex: 1;
+  padding-left: 8px;
+}
+.plot-cell {
+  width: var(--chapter-width);
+  align-content: center;
+  border-left: 1px solid #8883;
+}
+.plot-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+  font-weight: 600;
+}
+.plot-group {
+  background: #8881;
+}
+.plot-bar {
+  position: absolute;
+  border: 1px solid;
+  border-radius: 6px;
+  box-sizing: border-box;
+  height: 27px;
+}
+.plot-bar button {
+  flex: 1;
+  cursor: pointer;
+  text-align: left;
+}
+.plot-dialog form,
+.plot-dialog label {
+  display: grid;
+  gap: 9px;
+}
+.plot-dialog form {
+  width: min(340px, 70vw);
+  gap: 16px;
+}
+.plot-dialog input,
+.plot-dialog select {
+  min-width: 0;
+  padding: 6px;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid #8888;
+  border-radius: 5px;
+}
+.plot-dialog input[type='color'] {
+  padding: 0;
+}
+.plot-dialog form > div {
+  text-align: right;
+}
+#plot .plot-dialog button {
+  background: #8882;
+}
+#plot .plot-dialog button:not([type]) {
+  background: #305d98;
+  color: white;
+}
+.plot-cell[aria-current='true'] {
+  background: #5287cc0d;
+}
+.plot-dialog textarea {
+  min-width: 0;
+  padding: 8px;
+  color: inherit;
+  background: var(--paper);
+  border: 1px solid #8888;
+  resize: vertical;
+}
+.plot-zoom {
+  display: flex;
+  align-items: center;
+  border-left: 1px solid #8885;
+  padding-left: 6px;
+}
+.plot-zoom button[aria-pressed='true'] {
+  background: #5489cf26;
+}
+#plot .plot-sheet[data-compact='true'] .plot-cell {
+  min-width: 0;
+  padding: 0;
+  font-size: 10px;
+  text-overflow: clip;
+}
+.plot-sheet[data-compact='true'] .plot-cell > div {
+  margin-inline: 5%;
+}
+#plot .plot-sheet[data-compact='true'] .plot-bar button {
+  padding-inline: 0;
+  min-width: 0;
+  height: 100%;
+}
+.plot-sheet[data-compact='true'] .plot-bar {
+  overflow: hidden;
+  border-width: 1px 0;
+  border-radius: 3px;
+}
+#plot button.plot-create {
+  border-left: 1px solid #8883;
+  color: color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 0;
+}
+#plot button.plot-create:is(:hover, :focus-visible) {
+  color: inherit;
+  background: #5489cf26;
+}
+.plot-dialog:has(.thread-beats) {
+  width: min(560px, 80vw);
+}
+.plot-dialog:has(.thread-beats) form {
+  width: 100%;
+  float: none;
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.plot-dialog:has(.thread-beats) form > :not(label) {
+  grid-column: 1 / -1;
+}
+.thread-beats {
+  display: grid;
+  gap: 10px;
+  max-height: 48vh;
+  overflow: auto;
+  padding: 3px;
+}
+.thread-beat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 135px) auto;
+  gap: 6px;
+  border-top: 1px solid #8884;
+  padding-top: 10px;
+}
+.thread-beat small {
+  grid-column: 1 / -1;
+  opacity: 0.75;
+}
+.thread-beat select[aria-label='Chapter'] {
+  font-size: 11px;
+  padding: 3px;
+}
+.thread-add {
+  display: flex;
+  gap: 8px;
 }
 
-.plot-dialog .marker-settings label { grid-template-columns: 1fr 1fr; align-items: center }
-.marker-settings > div { display: flex; gap: 6px }
-.marker-settings button:first-child { margin-right: auto }
-.plot-bar b { font-size: 14px; font-weight: normal }
+.plot-dialog:has(.thread-colors) form > label:first-of-type {
+  grid-column: 1 / -1;
+}
+.thread-colors {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+#plot .thread-colors button {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #8886;
+}
+#plot .thread-colors button:is([aria-pressed='true'], :focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+#plot .thread-colors label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+.thread-colors input {
+  width: 36px;
+  height: 26px;
+}
+.mention-heading {
+  background: #8881;
+}
+#plot .plot-row > button.plot-label {
+  font-weight: 600;
+  padding-left: 14px;
+  background: var(--paper);
+}
+#plot .plot-row > button.plot-label:hover {
+  text-decoration: underline;
+}
+#plot .heat-controls button[aria-pressed='true'] {
+  background: #348aca35;
+  font-weight: 600;
+}
+.heat-controls input[type='range'] {
+  width: 110px;
+  margin: 0;
+  cursor: pointer;
+}
+.heat-controls,
+.mention-key,
+.mention-key label,
+.heat-key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.heat-key b {
+  padding: 3px 6px;
+  border-radius: 3px;
+}
+.heat-key b,
+.mentions[data-heatmap='true'] .mention-cell {
+  background: color-mix(in srgb, var(--tone, currentColor) var(--heat), transparent);
+}
+.mention-key {
+  flex-wrap: wrap;
+  column-gap: 16px;
+  position: sticky;
+  left: 0;
+  width: fit-content;
+  max-width: 90vw;
+  padding: 8px 14px;
+}
+.mention-row .plot-label i {
+  background: var(--tone);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  margin: 0 8px;
+}
+.mention-row .plot-label span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-row .plot-label small {
+  text-align: right;
+}
+.mention-cell {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  container-type: inline-size;
+}
+.mention-cell span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 16px;
+  color: color-mix(in srgb, var(--tone) 65%, currentColor);
+}
+.mention-cell b {
+  font-size: 11px;
+  font-weight: 600;
+}
+@container (width < 65px) {
+  .mention-cell b {
+    display: none;
+  }
+  .mention-cell span {
+    font-size: 11px;
+  }
+}
 
-body.detached-timeline #root { grid-template-rows: minmax(0, 1fr) }
-.detached-timeline #plot { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0 }
+.plot-dialog .marker-settings label {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+}
+.marker-settings > div {
+  display: flex;
+  gap: 6px;
+}
+.marker-settings button:first-child {
+  margin-right: auto;
+}
+.plot-bar b {
+  font-size: 14px;
+  font-weight: normal;
+}
 
-.thread-beat-label { text-align: left; min-width: 0 }
+body.detached-timeline #root {
+  grid-template-rows: minmax(0, 1fr);
+}
+.detached-timeline #plot {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.thread-beat-label {
+  text-align: left;
+  min-width: 0;
+}

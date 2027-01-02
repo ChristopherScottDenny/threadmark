@@ -8,7 +8,6 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-
 MODE = sys.argv.pop(1)
 
 
@@ -23,8 +22,10 @@ class RenderDocx(unittest.TestCase):
                     "soffice",
                     f"-env:UserInstallation={(root / 'profile').as_uri()}",
                     "--headless",
-                    "--convert-to", "pdf",
-                    "--outdir", str(root),
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    str(root),
                     str(source),
                 ],
                 check=True,
@@ -44,14 +45,18 @@ class RenderDocx(unittest.TestCase):
             second = second.replace("A & B / Last Ferry / 2", "").strip()
             self.assertTrue(first.startswith("Fog & <static> Arrival"), first)
             self.assertIn("Last sailing — midnight", first)
-            self.assertRegex(first, r"3\.\s*Duck under the chain\.\s+4\.\s*Flash your torch\.\s+•\s*Twice for home")
+            self.assertRegex(
+                first, r"3\.\s*Duck under the chain\.\s+4\.\s*Flash your torch\.\s+•\s*Twice for home"
+            )
             self.assertIn("* * *" if cover else "#", first)
             self.assertIn("a < b & c", first)
             self.assertIn("Éva folded the tide chart.", first)
             self.assertIn("¿Dónde está el faro?", first)
             self.assertIn("Follow the gulls, said Mara.", first)
             self.assertIn("a lamp blinked twice.", first)
-            self.assertTrue(second.startswith("The Return Mara waved from the quay. “Bienvenue à bord !”"), second)
+            self.assertTrue(
+                second.startswith("The Return Mara waved from the quay. “Bienvenue à bord !”"), second
+            )
             self.assertIn("Nolan dialed Adrian again.", second)
             self.assertNotIn("private", first)
             links = [

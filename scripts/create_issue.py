@@ -8,6 +8,7 @@ From the repository root, with GitHub CLI authenticated:
 Remove --dry-run to create. Project writes require gh auth refresh -s project.
 Existing issue mode changes only project membership and the specified status.
 """
+
 import argparse
 import json
 import subprocess
@@ -19,8 +20,13 @@ def gh(*args, payload=None):
     cmd = ["gh", *args]
     if payload is not None:
         cmd.extend(["--input", "-"])
-    result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, check=True,
-                            input=json.dumps(payload) if payload is not None else None)
+    result = subprocess.run(
+        cmd,
+        text=True,
+        stdout=subprocess.PIPE,
+        check=True,
+        input=json.dumps(payload) if payload is not None else None,
+    )
     return json.loads(result.stdout or "null")
 
 
@@ -32,7 +38,9 @@ def find(rows, key, value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("-t", "--title")
     mode.add_argument("-i", "--issue", type=int, nargs="+", action="extend", help="Existing issue numbers")
@@ -47,7 +55,9 @@ def main():
     parser.add_argument("--no-project", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="Validate against GitHub without writing")
     args = parser.parse_args()
-    if args.issue and any(v is not None for v in (args.body, args.body_file, args.labels, args.type, args.milestone)):
+    if args.issue and any(
+        v is not None for v in (args.body, args.body_file, args.labels, args.type, args.milestone)
+    ):
         parser.error("Existing issues support project and status updates only")
     if args.no_project and (args.issue or args.status or args.project):
         parser.error("--no-project requires creation mode without project options")
@@ -81,8 +91,13 @@ def main():
             find(available, "name", label)
         milestone = args.milestone or defaults.get("PR_DEFAULT_MILESTONE", "v0.2: Tauri Editor Shell")
         target = find(gh("api", f"{api}/milestones?per_page=100"), "title", milestone)
-        payload = dict(title=args.title, body=text, labels=labels, type=args.type or "Feature",
-                       milestone=target["number"])
+        payload = {
+            "title": args.title,
+            "body": text,
+            "labels": labels,
+            "type": args.type or "Feature",
+            "milestone": target["number"],
+        }
         print(repo, milestone, json.dumps(payload, ensure_ascii=False))
 
     if not args.no_project:
@@ -108,12 +123,27 @@ def main():
         try:
             item = gh("project", "item-add", *flags, "--url", url)
             if status:
-                gh("project", "item-edit", "--id", item["id"], "--project-id", project["id"],
-                   "--field-id", field["id"], "--single-select-option-id", option["id"], "--format", "json")
+                gh(
+                    "project",
+                    "item-edit",
+                    "--id",
+                    item["id"],
+                    "--project-id",
+                    project["id"],
+                    "--field-id",
+                    field["id"],
+                    "--single-select-option-id",
+                    option["id"],
+                    "--format",
+                    "json",
+                )
             print(f"Updated {url}", flush=True)
         except subprocess.CalledProcessError:
-            print(f"Project update failed for {url}. Check gh auth refresh -s project. "
-                  f"Retry with --issue {url.rsplit('/', 1)[1]} and the same project/status.", file=sys.stderr)
+            print(
+                f"Project update failed for {url}. Check gh auth refresh -s project. "
+                f"Retry with --issue {url.rsplit('/', 1)[1]} and the same project/status.",
+                file=sys.stderr,
+            )
             raise
 
 

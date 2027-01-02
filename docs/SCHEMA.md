@@ -4,6 +4,7 @@ description: Reference for Threadmark vault layout, Markdown frontmatter, and lo
 ---
 
 ## 1. Vault Directory Layout (Git-Tracked)
+
 ```text
 my-novel/
 ├── book.yaml                  # Optional manuscript metadata & goals
@@ -41,6 +42,7 @@ These settings stay on the current device.
 ## 2. Markdown YAML Frontmatter Schemas
 
 ### Chapter (`Chapters/*.md`)
+
 ```markdown
 ---
 id: chapter-001

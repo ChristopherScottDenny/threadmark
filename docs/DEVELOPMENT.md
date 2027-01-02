@@ -64,9 +64,42 @@ pnpm exec playwright install chromium
 pnpm test:ui
 ```
 
+### Repository quality checks
+
+Use Node.js 24 or later, pnpm, the desktop build prerequisites, and a Rust
+toolchain with rustfmt and Clippy. Install the additional command-line tools on
+macOS with `brew install ruff shellcheck shfmt actionlint yamllint`. On Linux,
+install ShellCheck from your package manager, Ruff and yamllint in a Python
+virtual environment, and shfmt and actionlint using the Go commands in
+`.github/workflows/ci.yml`. CI pins Ruff 0.17.8, yamllint 1.38.0, shfmt 3.15.0
+and actionlint 1.7.12.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm quality
+pnpm quality:fix
+```
+
+Run `pnpm quality` again after applying fixes. Review the diff, particularly
+Markdown and CSS changes. Some diagnostics require manual edits. The PR
+checklist also runs tests, coverage, audits and release builds.
+
+- Both Rust workspaces run rustfmt and Clippy with warnings and missing docs
+  treated as errors. Run just the desktop checks with `pnpm quality desktop`.
+- `pnpm quality portable` runs the non-Rust checks used in Linux CI. These
+  include JavaScript and TypeScript, Astro components, Stylelint, Ruff,
+  ShellCheck, shfmt, actionlint, yamllint, Taplo and markdownlint.
+- Prettier covers frontend code, scripts, HTML, JSON and YAML. JSON validation
+  checks the Tauri configuration against the CLI schema, desktop commands
+  against the menu contract, and guide groups against the navigation format.
+- Checks target maintained sources. Generated files, lockfiles, vendor patches,
+  license text, manuscript examples, templates and data fixtures stay untouched.
+  Markdown permits inline HTML, long lines, screenshot captions and literal
+  spaces in editor shortcuts. CSS selector order follows the application cascade.
+
 ### TypeScript checks
 
-CI and the PR checklist run the same three frontend checks. Run `pnpm lint:fix`
+CI and the PR checklist include the same frontend checks. Run `pnpm lint:fix`
 to apply safe Oxlint fixes, then `pnpm format` to apply Prettier. Review any
 remaining diagnostics. Warnings fail the lint check.
 

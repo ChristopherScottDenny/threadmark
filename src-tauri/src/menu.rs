@@ -3,6 +3,7 @@ use tauri::{
     AppHandle, Emitter, Wry,
 };
 
+/// Build the native menus from the shared desktop command definitions.
 pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let menu = Menu::default(app)?;
     // Tauri omits File on Linux and View outside macOS.
@@ -87,6 +88,7 @@ struct Command {
     scope: Option<String>,
 }
 
+/// Enable only the writer actions available in the active editor context.
 #[tauri::command]
 pub fn enable_commands<R: tauri::Runtime>(
     app: AppHandle<R>,
@@ -111,6 +113,7 @@ pub fn enable_commands<R: tauri::Runtime>(
     Ok(())
 }
 
+/// Forward native writer menu selections to the frontend.
 pub fn handle(app: &AppHandle, event: tauri::menu::MenuEvent) {
     if let Some(action) = event.id().as_ref().strip_prefix("writer-") {
         if let Err(error) = app.emit("writer-action", action) {

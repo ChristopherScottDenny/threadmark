@@ -1,3 +1,5 @@
+//! Prepare build metadata and Tauri resources.
+
 use std::time::{SystemTime, UNIX_EPOCH};
 
 fn main() {

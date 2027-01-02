@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
-const read = path => readFileSync(path, 'utf8')
+const read = (path) => readFileSync(path, 'utf8')
 const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1']))
-const version = metadata.packages.find(pkg => pkg.name === 'threadmark-core').version
+const version = metadata.packages.find((pkg) => pkg.name === 'threadmark-core').version
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('Expected a numeric X.Y.Z workspace version')
-if (metadata.packages.find(pkg => pkg.name === 'threadmark-cli').version !== version) {
+if (metadata.packages.find((pkg) => pkg.name === 'threadmark-cli').version !== version) {
   throw Error('The CLI must inherit the workspace version')
 }
 const [arg] = process.argv.slice(2)

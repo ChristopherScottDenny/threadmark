@@ -11,7 +11,9 @@ const targets = {
   'aarch64-unknown-linux-gnu': ['linux-arm64', 'libonnxruntime.so'],
 }
 
-export function prepareRuntime(target = execFileSync('rustc', ['-vV'], {encoding:'utf8'}).match(/host: (\S+)/)[1]) {
+export function prepareRuntime(
+  target = execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(/host: (\S+)/)[1],
+) {
   const platform = targets[target]
   if (!platform) throw new Error('No packaged ONNX Runtime for ' + target)
   const [rid, name] = platform
@@ -20,17 +22,32 @@ export function prepareRuntime(target = execFileSync('rustc', ['-vV'], {encoding
   const archive = dir + '/onnxruntime-1.20.1.zip'
   const source = existsSync(archive) ? archive : archive + '.partial'
   if (source !== archive) {
-    execFileSync('curl', ['--fail', '--location', '--retry', '2',
-      'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.20.1/microsoft.ml.onnxruntime.1.20.1.nupkg',
-      '-o', source], { stdio: 'inherit' })
+    execFileSync(
+      'curl',
+      [
+        '--fail',
+        '--location',
+        '--retry',
+        '2',
+        'https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.20.1/microsoft.ml.onnxruntime.1.20.1.nupkg',
+        '-o',
+        source,
+      ],
+      { stdio: 'inherit' },
+    )
   }
   const data = readFileSync(source)
-  if (createHash('sha256').update(data).digest('hex') !== '9c32108e9a1c78b090a95c2a219f244dd5f067d4caf68fb0f967103f3f20839c') {
+  if (
+    createHash('sha256').update(data).digest('hex') !==
+    '9c32108e9a1c78b090a95c2a219f244dd5f067d4caf68fb0f967103f3f20839c'
+  ) {
     throw new Error('Invalid ONNX Runtime package checksum. Remove ' + archive + ' and retry.')
   }
   if (source !== archive) renameSync(source, archive)
   const library = 'runtimes/' + rid + '/native/' + name
-  const entries = unzipSync(data, { filter: entry => [library, 'LICENSE', 'ThirdPartyNotices.txt'].includes(entry.name) })
+  const entries = unzipSync(data, {
+    filter: (entry) => [library, 'LICENSE', 'ThirdPartyNotices.txt'].includes(entry.name),
+  })
   writeFileSync(dir + '/' + name, entries[library], { mode: 0o755 })
   const resources = {}
   for (const file of ['LICENSE', 'ThirdPartyNotices.txt', 'THIRD_PARTY_NOTICES.md']) {
@@ -46,6 +63,9 @@ export function prepareRuntime(target = execFileSync('rustc', ['-vV'], {encoding
 }
 
 if (process.argv.includes('--prepare-runtime')) {
-  try { prepareRuntime() }
-  catch (error) { console.warn('Desktop dev will use dictionary extraction if ONNX Runtime is missing.', error.message) }
+  try {
+    prepareRuntime()
+  } catch (error) {
+    console.warn('Desktop dev will use dictionary extraction if ONNX Runtime is missing.', error.message)
+  }
 }

@@ -1,12 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { defineConfig } from 'astro/config';
-import starlight from '@astrojs/starlight';
+import { existsSync, readFileSync } from 'node:fs'
+import { defineConfig } from 'astro/config'
+import starlight from '@astrojs/starlight'
 
-const manifest = (process.env.DOCS_SOURCE ?? '../docs') + '/guides.json';
-const groups = existsSync(manifest) ? JSON.parse(readFileSync(manifest, 'utf8')) : [
-  { label: 'Guides', items: ['guides/install', 'writing', 'cli', 'uninstall'] },
-  { label: 'Reference', items: ['schema'] },
-];
+const manifest = (process.env.DOCS_SOURCE ?? '../docs') + '/guides.json'
+const groups = existsSync(manifest)
+  ? JSON.parse(readFileSync(manifest, 'utf8'))
+  : [
+      { label: 'Guides', items: ['guides/install', 'writing', 'cli', 'uninstall'] },
+      { label: 'Reference', items: ['schema'] },
+    ]
 
 export default defineConfig({
   site: 'https://christopherscottdenny.github.io',
@@ -30,10 +32,7 @@ export default defineConfig({
           href: 'https://github.com/ChristopherScottDenny/threadmark',
         },
       ],
-      sidebar: [
-        { label: 'Home', link: '/' },
-        ...groups,
-      ],
+      sidebar: [{ label: 'Home', link: '/' }, ...groups],
     }),
   ],
-});
+})

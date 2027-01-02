@@ -1,3 +1,5 @@
+//! Verify native macOS menu commands and their delivery to the editor.
+
 #[cfg(target_os = "macos")]
 use threadmark_desktop::menu;
 
