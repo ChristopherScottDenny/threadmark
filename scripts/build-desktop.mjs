@@ -11,10 +11,13 @@ const args = process.argv.slice(2)
 if (!args.includes('--no-bundle')) {
   // Refresh the packaged build timestamp even with a warm Cargo cache.
   process.env.THREADMARK_PACKAGE_TIME = String(Math.floor(Date.now() / 1000))
-  const target = args.includes('--target') ? args[args.indexOf('--target') + 1]
+  const target = args.includes('--target')
+    ? args[args.indexOf('--target') + 1]
     : execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(/host: (\S+)/)[1]
   const config = prepareRuntime(target)
-  execFileSync(process.execPath, ['scripts/notices.mjs', 'desktop', target, 'src-tauri/runtime'], { stdio: 'inherit' })
+  execFileSync(process.execPath, ['scripts/notices.mjs', 'desktop', target, 'src-tauri/runtime'], {
+    stdio: 'inherit',
+  })
   copyFileSync('LICENSE', 'src-tauri/runtime/Threadmark-LICENSE.txt')
   // Keep Microsoft's runtime/LICENSE separate from the application's AGPL.
   Object.assign(config.bundle.resources, {

@@ -94,7 +94,6 @@ description: Find a guide for each step from your first chapter to export.
 
 <span id="chapter-health"></span>**[Chapter Health](guides/health.md)**
 
-
 **[Revision history](guides/history.md)**
 
 - <span id="check-history-and-progress"></span>[Check history and progress](guides/history.md#check-history-and-progress)
@@ -112,7 +111,6 @@ description: Find a guide for each step from your first chapter to export.
 ## Publishing
 
 <span id="export-a-manuscript"></span>**[Export a manuscript](guides/export.md)**
-
 
 **[Export to Word](guides/word.md)**
 

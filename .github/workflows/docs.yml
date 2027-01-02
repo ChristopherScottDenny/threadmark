@@ -5,13 +5,13 @@ on:
     branches: [main, develop]
     tags: ['v*.*.*']
     paths:
-      - ".github/workflows/docs.yml"
-      - "docs/**"
-      - "website/**"
-      - "scripts/frontend-notices.mjs"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - '.github/workflows/docs.yml'
+      - 'docs/**'
+      - 'website/**'
+      - 'scripts/frontend-notices.mjs'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
   workflow_dispatch:
 
 permissions:

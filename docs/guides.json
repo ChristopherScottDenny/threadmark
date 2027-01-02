@@ -2,54 +2,27 @@
   {
     "label": "Getting started",
     "collapsed": false,
-    "items": [
-      "guides/install",
-      "guides/project",
-      "guides/example",
-      "guides/workflow"
-    ]
+    "items": ["guides/install", "guides/project", "guides/example", "guides/workflow"]
   },
   {
     "label": "Writing",
     "collapsed": true,
-    "items": [
-      "guides/editor",
-      "guides/chapters",
-      "guides/commands",
-      "guides/search",
-      "guides/goals"
-    ]
+    "items": ["guides/editor", "guides/chapters", "guides/commands", "guides/search", "guides/goals"]
   },
   {
     "label": "Story planning",
     "collapsed": true,
-    "items": [
-      "guides/bible",
-      "guides/characters",
-      "guides/links",
-      "guides/beats",
-      "guides/timeline"
-    ]
+    "items": ["guides/bible", "guides/characters", "guides/links", "guides/beats", "guides/timeline"]
   },
   {
     "label": "Revision",
     "collapsed": true,
-    "items": [
-      "guides/health",
-      "guides/history",
-      "guides/compare",
-      "guides/recovery"
-    ]
+    "items": ["guides/health", "guides/history", "guides/compare", "guides/recovery"]
   },
   {
     "label": "Publishing",
     "collapsed": true,
-    "items": [
-      "guides/export",
-      "guides/word",
-      "guides/pdf",
-      "guides/epub"
-    ]
+    "items": ["guides/export", "guides/word", "guides/pdf", "guides/epub"]
   },
   {
     "label": "Settings",

@@ -5,7 +5,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import create_pr
 
-
 REPO_DIR = Path(__file__).resolve().parents[1]
 TEMPLATE = (REPO_DIR / ".github/pull_request_template.md").read_text(encoding="utf-8")
 
@@ -26,9 +25,7 @@ class CreatePRTests(unittest.TestCase):
     def test_draft_flag_defaults_to_configuration(self):
         parser = create_pr.build_parser()
         self.assertIsNone(parser.parse_args(["--title", "Example"]).draft)
-        self.assertFalse(
-            parser.parse_args(["--title", "Example", "--no-draft"]).draft
-        )
+        self.assertFalse(parser.parse_args(["--title", "Example", "--no-draft"]).draft)
 
     def test_renders_template_without_dropping_comments_or_checklist(self):
         body = create_pr.render_template(

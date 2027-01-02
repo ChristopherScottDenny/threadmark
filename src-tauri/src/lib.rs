@@ -1,3 +1,5 @@
+//! Desktop window setup and IPC commands for Threadmark.
+
 mod about;
 mod analysis;
 mod database;
@@ -828,6 +830,7 @@ fn select_vault(
     Ok(Some(vault))
 }
 
+/// Native application menu and editor command routing.
 pub mod menu;
 
 fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
@@ -898,6 +901,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
         ])
 }
 
+/// Configure desktop state, IPC handlers and window events before launching Tauri.
 pub fn desktop_builder() -> tauri::Builder<tauri::Wry> {
     let builder = tauri::Builder::default()
         .on_window_event(|window, event| {

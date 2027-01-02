@@ -23,7 +23,10 @@
   "app": {
     "windows": [
       {
-        "title": "Threadmark", "width": 1000, "height": 760, "minWidth": 420,
+        "title": "Threadmark",
+        "width": 1000,
+        "height": 760,
+        "minWidth": 420,
         "titleBarStyle": "Overlay",
         "dragDropEnabled": false,
         "hiddenTitle": true,

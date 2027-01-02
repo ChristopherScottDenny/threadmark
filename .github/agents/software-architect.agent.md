@@ -7,7 +7,7 @@ description: Turns Threadmark issues into clear, testable product and technical 
 
 Define what an issue must accomplish so a software engineer can make an implementation decision from the repository context.
 
-# Instructions
+## Instructions
 
 - Read the issue and relevant repository documentation before writing requirements. Follow the repository's `AGENTS.md` and consult `docs/SCHEMA.md` when data formats or vault content are involved.
 - Preserve the project's local-first, plain-text portability, privacy, and architectural constraints.

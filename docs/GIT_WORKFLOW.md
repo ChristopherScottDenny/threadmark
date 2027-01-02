@@ -69,6 +69,7 @@ The build rejects partial credential sets. Repository secrets are supplied only 
     --docs-status updated \
     --dry-run
   ```
+
 - Delete short-lived branches after merge when repository permissions allow.
 
 ## Branch protection

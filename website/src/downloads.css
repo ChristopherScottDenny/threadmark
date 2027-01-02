@@ -12,12 +12,13 @@
 }
 
 .sl-markdown-content a.download-button::before {
-  content: "";
+  content: '';
   flex: none;
   width: 1.2em;
   height: 1.2em;
   background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 
 .sl-markdown-content a.download-button:hover {
@@ -31,7 +32,7 @@
 }
 
 /* Match the studio's Nord themes, with darker Frost links on Snow Storm. */
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   --sl-color-bg: #2e3440;
   --sl-color-bg-nav: #3b4252;
   --sl-color-bg-inline-code: #434c5e;
@@ -46,7 +47,7 @@
   --studio-plum: #b48ead;
   --studio-coral: #d08770;
 }
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   --sl-color-bg: #eceff4;
   --sl-color-bg-nav: #e5e9f0;
   --sl-color-bg-inline-code: #d8dee9;
@@ -62,7 +63,8 @@
   --studio-coral: #bf616a;
 }
 .content-panel:has(.studio) {
-  background: radial-gradient(ellipse at 85% 10%, #b48ead24, transparent 45rem),
+  background:
+    radial-gradient(ellipse at 85% 10%, #b48ead24, transparent 45rem),
     radial-gradient(ellipse at 60% 12%, #88c0d029, transparent 42rem);
 }
 main:has(.studio) .sl-markdown-content {
@@ -71,21 +73,29 @@ main:has(.studio) .sl-markdown-content {
   padding-block: 1rem;
 }
 main:has(.studio) .sl-markdown-content h2 {
-  font: 500 clamp(2rem, 4vw, 2.75rem)/1.2 Georgia, serif;
-  letter-spacing: -.03em;
+  font:
+    500 clamp(2rem, 4vw, 2.75rem)/1.2 Georgia,
+    serif;
+  letter-spacing: -0.03em;
 }
 main:has(.studio) .sl-markdown-content h2::before {
-  content: "";
+  content: '';
   display: block;
   width: 2.5rem;
-  height: .2rem;
-  margin-bottom: .65rem;
+  height: 0.2rem;
+  margin-bottom: 0.65rem;
   border-radius: 1rem;
   background: var(--studio-coral);
 }
-main:has(.studio) #what-you-can-do::before { background: var(--studio-plum); }
-main:has(.studio) #support-threadmark::before { background: var(--studio-marker); }
-main:has(.studio) .sl-markdown-content table { width: 100%; }
+main:has(.studio) #what-you-can-do::before {
+  background: var(--studio-plum);
+}
+main:has(.studio) #support-threadmark::before {
+  background: var(--studio-marker);
+}
+main:has(.studio) .sl-markdown-content table {
+  width: 100%;
+}
 main:has(.studio) .sl-markdown-content ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
@@ -94,18 +104,18 @@ main:has(.studio) .sl-markdown-content ul {
   list-style: none;
 }
 main:has(.studio) .sl-markdown-content ul li {
-  padding-block: .9rem;
+  padding-block: 0.9rem;
   margin: 0;
   border-bottom: 1px solid var(--sl-color-hairline);
 }
 /* Display Retina captures at their original logical size. */
-main .sl-markdown-content ol img[src*="macos-"] {
+main .sl-markdown-content ol img[src*='macos-'] {
   width: min(100%, 270px);
   height: auto;
 }
-main .sl-markdown-content ol img[src*="macos-security"] {
+main .sl-markdown-content ol img[src*='macos-security'] {
   width: min(100%, 478px);
-  border-radius: .65rem;
+  border-radius: 0.65rem;
 }
 
 .sl-markdown-content .download-options {

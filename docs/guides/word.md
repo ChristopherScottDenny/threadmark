@@ -7,7 +7,7 @@ Type `/export` on a blank line and choose **Word document (.docx)**. Select your
 ## Word layouts
 
 | Preset | Body font | Line spacing | Margins | First-line indent | Scene break |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Standard Manuscript (default) | Times New Roman, 12 pt | Double | 1 inch | ½ inch | `#` |
 | Reading Copy | Georgia, 11 pt | 1.5 | ¾ inch | ¼ inch | `* * *` |
 
