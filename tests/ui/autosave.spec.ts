@@ -14,16 +14,26 @@ test.beforeEach(async ({ page }) => {
     const listeners = new Map<string, number>()
     let id = 0
     const file = (body: string) => ({
-      path: 'Chapters/a.md', frontmatter: '', navigation: { title: 'Arrival', id: null, position: null },
-      words: body.trim().split(/\s+/).length, body,
+      path: 'Chapters/a.md',
+      frontmatter: '',
+      navigation: { title: 'Arrival', id: null, position: null },
+      words: body.trim().split(/\s+/).length,
+      body,
     })
     Object.assign(window, {
       saves,
       properties,
       destroyed,
-      failSave() { failNextSave = true },
-      holdSave() { pauseSave = true },
-      finishSave() { pauseSave = false; releaseSave?.() },
+      failSave() {
+        failNextSave = true
+      },
+      holdSave() {
+        pauseSave = true
+      },
+      finishSave() {
+        pauseSave = false
+        releaseSave?.()
+      },
       requestClose() {
         const handler = listeners.get('tauri://close-requested')
         if (handler !== undefined) callbacks.get(handler)?.({ event: 'tauri://close-requested', id: 1 })
@@ -40,15 +50,24 @@ test.beforeEach(async ({ page }) => {
           callbacks.set(++id, callback)
           return id
         },
-        async invoke(command: string, args: { index: number, event: string, handler: number, body: string, frontmatter: string }) {
+        async invoke(
+          command: string,
+          args: { index: number; event: string; handler: number; body: string; frontmatter: string },
+        ) {
           if (command === 'plugin:event|listen') {
             listeners.set(args.event, args.handler)
             return args.handler
           }
           if (command === 'restore_vault') return null
-          if (command === 'open_vault') return { name: 'Novel', files: [
-            file(disk), { ...file('Second'), path: 'Chapters/b.md', navigation: { title: 'Second' } },
-          ], wpm: 240 }
+          if (command === 'open_vault')
+            return {
+              name: 'Novel',
+              files: [
+                file(disk),
+                { ...file('Second'), path: 'Chapters/b.md', navigation: { title: 'Second' } },
+              ],
+              wpm: 240,
+            }
           if (command === 'editor_index') {
             Object.assign(window, { indexedSaves: saves.length })
             return { entities: [], skipped: [] }
@@ -60,7 +79,10 @@ test.beforeEach(async ({ page }) => {
             return file(disk)
           }
           if (command === 'save_file') {
-            if (pauseSave) await new Promise<void>(resolve => { releaseSave = resolve })
+            if (pauseSave)
+              await new Promise<void>((resolve) => {
+                releaseSave = resolve
+              })
             if (failNextSave) {
               failNextSave = false
               throw 'Disk full'
@@ -126,10 +148,10 @@ test('a watcher event for an unchanged saved file is not a conflict', async ({ p
   await expect(page.locator('#file-status')).toHaveText('Saved')
   const saved = await page.evaluate(() => Reflect.get(window, 'saves')[0])
   await page.keyboard.type(' again')
-  await page.locator('#preview .ProseMirror').evaluate(editor => {
+  await page.locator('#preview .ProseMirror').evaluate((editor) => {
     editor.addEventListener('blur', () => editor.setAttribute('data-blurred', 'true'))
   })
-  await page.evaluate(body => Reflect.get(window, 'externalEdit')(body), saved)
+  await page.evaluate((body) => Reflect.get(window, 'externalEdit')(body), saved)
   await page.waitForTimeout(350)
   await expect(page.locator('#preview .ProseMirror')).not.toHaveAttribute('data-blurred', 'true')
   await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
@@ -175,8 +197,10 @@ test('close flushes edits made while the first write was pending', async ({ page
     Reflect.get(window, 'finishSave')()
   })
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'diskAtClose'))).toBe('First and second')
-  expect(await page.evaluate(() => Reflect.get(window, 'saves').map((body: string) => body.trim())))
-    .toEqual(['First', 'First and second'])
+  expect(await page.evaluate(() => Reflect.get(window, 'saves').map((body: string) => body.trim()))).toEqual([
+    'First',
+    'First and second',
+  ])
 })
 
 test('failed close keeps prose editable and manual retry restores autosave', async ({ page }) => {
@@ -194,8 +218,10 @@ test('failed close keeps prose editable and manual retry restores autosave', asy
   await expect(status).toHaveText('Saved')
   await page.keyboard.type(' please')
   await expect.poll(() => page.evaluate(() => Reflect.get(window, 'saves').length)).toBe(2)
-  expect(await page.evaluate(() => Reflect.get(window, 'saves').map((body: string) => body.trim())))
-    .toEqual(['Keep this too', 'Keep this too please'])
+  expect(await page.evaluate(() => Reflect.get(window, 'saves').map((body: string) => body.trim()))).toEqual([
+    'Keep this too',
+    'Keep this too please',
+  ])
   expect(await page.evaluate(() => Reflect.get(window, 'destroyed'))).toEqual([])
 })
 
@@ -207,9 +233,13 @@ test('sentence focus follows the replacement editor after external reload', asyn
   await expect(editor).toHaveText('First. Second.')
   await expect(editor).toBeFocused()
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End')
-  await expect.poll(() => page.evaluate(() =>
-    Array.from(CSS.highlights.get('unfocused') ?? [], range => range.toString()).join('')
-  )).toBe('First. ')
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Array.from(CSS.highlights.get('unfocused') ?? [], (range) => range.toString()).join(''),
+      ),
+    )
+    .toBe('First. ')
   await page.keyboard.press('Escape')
   await expect(page.locator('#writer-header')).toBeVisible()
 })
@@ -239,27 +269,43 @@ test('reloading the other pane keeps the active selection', async ({ page }) => 
   await expect(editor).toBeFocused()
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => page.evaluate(() => window.getSelection()?.anchorOffset)).toBe(1)
-  await editor.evaluate(element => element.addEventListener('blur', () => element.setAttribute('data-blurred', 'true')))
+  await editor.evaluate((element) =>
+    element.addEventListener('blur', () => element.setAttribute('data-blurred', 'true')),
+  )
   await page.evaluate(() => Reflect.get(window, 'externalEdit')('Updated outside'))
-  await expect(page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible')).toHaveText('Updated outside')
+  await expect(page.locator('main[aria-label="Chapters/a.md"] .ProseMirror:visible')).toHaveText(
+    'Updated outside',
+  )
   await expect(editor).toBeFocused()
   await expect(editor).not.toHaveAttribute('data-blurred', 'true')
   await page.keyboard.type('X')
   await expect(editor).toHaveText('SXecond')
 })
 
-test('external reload discards delayed analysis and autosave writes only author edits', async ({page}) => {
+test('external reload discards delayed analysis and autosave writes only author edits', async ({ page }) => {
   await page.evaluate(() => {
     const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
     const original = bridge.invoke
     bridge.invoke = async (command: string, args: { paragraphs: string[] }) => {
       if (command !== 'analyze_paragraphs') return original(command, args)
       if (args.paragraphs[0] === 'Original') {
-        await new Promise(resolve => Reflect.set(window, 'releaseAnalysis', resolve))
+        await new Promise((resolve) => Reflect.set(window, 'releaseAnalysis', resolve))
       }
-      return { gliner: false, warning: null, paragraphs: args.paragraphs.map(text =>
-        [{ name: text, text, known: true, kind: text === 'Original' ? 'place' : 'person',
-          start: 0, end: text.length, confidence: null }]) }
+      return {
+        gliner: false,
+        warning: null,
+        paragraphs: args.paragraphs.map((text) => [
+          {
+            name: text,
+            text,
+            known: true,
+            kind: text === 'Original' ? 'place' : 'person',
+            start: 0,
+            end: text.length,
+            confidence: null,
+          },
+        ]),
+      }
     }
     localStorage.setItem('threadmark.liveAnalysisDelay', '500')
     window.dispatchEvent(new Event('threadmark-ner-changed'))

@@ -4,7 +4,11 @@ import type { Node } from '@milkdown/kit/prose/model'
 
 // Milkdown validates the whole chapter when reusing source. For independent
 // prose blocks, validate only the replacement and preserve the surrounding bytes.
-export function editedProse(state: EditorState, serialize: (node: Node) => string, parse: (text: string) => Node) {
+export function editedProse(
+  state: EditorState,
+  serialize: (node: Node) => string,
+  parse: (text: string) => Node,
+) {
   const source = markdownSourceKey.getState(state)?.current
   const { doc } = state
   if (!source?.blocks || source.detached.length || doc.childCount !== source.doc.childCount) return
@@ -16,8 +20,13 @@ export function editedProse(state: EditorState, serialize: (node: Node) => strin
     const before = source.doc.child(i)
     if (block === before) continue
     // Milkdown assigns heading IDs on the first edit. They never appear in Markdown.
-    if (block.type.name === 'heading' && before.type === block.type &&
-        block.attrs.level === before.attrs.level && block.content.eq(before.content)) continue
+    if (
+      block.type.name === 'heading' &&
+      before.type === block.type &&
+      block.attrs.level === before.attrs.level &&
+      block.content.eq(before.content)
+    )
+      continue
     const place = blocks[i]
     if (!place || !block.sameMarkup(before) || block.type.name !== 'paragraph') return
     const { from, to } = place

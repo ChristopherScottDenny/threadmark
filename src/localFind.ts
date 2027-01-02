@@ -5,19 +5,24 @@ import type { Node } from '@milkdown/kit/prose/model'
 import { scan } from './InlineLinks'
 
 export const findKey = new PluginKey<DecorationSet>('localFind')
-export const localFind = $prose(() => new Plugin<DecorationSet>({
-  key: findKey,
-  state: {
-    init: () => DecorationSet.empty,
-    apply: (tr, previous) => tr.getMeta(findKey) ?? (tr.docChanged ? DecorationSet.empty : previous),
-  },
-  props: { decorations: state => findKey.getState(state) },
-  view: view => ({
-    update(_, previous) {
-      if (previous.doc !== view.state.doc) view.dom.dispatchEvent(new Event('find-document-change'))
-    },
-  }),
-}))
+export const localFind = $prose(
+  () =>
+    new Plugin<DecorationSet>({
+      key: findKey,
+      state: {
+        init: () => DecorationSet.empty,
+        apply: (tr, previous) =>
+          (tr.getMeta(findKey) as DecorationSet | undefined) ??
+          (tr.docChanged ? DecorationSet.empty : previous),
+      },
+      props: { decorations: (state) => findKey.getState(state) },
+      view: (view) => ({
+        update(_, previous) {
+          if (previous.doc !== view.state.doc) view.dom.dispatchEvent(new Event('find-document-change'))
+        },
+      }),
+    }),
+)
 
 // Rendered text and ProseMirror positions use UTF-16 offsets, including across marks.
 export function visibleBlock(node: Node, pos: number) {
@@ -44,8 +49,8 @@ export function selectedProse(doc: Node, from: number, to: number) {
   doc.nodesBetween(from, to, (node, pos) => {
     if (!node.isTextblock) return true
     const { text, offsets } = visibleBlock(node, pos)
-    const start = offsets.findIndex(n => n >= from)
-    if (start >= 0) parts.push(text.slice(start, offsets.filter(n => n < to).length))
+    const start = offsets.findIndex((n) => n >= from)
+    if (start >= 0) parts.push(text.slice(start, offsets.filter((n) => n < to).length))
     return false
   })
   return parts.join(' ')
@@ -53,20 +58,30 @@ export function selectedProse(doc: Node, from: number, to: number) {
 
 // Same one- or two-edit limit as vault search. Compare Unicode code points.
 function within(a: string[], b: string[], budget: number, i = 0, j = 0): boolean {
-  if (Math.abs((a.length - i) - (b.length - j)) > budget) return false
-  while (i < a.length && j < b.length && a[i] === b[j]) { i++; j++ }
+  if (Math.abs(a.length - i - (b.length - j)) > budget) return false
+  while (i < a.length && j < b.length && a[i] === b[j]) {
+    i++
+    j++
+  }
   if (i === a.length || j === b.length) return true
-  return budget > 0 && (within(a, b, budget - 1, i + 1, j + 1)
-    || within(a, b, budget - 1, i + 1, j) || within(a, b, budget - 1, i, j + 1))
+  return (
+    budget > 0 &&
+    (within(a, b, budget - 1, i + 1, j + 1) ||
+      within(a, b, budget - 1, i + 1, j) ||
+      within(a, b, budget - 1, i, j + 1))
+  )
 }
 
 export function findMatches(doc: Node, query: string, sensitive: boolean, whole: boolean, fuzzy: boolean) {
-  const hits: { from: number, to: number }[] = []
+  const hits: { from: number; to: number }[] = []
   if (!query) return hits
   const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const word = '[\\p{L}\\p{N}_]'
-  const pattern = new RegExp(whole ? '(?<!' + word + ')' + escaped + '(?!' + word + ')' : escaped, sensitive ? 'gu' : 'giu')
-  const normalize = (s: string) => sensitive ? s : s.toLowerCase()
+  const pattern = new RegExp(
+    whole ? '(?<!' + word + ')' + escaped + '(?!' + word + ')' : escaped,
+    sensitive ? 'gu' : 'giu',
+  )
+  const normalize = (s: string) => (sensitive ? s : s.toLowerCase())
   const target = Array.from(normalize(query))
   const size = query.match(/\S+/g)?.length ?? 0
   const cache = new Map<string, boolean>()
@@ -84,7 +99,8 @@ export function findMatches(doc: Node, query: string, sensitive: boolean, whole:
         if (spans.has(a)) continue
         if (b - a > 164) continue
         const candidate = normalize(text.slice(a, b))
-        if (!cache.has(candidate)) cache.set(candidate, within(target, Array.from(candidate), target.length >= 10 ? 2 : 1))
+        if (!cache.has(candidate))
+          cache.set(candidate, within(target, Array.from(candidate), target.length >= 10 ? 2 : 1))
         if (cache.get(candidate)) spans.set(a, b)
       }
     }

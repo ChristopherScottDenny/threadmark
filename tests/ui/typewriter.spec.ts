@@ -1,7 +1,9 @@
 import { expect, test } from './fixture'
 
 test('typewriter centers the final line, allows review and persists', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.draft', 'A long chapter.\n\n'.repeat(300) + 'End'))
+  await page.addInitScript(() =>
+    localStorage.setItem('threadmark.draft', 'A long chapter.\n\n'.repeat(300) + 'End'),
+  )
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   const toggle = page.getByRole('checkbox', { name: 'Typewriter scrolling' })
@@ -20,17 +22,25 @@ test('typewriter centers the final line, allows review and persists', async ({ p
   await expect(page.locator('main')).not.toHaveAttribute('data-typewriter')
   await page.keyboard.press('ControlOrMeta+Shift+j')
   await expect(page.locator('main')).toHaveAttribute('data-typewriter', 'true')
-  const distance = () => editor.locator('p').last().evaluate(p => {
-    const main = p.closest('main')!.getBoundingClientRect()
-    const line = p.getBoundingClientRect()
-    return Math.abs(line.top + line.height / 2 - main.top - main.height / 2)
-  })
+  const distance = () =>
+    editor
+      .locator('p')
+      .last()
+      .evaluate((p) => {
+        const main = p.closest('main')!.getBoundingClientRect()
+        const line = p.getBoundingClientRect()
+        return Math.abs(line.top + line.height / 2 - main.top - main.height / 2)
+      })
   await expect.poll(distance).toBeLessThan(10)
   await page.setViewportSize({ width: 800, height: 560 })
   await expect.poll(distance).toBeLessThan(10)
   // Let the resize observer's scheduled centering finish before scrolling for review.
-  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
-  await page.locator('main').evaluate(main => { main.scrollTop = 0 })
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  )
+  await page.locator('main').evaluate((main) => {
+    main.scrollTop = 0
+  })
   await expect.poll(distance).toBeGreaterThan(500)
   await page.keyboard.press('ArrowLeft')
   await expect.poll(distance).toBeLessThan(10)

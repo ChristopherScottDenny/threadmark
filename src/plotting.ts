@@ -5,10 +5,11 @@ import { readAnnotation, writeAnnotation } from './annotations'
 import type { ChapterEdit, VaultFile } from './types/vault'
 
 export const milestones = ['introduction', 'development', 'turning-point', 'climax', 'resolution']
-export type Membership = { id: string, milestone?: string }
-export type Thread = { id: string, title: string, color: string, beats: Membership[] }
+export type Membership = { id: string; milestone?: string }
+export type Thread = { id: string; title: string; color: string; beats: Membership[] }
 export type Threads = Record<string, string>
-const valid = (id: unknown): id is string => typeof id === 'string' && /^[\w][\w.-]*$/.test(id) && !id.includes('--')
+const valid = (id: unknown): id is string =>
+  typeof id === 'string' && /^[\w][\w.-]*$/.test(id) && !id.includes('--')
 const front = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m
 
 export function readThread(text: string): Thread {
@@ -16,10 +17,18 @@ export function readThread(text: string): Thread {
   if (!match || match.index) throw Error('Missing thread frontmatter')
   const doc = parseDocument(match[1])
   if (doc.errors.length || doc.warnings.length) throw Error('Invalid YAML')
-  const t = doc.toJS({ maxAliasCount: 0 })
-  if (!valid(t?.id) || typeof t.title !== 'string' || !t.title.trim() || !/^#[a-f0-9]{6}$/i.test(t.color)
-    || !Array.isArray(t.beats) || !t.beats.every((b: Membership) => valid(b?.id) && (!b.milestone || typeof b.milestone === 'string'))
-    || new Set(t.beats.map((b: Membership) => b.id)).size !== t.beats.length) throw Error('Invalid thread fields')
+  const t = doc.toJS({ maxAliasCount: 0 }) as Thread
+  if (
+    !valid(t?.id) ||
+    typeof t.title !== 'string' ||
+    !t.title.trim() ||
+    typeof t.color !== 'string' ||
+    !/^#[a-f0-9]{6}$/i.test(t.color) ||
+    !Array.isArray(t.beats) ||
+    !t.beats.every((b: Membership) => valid(b?.id) && (!b.milestone || typeof b.milestone === 'string')) ||
+    new Set(t.beats.map((b: Membership) => b.id)).size !== t.beats.length
+  )
+    throw Error('Invalid thread fields')
   return t
 }
 
@@ -48,17 +57,35 @@ export function updateBeat(file: VaultFile, beat: Beat | undefined, value: strin
 function putBeat(file: VaultFile, beat: Beat | undefined, id: string, next: string): ChapterEdit[] {
   const raw = next.startsWith('\n') ? '<!-- beat:' + next + '\n-->' : '<!-- beat: ' + next + ' -->'
   if (!beat) {
-    const separator = !file.body || /(?:\r?\n){2}$/.test(file.body) ? '' : file.body.endsWith('\n') ? '\n' : '\n\n'
+    const separator =
+      !file.body || /(?:\r?\n){2}$/.test(file.body) ? '' : file.body.endsWith('\n') ? '\n' : '\n\n'
     const body = file.body + separator + raw + '\n'
-    if (!indexBeats([{ ...file, body }]).beats.some(b => b.id === id)) {
-      throw Error('Cannot append a beat here. Check for an unclosed Markdown block at the end of the chapter.')
+    if (!indexBeats([{ ...file, body }]).beats.some((b) => b.id === id)) {
+      throw Error(
+        'Cannot append a beat here. Check for an unclosed Markdown block at the end of the chapter.',
+      )
     }
     return [{ path: file.path, before: file.body, body }]
   }
-  return [{ path: file.path, before: file.body, body: file.body.slice(0, beat.from) + raw + file.body.slice(beat.to) }]
+  return [
+    {
+      path: file.path,
+      before: file.body,
+      body: file.body.slice(0, beat.from) + raw + file.body.slice(beat.to),
+    },
+  ]
 }
 
-type Mark = { scene: number, sceneId?: string, sceneName?: string, from: number, to: number, raw: string, id: string, label: string }
+type Mark = {
+  scene: number
+  sceneId?: string
+  sceneName?: string
+  from: number
+  to: number
+  raw: string
+  id: string
+  label: string
+}
 const cache = new WeakMap<VaultFile, Mark[]>()
 function marks(file: VaultFile) {
   const saved = cache.get(file)
@@ -71,10 +98,16 @@ function marks(file: VaultFile) {
   for (const block of root.children) {
     if (block.type === 'thematicBreak') scene++
     if (block.type !== 'html') continue
-    const from = block.position!.start.offset!, to = block.position!.end.offset!
+    const from = block.position!.start.offset!,
+      to = block.position!.end.offset!
     const current = scenes[scene - 1]
-    const location = { from, to, scene, sceneId: current.id,
-      sceneName: scenes.length > 1 || current.label ? current.name : undefined }
+    const location = {
+      from,
+      to,
+      scene,
+      sceneId: current.id,
+      sceneName: scenes.length > 1 || current.label ? current.name : undefined,
+    }
     const raw = file.body.slice(from, to)
     const text = raw.replace(/\r\n/g, '\n')
     const match = /^<!-- beat:(?: (.+) |(\n[\s\S]+)\n)-->$/.exec(text)
@@ -88,7 +121,7 @@ function marks(file: VaultFile) {
 
 export type Beat = Mark & { chapter: number }
 export function indexBeats(files: VaultFile[]) {
-  const all = files.flatMap((file, chapter) => marks(file).map(mark => ({ ...mark, chapter })))
+  const all = files.flatMap((file, chapter) => marks(file).map((mark) => ({ ...mark, chapter })))
   const errors: string[] = []
   const beats: Beat[] = []
   const groups = new Map<string, Beat[]>()
@@ -99,7 +132,10 @@ export function indexBeats(files: VaultFile[]) {
   }
   for (const mark of all) {
     const group = groups.get(mark.id) ?? []
-    if (!mark.id) { beats.push(mark); continue }
+    if (!mark.id) {
+      beats.push(mark)
+      continue
+    }
     if (!valid(mark.id) || group.length !== 1) {
       errors.push('Check duplicate or invalid markers for ' + mark.id + ' in ' + files[mark.chapter].path)
     } else beats.push(mark)
@@ -121,20 +157,29 @@ export function copyChapter(file: VaultFile) {
   return identifyScenes(body, true)
 }
 
-
 export function identifyBeat(file: VaultFile, beat: Beat, id: string): ChapterEdit[] {
   const body = file.body.slice(0, beat.from) + identified(beat.raw, id) + file.body.slice(beat.to)
   return [{ path: file.path, before: file.body, body }]
 }
 
-export type DraftBeat = { selected?: Assignment[], unlinked?: boolean, id: string, beat?: Beat, chapter: number, value: string, label: string, milestone?: string }
+export type DraftBeat = {
+  selected?: Assignment[]
+  unlinked?: boolean
+  id: string
+  beat?: Beat
+  chapter: number
+  value: string
+  label: string
+  milestone?: string
+}
 
 export function prepareThread(files: VaultFile[], rows: DraftBeat[]) {
   const pending = new Map<number, ChapterEdit>()
   // Replace existing markers from the end so earlier offsets stay valid, then append in list order.
   const ordered = [...rows].sort((a, b) => (b.beat?.from ?? -1) - (a.beat?.from ?? -1))
   for (const { chapter, beat, id, value, label } of ordered) {
-    if (!label.trim() || label.includes('--')) throw Error('Enter a beat label and avoid double hyphens in comments.')
+    if (!label.trim() || label.includes('--'))
+      throw Error('Enter a beat label and avoid double hyphens in comments.')
     const fields = readAnnotation('beat', value)!
     if (beat?.id && value === markerValue(beat.raw) && label === fields.label) continue
     const next = writeAnnotation('beat', value, { ...fields, id, label: label.trim() })
@@ -144,40 +189,42 @@ export function prepareThread(files: VaultFile[], rows: DraftBeat[]) {
     pending.set(chapter, { ...edit, before: file.body })
   }
   return {
-    beats: rows.filter(row => !row.unlinked).map(({ id, milestone }) => ({ id, milestone })),
+    beats: rows.filter((row) => !row.unlinked).map(({ id, milestone }) => ({ id, milestone })),
     chapters: [...pending.values()],
   }
 }
 
 export type Arc = Thread & { name: string }
-export type Assignment = { thread: string, milestone?: string }
+export type Assignment = { thread: string; milestone?: string }
 
 export function threadList(source: Threads, errors: string[]) {
   const arcs: Arc[] = []
   for (const [name, text] of Object.entries(source)) {
     try {
       const thread = readThread(text)
-      if (arcs.some(a => a.id === thread.id)) throw Error('Duplicate thread ID')
+      if (arcs.some((a) => a.id === thread.id)) throw Error('Duplicate thread ID')
       arcs.push({ ...thread, name })
-    } catch (e) { errors.push(name + ' — ' + String(e)) }
+    } catch (e) {
+      errors.push(name + ' — ' + String(e))
+    }
   }
   return arcs
 }
 
 export function assignments(arcs: Arc[], id?: string): Assignment[] {
-  return arcs.flatMap(arc => {
-    const link = arc.beats.find(b => b.id === id)
+  return arcs.flatMap((arc) => {
+    const link = arc.beats.find((b) => b.id === id)
     return link ? [{ thread: arc.id, milestone: link.milestone }] : []
   })
 }
 
 // Combine all edits to a thread into one checked write, keeping other links in place.
 export function assignmentEdits(source: Threads, arcs: Arc[], changes: Map<string, Assignment[]>) {
-  return arcs.flatMap(arc => {
+  return arcs.flatMap((arc) => {
     const beats = [...arc.beats]
     for (const [id, selected] of changes) {
-      const index = beats.findIndex(b => b.id === id)
-      const next = selected.find(a => a.thread === arc.id)
+      const index = beats.findIndex((b) => b.id === id)
+      const next = selected.find((a) => a.thread === arc.id)
       if (!next) {
         if (index >= 0) beats.splice(index, 1)
       } else if (index < 0) beats.push({ id, milestone: next.milestone })

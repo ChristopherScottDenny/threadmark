@@ -22,13 +22,16 @@ export class LiveAnalysis {
   async scan(index: number, doc: Node): Promise<Analysis> {
     const texts: string[] = []
     const blocks: Node[] = []
-    doc.descendants(node => {
+    doc.descendants((node) => {
       if (node.type.name !== 'paragraph') return
       const text = node.textBetween(0, node.content.size, '', '\n')
-      if (text.trim()) { texts.push(text); blocks.push(node) }
+      if (text.trim()) {
+        texts.push(text)
+        blocks.push(node)
+      }
       return false
     })
-    const missing = [...new Set(texts)].filter(text => !this.cache.has(text))
+    const missing = [...new Set(texts)].filter((text) => !this.cache.has(text))
     if (missing.length) {
       const batch = await invoke<ParagraphAnalysis>('analyze_paragraphs', { index, paragraphs: missing })
       this.gliner = batch.gliner

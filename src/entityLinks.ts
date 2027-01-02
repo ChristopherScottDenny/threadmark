@@ -5,13 +5,19 @@ import { Decoration, type EditorView } from '@milkdown/kit/prose/view'
 import type { ParagraphMention, VaultFile } from './types/vault'
 
 export type Highlights = WeakMap<Node, ParagraphMention[]>
-export type EntityTarget = { hit: Pick<ParagraphMention, 'text' | 'candidates'>, from: number, to: number, doc: Node, view: EditorView }
+export type EntityTarget = {
+  hit: Pick<ParagraphMention, 'text' | 'candidates'>
+  from: number
+  to: number
+  doc: Node
+  view: EditorView
+}
 
 export function sheetName(file: VaultFile) {
   return file.navigation.title || file.path.split('/').pop()!.replace(/\.md$/i, '').replace(/[-_]/g, ' ')
 }
 
-const unsafe = /[\[\]|#\r\n]/
+const unsafe = /[[\]|#\r\n]/
 
 // Live offsets use the same UTF-16 units as ProseMirror text positions.
 // Exclude Markdown syntax, including incomplete wikilinks while the writer types.
@@ -19,15 +25,30 @@ export function proseMentions(block: Node, text: string, hits: ParagraphMention[
   if (!hits.length) return []
   const links = [...text.matchAll(/\[\[[^\n]*?(?:\]\]|$)/gm)]
   return hits.filter(({ start, end, text: label, name }) => {
-    if (start < 0 || end <= start || end > text.length || text.slice(start, end) !== label ||
-        unsafe.test(label) || unsafe.test(name) || text[start - 1] === '\\' || text[start - 1] === '!') return false
-    if (links.some(link => start < link.index + link[0].length && end > link.index)) return false
+    if (
+      start < 0 ||
+      end <= start ||
+      end > text.length ||
+      text.slice(start, end) !== label ||
+      unsafe.test(label) ||
+      unsafe.test(name) ||
+      text[start - 1] === '\\' ||
+      text[start - 1] === '!'
+    )
+      return false
+    if (links.some((link) => start < link.index + link[0].length && end > link.index)) return false
     // A wikilink is serialized as one text run. Never flatten mixed styles.
     const marks = block.resolve(start).nodeAfter?.marks ?? []
     let prose = true
-    block.nodesBetween(start, end, node => {
-      if (!node.isText || !Mark.sameSet(marks, node.marks) || node.marks.some(mark => mark.type.spec.code ||
-          ['inlineCode', 'inline_code', 'link'].includes(mark.type.name))) prose = false
+    block.nodesBetween(start, end, (node) => {
+      if (
+        !node.isText ||
+        !Mark.sameSet(marks, node.marks) ||
+        node.marks.some(
+          (mark) => mark.type.spec.code || ['inlineCode', 'inline_code', 'link'].includes(mark.type.name),
+        )
+      )
+        prose = false
     })
     return prose
   })
@@ -35,8 +56,15 @@ export function proseMentions(block: Node, text: string, hits: ParagraphMention[
 
 export function highlight(hit: ParagraphMention, from: number, to: number, focused: boolean) {
   const kind = hit.known ? hit.kind : 'discovery'
-  const label = hit.candidates?.length ? 'Multiple matches' : !hit.known ? 'New discovery' :
-    kind === 'person' ? 'Character' : kind === 'place' ? 'Place' : kind
+  const label = hit.candidates?.length
+    ? 'Multiple matches'
+    : !hit.known
+      ? 'New discovery'
+      : kind === 'person'
+        ? 'Character'
+        : kind === 'place'
+          ? 'Place'
+          : kind
   const action = hit.candidates?.length ? 'Choose a sheet' : hit.known ? 'Link' : 'Link or create a sheet'
   const shortcut = /Mac/.test(navigator.platform) ? '⌘.' : 'Ctrl+.'
   return Decoration.inline(from, to, {

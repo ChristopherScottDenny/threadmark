@@ -6,39 +6,51 @@ test.beforeEach(async ({ page }) => {
     let saved = false
     let preview = 0
     let committed = false
-    Object.assign(window, {isTauri: true, __TAURI_INTERNALS__: {
-      metadata: { currentWindow: { label: 'main' } },
-      transformCallback: () => 1,
-      async invoke(command: string, args: Record<string, string>) {
-        if (command === 'restore_vault') return null
-        if (command === 'plugin:event|listen') return 1
-        if (command === 'refresh_file') return null
-        if (command === 'open_vault') return { name: 'Novel', files: [
-          { path: 'Chapters/a.md', navigation: { title: 'Arrival' }, words: 0, body: '' },
-        ] }
-        if (command === 'save_file' && args.body.trim() === 'New opening') {
-          saved = true
-          return { body: args.body, words: 2 }
-        }
-        if (command === 'revision_status') return saved && !committed ? [{ path: 'Chapters/a.md', change: 'Edited' }] : []
-        if (command === 'preview_revision') {
-          if (args.initialize) initialized = true
-          if (!initialized) return null
-          if (!saved) throw 'Prose was not saved first'
-          return { token: String(++preview), files: committed ? [] : [
-            {path: 'Chapters/a.md', change: 'Edited'},
-            {path: 'StoryBible/Places/Harbor.md', change: 'New'},
-          ] }
-        }
-        if (command === 'save_revision') {
-          if (args.token === '1') throw 'The vault changed. Refresh the list before saving.'
-          if (args.token !== '2' || args.message !== 'Arrival rewrite\n\nA quieter beginning.') throw 'Unexpected revision'
-          committed = true
-          return '123abcd456'
-        }
-        throw 'Unexpected command'
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback: () => 1,
+        async invoke(command: string, args: Record<string, string>) {
+          if (command === 'restore_vault') return null
+          if (command === 'plugin:event|listen') return 1
+          if (command === 'refresh_file') return null
+          if (command === 'open_vault')
+            return {
+              name: 'Novel',
+              files: [{ path: 'Chapters/a.md', navigation: { title: 'Arrival' }, words: 0, body: '' }],
+            }
+          if (command === 'save_file' && args.body.trim() === 'New opening') {
+            saved = true
+            return { body: args.body, words: 2 }
+          }
+          if (command === 'revision_status')
+            return saved && !committed ? [{ path: 'Chapters/a.md', change: 'Edited' }] : []
+          if (command === 'preview_revision') {
+            if (args.initialize) initialized = true
+            if (!initialized) return null
+            if (!saved) throw 'Prose was not saved first'
+            return {
+              token: String(++preview),
+              files: committed
+                ? []
+                : [
+                    { path: 'Chapters/a.md', change: 'Edited' },
+                    { path: 'StoryBible/Places/Harbor.md', change: 'New' },
+                  ],
+            }
+          }
+          if (command === 'save_revision') {
+            if (args.token === '1') throw 'The vault changed. Refresh the list before saving.'
+            if (args.token !== '2' || args.message !== 'Arrival rewrite\n\nA quieter beginning.')
+              throw 'Unexpected revision'
+            committed = true
+            return '123abcd456'
+          }
+          throw 'Unexpected command'
+        },
       },
-    }})
+    })
   })
   await page.goto('/')
   await expect(page.locator('#welcome')).toBeVisible()
@@ -47,7 +59,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
-test('save a local revision with a note, refresh stale changes and see clean history', async ({page}) => {
+test('save a local revision with a note, refresh stale changes and see clean history', async ({ page }) => {
   await page.keyboard.type('New opening')
   const marker = page.locator('#explorer [aria-label="Modified since last revision"]')
   await expect(marker).toHaveCount(1)
@@ -80,7 +92,7 @@ test('save a local revision with a note, refresh stale changes and see clean his
   await expect(dialog).toBeHidden()
 })
 
-test('a failed document save blocks revision creation', async ({page}) => {
+test('a failed document save blocks revision creation', async ({ page }) => {
   await page.keyboard.type('Conflict')
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.locator('#command-revision').click()

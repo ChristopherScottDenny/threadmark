@@ -1,23 +1,33 @@
 import { expect, test } from './fixture'
 
-test('About shows build details and loads license texts on demand before opening a vault', async ({ page }) => {
+test('About shows build details and loads license texts on demand before opening a vault', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
-    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
-      metadata: { currentWindow: { label: 'main' } },
-      transformCallback: () => 1,
-      async invoke(command: string, args: { notice: string }) {
-        if (command === 'plugin:event|listen') return 1
-        if (command === 'build_info') return {
-          version: '0.1.0', core: '0.1.0 (abc1234)', profile: 'release',
-          target: 'aarch64-apple-darwin', tauri: '2.13.1', built_at: '1735689600',
-        }
-        if (command === 'read_notice') {
-          if (args.notice === 'frontend') throw 'Editor notices missing'
-          return 'Packaged notice for ' + args.notice
-        }
-        return null
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback: () => 1,
+        async invoke(command: string, args: { notice: string }) {
+          if (command === 'plugin:event|listen') return 1
+          if (command === 'build_info')
+            return {
+              version: '0.1.0',
+              core: '0.1.0 (abc1234)',
+              profile: 'release',
+              target: 'aarch64-apple-darwin',
+              tauri: '2.13.1',
+              built_at: '1735689600',
+            }
+          if (command === 'read_notice') {
+            if (args.notice === 'frontend') throw 'Editor notices missing'
+            return 'Packaged notice for ' + args.notice
+          }
+          return null
+        },
       },
-    } })
+    })
   })
   await page.goto('/')
   await expect(page.locator('#welcome')).toBeVisible()
@@ -29,10 +39,12 @@ test('About shows build details and loads license texts on demand before opening
   await expect(dialog).toContainText('2025-01-01 00:00 UTC')
   await expect(dialog.locator('pre')).toContainText('GNU AFFERO GENERAL PUBLIC LICENSE')
   await page.setViewportSize({ width: 420, height: 760 })
-  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
-    value: { writeText: (value: string) => Reflect.set(window, 'copied', value) },
-  }))
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: (value: string) => Reflect.set(window, 'copied', value) },
+    }),
+  )
   await dialog.getByText('Copy build details').click()
   await expect(dialog.getByRole('status')).toHaveText('Copied')
   expect(await page.evaluate(() => Reflect.get(window, 'copied'))).toContain('0.1.0 (abc1234)')
@@ -53,7 +65,9 @@ test('About shows build details and loads license texts on demand before opening
   await expect(page.locator('#welcome')).toBeVisible()
 })
 
-test('Writer’s Guide opens from More actions and the palette without leaving the editor', async ({ page }) => {
+test('Writer’s Guide opens from More actions and the palette without leaving the editor', async ({
+  page,
+}) => {
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor).toBeFocused()
@@ -67,7 +81,14 @@ test('Writer’s Guide opens from More actions and the palette without leaving t
   await guide.getByLabel('Guide topic').selectOption({ label: 'Explore the example novel' })
   await expect(guide.locator('article')).toContainText('Two recovered alive')
   await guide.getByLabel('Guide topic').selectOption({ label: 'The editor' })
-  await expect.poll(() => guide.locator('img').first().evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await expect
+    .poll(() =>
+      guide
+        .locator('img')
+        .first()
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0)
   await guide.getByLabel('Search guide').fill('plot a beat')
   await expect(guide.getByRole('heading', { name: 'Beats and plot threads', exact: true })).toBeVisible()
   await guide.getByLabel('Search guide').fill('Fit manuscript')

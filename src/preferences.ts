@@ -1,3 +1,4 @@
+import { jsonObject } from './jsonObject'
 import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { desktop } from './useCommands'
@@ -5,37 +6,53 @@ import { liveKey, settingsChanged } from './liveAnalysis'
 import { refreshProofing } from './proofing'
 import type { Edit, Scope, Snapshot } from './types/preferences'
 
-export const fontNames = { Serif: 'Literata', Lora: 'Lora', 'Sans serif': 'Inter', Monospace: 'JetBrains Mono' }
+export const fontNames = {
+  Serif: 'Literata',
+  Lora: 'Lora',
+  'Sans serif': 'Inter',
+  Monospace: 'JetBrains Mono',
+}
 const marker = 'threadmark.tomlImported'
 function legacyPreferences() {
   const read = (key: string) => localStorage.getItem('threadmark.' + key) ?? undefined
   const mode = read('explorer.visible')
   const theme = read('themeChoice')
-  let typography
-  try { typography = JSON.parse(read('typography') ?? '{}') } catch { /* Ignore damaged browser data. */ }
+  const typography = jsonObject(read('typography'))
   return {
     appearance: {
       theme: (!theme || theme === 'default') && read('theme') === 'dark' ? 'dark' : theme,
       font: fontNames[typography?.family as keyof typeof fontNames],
-      font_size: typography?.size, line_height: typography?.height, line_width: typography?.width,
+      font_size: typography?.size,
+      line_height: typography?.height,
+      line_width: typography?.width,
     },
-    writing: { typewriter: read('typewriter') === undefined ? undefined : read('typewriter') === 'true',
-      focus_highlight: read('highlight') },
+    writing: {
+      typewriter: read('typewriter') === undefined ? undefined : read('typewriter') === 'true',
+      focus_highlight: read('highlight'),
+    },
     proofreading: { language: localStorage.getItem('proofing') || undefined },
-    analysis: { delay_ms: localStorage.getItem(liveKey) === null ? undefined : Number(localStorage.getItem(liveKey)) },
-    layout: { explorer_width: Number(read('explorer.width')) || undefined,
-      explorer: mode === 'true' ? 'expanded' : mode === 'false' ? 'hidden' : mode },
+    analysis: {
+      delay_ms: localStorage.getItem(liveKey) === null ? undefined : Number(localStorage.getItem(liveKey)),
+    },
+    layout: {
+      explorer_width: Number(read('explorer.width')) || undefined,
+      explorer: mode === 'true' ? 'expanded' : mode === 'false' ? 'hidden' : mode,
+    },
   }
 }
 
 const legacy = desktop && !localStorage.getItem(marker) ? legacyPreferences() : {}
-let state: { data?: Snapshot, error?: string, vaultKey?: string } = {}
+let state: { data?: Snapshot; error?: string; vaultKey?: string } = {}
 const listeners = new Set<() => void>()
 function subscribe(fn: () => void) {
   listeners.add(fn)
-  return () => { listeners.delete(fn) }
+  return () => {
+    listeners.delete(fn)
+  }
 }
-export function usePreferences() { return useSyncExternalStore(subscribe, () => state) }
+export function usePreferences() {
+  return useSyncExternalStore(subscribe, () => state)
+}
 
 function publish(next: typeof state) {
   if (JSON.stringify(state) === JSON.stringify(next)) return
@@ -53,7 +70,7 @@ function publish(next: typeof state) {
       window.dispatchEvent(new Event(settingsChanged))
     }
   }
-  listeners.forEach(fn => fn())
+  listeners.forEach((fn) => fn())
 }
 
 let queue = Promise.resolve()
@@ -65,7 +82,12 @@ function request(edit?: Edit, scope: Scope = 'application') {
   queue = queue.then(async () => {
     if (!edit && current !== generation) return
     try {
-      const data = await invoke<Snapshot>('preferences', { vaultKey, edit, scope, legacy: imported ? undefined : legacy })
+      const data = await invoke<Snapshot>('preferences', {
+        vaultKey,
+        edit,
+        scope,
+        legacy: imported ? undefined : legacy,
+      })
       if (!data?.effective) return
       imported = true
       localStorage.setItem(marker, 'true')
@@ -80,8 +102,11 @@ export function savePreference(edit: Edit, scope?: Scope) {
   if (desktop && state.data) request(edit, scope)
 }
 export async function openPreferences(vaultKey?: string) {
-  try { await invoke('open_preferences', { vaultKey }) }
-  catch (reason) { publish({ ...state, error: String(reason) }) }
+  try {
+    await invoke('open_preferences', { vaultKey })
+  } catch (reason) {
+    publish({ ...state, error: String(reason) })
+  }
 }
 
 export function usePreferenceFiles(vaultKey?: string) {

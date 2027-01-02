@@ -32,27 +32,33 @@ test('Enter changes only the draft, from paragraph to break to chapter', async (
 test('vault totals, cancellation and errors preserve the active workspace', async ({ page }) => {
   await page.addInitScript(() => {
     let calls = 0
-    Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: {
-      metadata: { currentWindow: { label: 'main' } },
-      transformCallback: () => 1,
-      async invoke(command: string, args: { index: number, body: string }) {
-        if (command === 'restore_vault') return null
-        if (command === 'plugin:event|listen') return 1
-        if (command === 'refresh_file') return null
-        if (command === 'save_file') {
-          if (args.index === 0) throw 'File changed on disk'
-          if (args.index !== 1 || !args.body.includes('Today')) throw 'Wrong file or body'
-          return { body: args.body, words: 6 }
-        }
-        if (command !== 'open_vault') throw Error(command)
-        if (++calls === 1) return null
-        if (calls === 3) throw 'Invalid YAML'
-        return { name: 'Novel', files: [
-          { navigation: {}, path: 'Chapters/a.md', words: 0, body: '' },
-          { navigation: {}, path: 'Chapters/b.md', words: 5, body: 'The **light** crossed the lake.' },
-        ] }
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback: () => 1,
+        async invoke(command: string, args: { index: number; body: string }) {
+          if (command === 'restore_vault') return null
+          if (command === 'plugin:event|listen') return 1
+          if (command === 'refresh_file') return null
+          if (command === 'save_file') {
+            if (args.index === 0) throw 'File changed on disk'
+            if (args.index !== 1 || !args.body.includes('Today')) throw 'Wrong file or body'
+            return { body: args.body, words: 6 }
+          }
+          if (command !== 'open_vault') throw Error(command)
+          if (++calls === 1) return null
+          if (calls === 3) throw 'Invalid YAML'
+          return {
+            name: 'Novel',
+            files: [
+              { navigation: {}, path: 'Chapters/a.md', words: 0, body: '' },
+              { navigation: {}, path: 'Chapters/b.md', words: 5, body: 'The **light** crossed the lake.' },
+            ],
+          }
+        },
       },
-    } })
+    })
   })
   await page.goto('/')
   await page.locator('#welcome').getByText('Open vault…').click()
@@ -82,7 +88,7 @@ test('vault totals, cancellation and errors preserve the active workspace', asyn
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#file-status')).toContainText('File changed')
   await expect(preview).toHaveText('Keep my edits')
-  page.once('dialog', dialog => dialog.accept())
+  page.once('dialog', (dialog) => dialog.accept())
   await page.getByText('Discard edits').click()
   await expect(page.locator('#vault-empty')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+o')
@@ -92,7 +98,7 @@ test('vault totals, cancellation and errors preserve the active workspace', asyn
   await expect(page.locator('#vault-empty')).toContainText('Novel')
 })
 
-test('writing fades the bars and pointer movement reveals the menu', async ({page}) => {
+test('writing fades the bars and pointer movement reveals the menu', async ({ page }) => {
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor).toBeFocused()
@@ -103,7 +109,7 @@ test('writing fades the bars and pointer movement reveals the menu', async ({pag
   await expect(page.locator('#reading-time')).toHaveText('1 min read')
   await page.mouse.move(380, 260)
   await expect(page.locator('#writer-header')).toHaveCSS('opacity', '1')
-  await page.getByRole('button', {name:'More actions'}).click()
+  await page.getByRole('button', { name: 'More actions' }).click()
   await expect(page.locator('#commands')).toBeFocused()
   await page.keyboard.press('ArrowUp')
   await expect(page.locator('#theme')).toBeFocused()
@@ -123,8 +129,10 @@ test('focus isolates prose and follows the caret without editing the draft', asy
   await expect(page.locator('#writer-header')).toBeHidden()
   await expect(page.locator('footer')).toBeHidden()
   const mode = page.getByRole('combobox', { name: 'Highlight' })
-  const dimmed = () => page.evaluate(() =>
-    Array.from(CSS.highlights.get('unfocused') ?? [], range => range.toString()).join(''))
+  const dimmed = () =>
+    page.evaluate(() =>
+      Array.from(CSS.highlights.get('unfocused') ?? [], (range) => range.toString()).join(''),
+    )
   await mode.selectOption('sentence')
   await expect.poll(dimmed).toBe('Opening.First. ')
   await expect(editor).toBeFocused()
@@ -145,13 +153,15 @@ test('focus isolates prose and follows the caret without editing the draft', asy
 })
 
 test('chapter openings use regular body type with and without a heading', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.draft', 'Opening.\n\n# Chapter Two\n\n“Hello,” she said.'))
+  await page.addInitScript(() =>
+    localStorage.setItem('threadmark.draft', 'Opening.\n\n# Chapter Two\n\n“Hello,” she said.'),
+  )
   await page.goto('/')
   const paragraphs = page.locator('#writing .ProseMirror > p')
   await expect(paragraphs).toHaveCount(2)
   async function checkOpenings() {
     for (const paragraph of await paragraphs.all()) {
-      const first = await paragraph.evaluate(p => {
+      const first = await paragraph.evaluate((p) => {
         const style = getComputedStyle(p, '::first-letter')
         return { size: style.fontSize, float: style.cssFloat }
       })
@@ -182,7 +192,7 @@ test('focus mode hides the floating paragraph handle until exit', async ({ page 
 })
 
 test('a failed startup module leaves a working reload link', async ({ page }) => {
-  await page.route('**/src/main.tsx*', route => route.abort(), { times: 1 })
+  await page.route('**/src/main.tsx*', (route) => route.abort(), { times: 1 })
   await page.goto('/')
   await expect(page.locator('#startup')).toContainText('Threadmark could not start')
   await page.getByRole('link', { name: 'Reload Threadmark' }).click()
@@ -205,14 +215,16 @@ test('story beats persist between paragraphs and can be edited', async ({ page }
   await page.keyboard.type('After')
   const beat = editor.locator('[data-beat]')
   await expect(beat).toHaveText('Midpoint | Reveal')
-  await beat.getByRole('button', {name: /Minimize beat/}).click()
+  await beat.getByRole('button', { name: /Minimize beat/ }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const after = await editor.locator('p').last().boundingBox()
   const icon = await beat.boundingBox()
   expect(icon!.x).toBeGreaterThan(after!.x + after!.width)
-  await beat.getByRole('button', {name: /Expand beat/}).click()
+  await beat.getByRole('button', { name: /Expand beat/ }).click()
   await expect(beat).toHaveText('Midpoint | Reveal')
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft'))).toContain('<!-- beat: Midpoint | Reveal -->')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
+    .toContain('<!-- beat: Midpoint | Reveal -->')
   await page.reload()
   await expect(editor.locator('p + [data-beat] + p')).toHaveText('After')
   await beat.click()
@@ -221,15 +233,15 @@ test('story beats persist between paragraphs and can be edited', async ({ page }
   await expect(beat).toHaveText('Midpoint')
 })
 
-test('focus temporarily hides story annotations and selection tools', async ({page}) => {
+test('focus temporarily hides story annotations and selection tools', async ({ page }) => {
   const text = 'First\n\n<!-- beat: Reveal -->\n\n<!-- note: Revise -->\n\n<!-- scene: Dawn -->\n\nLast'
-  await page.addInitScript(value => localStorage.setItem('threadmark.draft', value), text)
+  await page.addInitScript((value) => localStorage.setItem('threadmark.draft', value), text)
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   const markers = editor.locator('[data-beat], [data-note], [data-scene]')
   await expect(markers).toHaveCount(3)
   await editor.locator('p').first().dblclick()
-  await expect(page.getByRole('button', {name:'Bold'})).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Bold' })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+Shift+j')
   await expect(page.locator('#focus-controls')).toBeVisible()
   await expect(page.locator('.milkdown-toolbar')).toBeHidden()
@@ -275,9 +287,12 @@ test('structured annotations round trip without affecting prose or word counts',
   await expect.poll(source).toContain('status: revised')
 })
 
-test('editing structured notes preserves custom fields and keeps annotations out of print', async ({ page }) => {
-  const source = 'First\n\n<!-- note:\nlabel: Revise\npriority: low\ncustom: keep # external\ndetails: |\n  Check the date\n-->\n\nLast'
-  await page.addInitScript(value => {
+test('editing structured notes preserves custom fields and keeps annotations out of print', async ({
+  page,
+}) => {
+  const source =
+    'First\n\n<!-- note:\nlabel: Revise\npriority: low\ncustom: keep # external\ndetails: |\n  Check the date\n-->\n\nLast'
+  await page.addInitScript((value) => {
     if (!localStorage.getItem('threadmark.draft')) localStorage.setItem('threadmark.draft', value)
   }, source)
   await page.goto('/')
@@ -300,7 +315,9 @@ test('editing structured notes preserves custom fields and keeps annotations out
 })
 
 test('Find from the palette scrolls through a long draft without changing the text', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.draft', 'Beacon\n\n' + 'Storm.\n\n'.repeat(90) + 'Beacon'))
+  await page.addInitScript(() =>
+    localStorage.setItem('threadmark.draft', 'Beacon\n\n' + 'Storm.\n\n'.repeat(90) + 'Beacon'),
+  )
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor.locator('p').last()).toHaveText('Beacon')
@@ -320,16 +337,24 @@ test('Find from the palette scrolls through a long draft without changing the te
   expect(await editor.textContent()).toBe(original)
 })
 
-test('editor headings follow the writing font, scale and spacing', async ({page}) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.draft',
-    Array.from({ length: 6 }, (_, i) => '#'.repeat(i + 1) + ' Heading\n\nBody').join('\n\n') + '\n\n# Another title'))
+test('editor headings follow the writing font, scale and spacing', async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'threadmark.draft',
+      Array.from({ length: 6 }, (_, i) => '#'.repeat(i + 1) + ' Heading\n\nBody').join('\n\n') +
+        '\n\n# Another title',
+    ),
+  )
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   const headings = editor.getByRole('heading')
   await expect(headings).toHaveCount(7)
   for (const size of [16, 24]) {
-    await editor.evaluate((element, px) => element.style.setProperty('--threadmark-font-size', px + 'px'), size)
-    const font = await editor.evaluate(element => getComputedStyle(element).fontFamily)
+    await editor.evaluate(
+      (element, px) => element.style.setProperty('--threadmark-font-size', px + 'px'),
+      size,
+    )
+    const font = await editor.evaluate((element) => getComputedStyle(element).fontFamily)
     const scales = [2, 1.6, 1.35, 1.15, 1.05, 1, 2]
     for (const [i, scale] of scales.entries()) {
       const heading = headings.nth(i)
@@ -338,7 +363,7 @@ test('editor headings follow the writing font, scale and spacing', async ({page}
       await expect(heading).toHaveCSS('font-size', Number((size * scale).toFixed(2)) + 'px')
       await expect(heading).toHaveCSS('font-weight', scale === 2 ? '700' : '600')
       await expect(heading).toHaveCSS('margin-top', (i ? size * 1.5 : 0) + 'px')
-      await expect(heading).toHaveCSS('margin-bottom', size * .5 + 'px')
+      await expect(heading).toHaveCSS('margin-bottom', size * 0.5 + 'px')
     }
   }
 })

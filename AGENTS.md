@@ -14,7 +14,7 @@
 ## Build & Test Commands
 - Run Rust tests: `cargo test --workspace`
 - Run CLI: `cargo run -p threadmark-cli`
-- Frontend type-check *(v0.2+)*: `pnpm tsc --noEmit`
+- Frontend checks: `pnpm format:check`, `pnpm lint`, `pnpm typecheck`
 - Desktop dev app *(v0.2+)*: `pnpm tauri dev`
 
 ## CLI support for features

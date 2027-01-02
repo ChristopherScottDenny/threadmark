@@ -1,13 +1,17 @@
 import { expect, test } from './fixture'
 
-test('keyboard formatting, history and block shortcuts', async ({page}) => {
+test('keyboard formatting, history and block shortcuts', async ({ page }) => {
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor).toBeFocused()
   const kb = page.keyboard
   await kb.type('Hello')
   await kb.press('ControlOrMeta+a')
-  for (const [key, tag] of [['b','strong'],['i','em'],['e','code']]) {
+  for (const [key, tag] of [
+    ['b', 'strong'],
+    ['i', 'em'],
+    ['e', 'code'],
+  ]) {
     await kb.press('ControlOrMeta+' + key)
     await expect(editor.locator(tag)).toHaveText('Hello')
     await kb.press('ControlOrMeta+' + key)
@@ -63,14 +67,14 @@ test('palette filters, navigates, formats a selection and restores focus', async
   await kb.press('Enter')
   await kb.type('insert')
   await kb.press('ArrowDown')
-  await expect(page.getByRole('option',{selected:true})).toContainText('chapter')
+  await expect(page.getByRole('option', { selected: true })).toContainText('chapter')
   await kb.press('ArrowUp')
-  await expect(page.getByRole('option',{selected:true})).toContainText('scene')
+  await expect(page.getByRole('option', { selected: true })).toContainText('scene')
   await kb.press('Escape')
   await expect(editor).toBeFocused()
 })
 
-test('palette inserts manuscript breaks and shows shortcut help', async ({page}) => {
+test('palette inserts manuscript breaks and shows shortcut help', async ({ page }) => {
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor).toBeFocused()
@@ -87,10 +91,10 @@ test('palette inserts manuscript breaks and shows shortcut help', async ({page})
   await kb.press('Escape')
   await expect(editor.locator('hr')).toHaveCount(1)
   await expect(editor.locator('h1')).toHaveText('Chapter 2')
-  await expect(editor.locator('p')).toHaveText(['First','Second','Third'])
+  await expect(editor.locator('p')).toHaveText(['First', 'Second', 'Third'])
 })
 
-test('scene command splits prose at the caret without losing text', async ({page}) => {
+test('scene command splits prose at the caret without losing text', async ({ page }) => {
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor).toBeFocused()
@@ -113,7 +117,7 @@ test('block markers and pasted fences stay prose', async ({ page }) => {
     await expect(editor.locator('p').last()).toHaveText(marker.trim())
     await page.keyboard.press('Enter')
   }
-  await editor.evaluate(element => {
+  await editor.evaluate((element) => {
     const clipboardData = new DataTransfer()
     clipboardData.setData('text/plain', '**Before**\n\n```\nexample\n```')
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
@@ -124,7 +128,9 @@ test('block markers and pasted fences stay prose', async ({ page }) => {
 })
 
 test('existing code and math blocks still load', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.draft', '```js\nexample\n```\n\n$$\nx+y\n$$'))
+  await page.addInitScript(() =>
+    localStorage.setItem('threadmark.draft', '```js\nexample\n```\n\n$$\nx+y\n$$'),
+  )
   await page.goto('/')
   await expect(page.locator('#writing pre')).toHaveText('example')
   await expect(page.locator('#writing p')).toContainText('x+y')
@@ -161,18 +167,21 @@ test('selection toolbar and revision shortcuts use Markdown', async ({ page }) =
   await page.keyboard.press('ControlOrMeta+Shift+x')
   await page.keyboard.press('ControlOrMeta+Shift+Period')
   await expect(editor.locator('blockquote del')).toHaveText('Revision')
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
     .toMatch(/^> ~~Revision~~\s*$/)
 })
 
 test('editing a paragraph preserves neighboring Markdown verbatim', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('threadmark.draft',
-    '## Opening\n\n_Unchanged_   text\n\nLast paragraph'))
+  await page.addInitScript(() =>
+    localStorage.setItem('threadmark.draft', '## Opening\n\n_Unchanged_   text\n\nLast paragraph'),
+  )
   await page.goto('/')
   await page.locator('#writing p').last().click()
   await page.keyboard.press('End')
   await page.keyboard.type(' revised')
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
     .toBe('## Opening\n\n_Unchanged_   text\n\nLast paragraph revised')
 })
 

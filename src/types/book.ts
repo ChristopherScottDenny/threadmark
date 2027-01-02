@@ -1,3 +1,4 @@
+/** Book metadata and reading estimates for the active vault. */
 export interface Book {
   source: string | null
   title: string | null

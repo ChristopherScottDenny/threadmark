@@ -9,13 +9,33 @@ const kinds = {
 }
 
 export function fileKind(file: VaultFile): keyof typeof kinds {
-  return file.path.startsWith('Chapters/') ? 'Chapters'
-    : file.path.startsWith('StoryBible/Characters/') ? 'Characters'
-    : file.path.startsWith('StoryBible/Places/') ? 'Places'
-    : file.path.startsWith('StoryBible/Items/') ? 'Items' : 'Files'
+  return file.path.startsWith('Chapters/')
+    ? 'Chapters'
+    : file.path.startsWith('StoryBible/Characters/')
+      ? 'Characters'
+      : file.path.startsWith('StoryBible/Places/')
+        ? 'Places'
+        : file.path.startsWith('StoryBible/Items/')
+          ? 'Items'
+          : 'Files'
 }
 
 export function FileIcon({ kind }: { kind: keyof typeof kinds }) {
-  return <svg className="file-icon" data-kind={kind} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={kinds[kind]}/></svg>
+  return (
+    <svg
+      className="file-icon"
+      data-kind={kind}
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={kinds[kind]} />
+    </svg>
+  )
 }
