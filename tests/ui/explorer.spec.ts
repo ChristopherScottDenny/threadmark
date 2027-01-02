@@ -37,15 +37,30 @@ test.beforeEach(async ({ page }) => {
         { path: '/second', name: 'Second', unavailable: false, opened: 200 },
       ],
     }
+    const callbacks = new Map<number, (message: unknown) => void>()
+    const listeners = new Map<number, string>()
+    let nextId = 0
     Object.assign(window, {
+      emitDesktop(event: string, payload?: string) {
+        const ids = [...listeners].filter(([, name]) => name === event)
+        if (ids.length !== 1) throw new Error(event + ' listener count ' + ids.length)
+        const id = ids[0][0]
+        callbacks.get(id)!({ event, id, payload })
+      },
       isTauri: true,
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
       __TAURI_INTERNALS__: {
         metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
-        transformCallback: () => 1,
+        transformCallback(handler: (message: unknown) => void) {
+          callbacks.set(++nextId, handler)
+          return nextId
+        },
         async invoke(
           command: string,
           args: {
+            event: string
+            handler: number
+            eventId: number
             enabled?: string[]
             recent?: string
             locate?: string
@@ -119,8 +134,16 @@ test.beforeEach(async ({ page }) => {
               : [{ field: 'summary', message: 'Missing value' }]
             return { completed: findings.length ? 0 : 1, total: 1, checks: [{ field: 'summary', findings }] }
           }
-          if (command === 'plugin:event|listen') return 1
-          if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
+          if (command === 'plugin:event|listen') {
+            listeners.set(args.handler, args.event)
+            return args.handler
+          }
+          if (command === 'plugin:event|unlisten') {
+            listeners.delete(args.eventId)
+            callbacks.delete(args.eventId)
+            return null
+          }
+          if (command === 'startup_theme') return null
           if (command === 'export_manuscript') {
             sessionStorage.setItem('exportRequest', JSON.stringify(args.request))
             const outcome = sessionStorage.getItem('exportOutcome')
@@ -837,12 +860,12 @@ test('welcome manages recents and locates a moved vault', async ({ page }) => {
   await expect(list).toContainText('Folder unavailable')
   await list.getByLabel('Reopen last vault at startup').uncheck()
   await expect(list.getByLabel('Reopen last vault at startup')).not.toBeChecked()
-  await list.getByLabel('Actions for Second').click()
+  await list.getByLabel('Second', { exact: true }).press('Shift+F10')
   await list.getByText('Rename').last().click()
   await list.getByLabel('Display name').fill('Notebook')
   await list.getByText('Save').click()
   await expect(list.getByText('Notebook')).toBeVisible()
-  await list.getByLabel('Actions for Notebook').click()
+  await list.getByLabel('Notebook', { exact: true }).press('Shift+F10')
   await list.getByText('Remove from list').last().click()
   await expect(list.getByText('Notebook')).toHaveCount(0)
   await list.getByText('Locate…').click()
@@ -1095,10 +1118,10 @@ test('explorer shares file icons with Quick Open and fits the minimum width', as
 
 test('pin, filter, switch by keyboard and close to the manager', async ({ page }) => {
   const list = page.locator('#welcome .recent-vaults')
-  await list.getByLabel('Actions for Second').click()
+  await list.getByLabel('Second', { exact: true }).press('Shift+F10')
   await list.getByText('Pin', { exact: true }).click()
   await expect(list.getByText('Pinned')).toBeVisible()
-  await list.getByLabel('Actions for Second').click()
+  await list.getByLabel('Second', { exact: true }).press('Shift+F10')
   await list.getByText('Unpin').click()
   await list.getByLabel('Search vaults').fill('/sec')
   await expect(list.getByText('Locate…')).toHaveCount(0)
@@ -1380,7 +1403,7 @@ test('Story Bible deletion preserves the other editor and supports restore and c
   await expect(page.locator('#preview .ProseMirror')).toHaveText('A character')
   const dialog = page.getByRole('dialog')
   async function preview() {
-    await tree.getByLabel('Actions for Ada').click()
+    await tree.locator('.sheet-row button').filter({ hasText: 'Ada' }).first().press('Shift+F10')
     await dialog.getByText('Delete…').click()
     await expect(dialog).toContainText('References in 2 chapters')
     await expect(dialog.locator('dd')).toHaveText(['7', '2', '3', '1', '0'])
@@ -1814,4 +1837,145 @@ test('main window restores on a connected display and skips a missing display', 
     JSON.stringify({ Physical: { width: 1000, height: 700 } }),
   )
   expect(await restore(3000)).toBeNull()
+})
+
+test('interface zoom respects bounds and persists without a vault', async ({ page }) => {
+  const enabled = () => page.evaluate(() => Reflect.get(window, 'enabledCommands'))
+  const zoom = async (action: string) => {
+    await page.keyboard.press('ControlOrMeta+Shift+p')
+    await page.locator('#command-zoom-' + action).click()
+  }
+  await expect.poll(enabled).toContain('zoom-in')
+  await expect.poll(enabled).not.toContain('zoom-reset')
+  for (let i = 0; i < 3; i++) await zoom('in')
+  await expect.poll(enabled).not.toContain('zoom-in')
+  await page.reload()
+  await expect.poll(enabled).toContain('zoom-reset')
+  await expect.poll(enabled).not.toContain('zoom-in')
+  await zoom('reset')
+  await expect.poll(enabled).not.toContain('zoom-reset')
+  for (let i = 0; i < 2; i++) await zoom('out')
+  await expect.poll(enabled).not.toContain('zoom-out')
+})
+
+function desktopEvent(page: Page, action?: string) {
+  return page.evaluate((action) => {
+    const emit = Reflect.get(window, 'emitDesktop') as (event: string, payload?: string) => void
+    emit(action ? 'writer-action' : 'tauri://close-requested', action)
+  }, action)
+}
+
+test('native command availability follows vault, chapter, sheet and read-only focus', async ({ page }) => {
+  const check = async (present: string[], absent: string[]) => {
+    await expect
+      .poll(() => page.evaluate(() => Reflect.get(window, 'enabledCommands')))
+      .toEqual(expect.arrayContaining(present))
+    for (const id of absent)
+      await expect.poll(() => page.evaluate(() => Reflect.get(window, 'enabledCommands'))).not.toContain(id)
+  }
+  await check(['open', 'settings'], ['add-act', 'export', 'save', 'bullet-list', 'beat', 'chapter', 'split'])
+  await openWithExplorer(page)
+  await check(['add-act', 'export'], ['save', 'bullet-list', 'beat', 'chapter', 'split'])
+  const tree = page.locator('#explorer')
+  await tree.getByText('Story Bible').click()
+  await tree.getByText('Ada', { exact: true }).click()
+  await check(['save', 'chapter', 'ordered-list', 'split'], ['beat', 'scene', 'entities'])
+  await tree.getByText('Morning', { exact: true }).click()
+  await check(['save', 'beat', 'scene', 'entities', 'bullet-list'], ['chapter'])
+  await tree.getByText('Night', { exact: true }).click({ button: 'right' })
+  await page.getByText('Open read-only in split view').click()
+  const reference = page.getByLabel('Read-only text')
+  await reference.focus()
+  await check(['split', 'settings'], ['bold', 'ordered-list', 'beat', 'undo'])
+  await desktopEvent(page, 'ordered-list')
+  await expect(page.locator('main ol')).toHaveCount(0)
+  await expect(reference).toHaveText('Night')
+  await page.locator('#preview .ProseMirror').focus()
+  await check(['ordered-list', 'beat'], ['chapter'])
+})
+
+test('native actions cannot edit behind Settings or an independent context dialog', async ({ page }) => {
+  await openWithExplorer(page)
+  const row = page.locator('#explorer').getByText('Morning', { exact: true })
+  await row.click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  await desktopEvent(page, 'settings')
+  for (const selector of ['#preferences', '#sheet-menu']) {
+    if (selector === '#sheet-menu') await row.click({ button: 'right' })
+    const dialog = page.locator(selector)
+    await expect(dialog).toBeVisible()
+    await desktopEvent(page, 'bullet-list')
+    await desktopEvent(page, 'export')
+    await expect(dialog).toBeVisible()
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
+    await expect(editor.locator('ul')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+  }
+})
+
+test('native formatting and lists target only the focused split pane', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.locator('#explorer').getByText('Morning').click()
+  await page.getByRole('button', { name: 'Split view' }).click()
+  await page.locator('#quick-results [title="Chapters/c.md"]').click()
+  const morning = page.locator('main[aria-label="Chapters/d.md"] .ProseMirror')
+  const night = page.locator('main[aria-label="Chapters/c.md"] .ProseMirror')
+  await expect(night).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+a')
+  await desktopEvent(page, 'bold')
+  await expect(night.locator('strong')).toHaveText('Night')
+  await morning.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await desktopEvent(page, 'ordered-list')
+  await expect(morning.locator('ol li')).toHaveText('Day breaks')
+  await expect(morning.locator('strong')).toHaveCount(0)
+  await expect(night.locator('ol')).toHaveCount(0)
+  await night.click()
+  await desktopEvent(page, 'bullet-list')
+  await expect(night.locator('ul strong')).toHaveText('Night')
+  await desktopEvent(page, 'undo')
+  await expect(night.locator('ul')).toHaveCount(0)
+  await expect(morning.locator('ol li')).toHaveText('Day breaks')
+})
+
+test('native quit waits for saved prose and leaves failed edits recoverable', async ({ page }) => {
+  await openWithExplorer(page)
+  await page.locator('#explorer').getByText('Morning').click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  await page.evaluate(() => {
+    const api = Reflect.get(window, '__TAURI_INTERNALS__') as {
+      invoke: (command: string, args: { body: string }) => Promise<unknown>
+    }
+    const invoke = api.invoke
+    const trace: string[] = []
+    Reflect.set(window, 'closeTrace', trace)
+    api.invoke = async (command, args) => {
+      if (command === 'plugin:window|destroy') {
+        trace.push('destroy')
+        return
+      }
+      if (command === 'save_file') {
+        trace.push(args.body.trim())
+        if (trace.length === 1) throw 'Save blocked'
+        await new Promise<void>((resolve) => Reflect.set(window, 'finishSave', resolve))
+        trace.push('saved')
+        return { body: args.body, words: 1 }
+      }
+      return invoke(command, args)
+    }
+  })
+  const trace = () => page.evaluate(() => Reflect.get(window, 'closeTrace'))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Unsaved')
+  await desktopEvent(page)
+  await expect(page.locator('footer')).toContainText('Save blocked')
+  await expect(editor).toHaveText('Unsaved')
+  expect(await trace()).toEqual(['Unsaved'])
+  await desktopEvent(page)
+  await expect.poll(trace).toEqual(['Unsaved', 'Unsaved'])
+  await page.evaluate(() => (Reflect.get(window, 'finishSave') as () => void)())
+  await expect.poll(trace).toEqual(['Unsaved', 'Unsaved', 'saved', 'destroy'])
 })

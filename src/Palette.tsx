@@ -16,6 +16,7 @@ const aliases: Record<string, string> = {
 }
 
 interface Props {
+  readOnly: boolean
   showShortcuts: boolean
   split: boolean
   canSplit: boolean
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function Palette({
+  readOnly,
   showShortcuts,
   split,
   canSplit,
@@ -44,6 +46,7 @@ export function Palette({
     hasVault,
     desktop,
     inFile,
+    readOnly,
     chapter,
   })
   const entries = Object.entries(groups).flatMap(([group, items]) =>

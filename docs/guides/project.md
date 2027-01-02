@@ -28,7 +28,8 @@ Choose **Switch vault** from **File** or the command
 palette, or press Cmd+Shift+O (Ctrl+Shift+O on Windows and Linux).
 The Vault Manager shows pinned vaults and up to 20 recent vaults. Search by
 name or path, use the arrow keys and press Enter to open a result.
-Use **…** beside a vault to pin, unpin, rename or remove it.
+Right-click a vault or focus it and press **Shift+F10** to pin, unpin, rename
+or remove it from the list.
 **File → Close Vault** returns to the manager and clears the last startup
 target while keeping the vault in the list. Threadmark saves both panes before switching. If saving
 fails, the current vault stays open. **Rename** changes the display name on

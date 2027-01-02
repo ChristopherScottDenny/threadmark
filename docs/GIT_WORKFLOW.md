@@ -28,9 +28,30 @@ git switch --create feature/<short-description> origin/develop
 
 ## Releases
 
-1. Set `[workspace.package].version` in the root `Cargo.toml` and run `pnpm version:sync` on the preparation branch. Include the manifest and lockfile updates in the PR to `develop`. Make sure `develop` is green.
+1. On a preparation branch from the latest `develop`, run `git fetch origin --tags` and `pnpm changelog:preview`. Choose the version manually, set `[workspace.package].version` in the root `Cargo.toml`, then run `pnpm version:sync` and `pnpm changelog`. Review the dated section in [CHANGELOG.md](../CHANGELOG.md) and include it with the manifest and lockfile updates in the PR to `develop`. Make sure `develop` is green.
 2. Open a pull request from `develop` into `main` and merge it with a **merge commit** (no squash or rebase, so `main` stays an ancestor-compatible history of `develop`).
 3. Tag the resulting `main` commit `vX.Y.Z` (for example `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`). The [release workflow](../.github/workflows/release-cli.yml) checks that the tag matches the workspace version and calls the [desktop workflow](../.github/workflows/release-desktop.yml). A single publish job uploads all 12 assets once every build succeeds.
+
+### Review release notes
+
+The preview uses the pinned git-cliff configuration in [cliff.toml](../cliff.toml)
+and the commits after the most recent release. Use a full clone with tags.
+The initial v0.5 draft has a `reviewed-through` comment marking the last
+commit already covered by hand. Preparation removes it automatically.
+
+On each push to `develop`, the frontend CI job uploads a `changelog-preview`
+artifact. Review the draft for duplicate entries, group related features, add
+highlights and migration guidance, and check the UTC date before tagging.
+Legacy subjects appear under Changed. See the [prefix guide](../CONTRIBUTING.md#write-a-release-note).
+
+`pnpm changelog` writes a new section once per version. Edit that section
+directly for any late changes. Run `pnpm changelog:check` and inspect
+`node scripts/changelog.mjs --notes vX.Y.Z` with the actual tag name.
+The release PR and tag checks require a matching latest section and an
+empty Unreleased section. The tag workflow publishes those reviewed notes
+with the source and license notice. The documentation site shows the
+history through each selected release. Next also shows the maintained
+Unreleased section.
 
 ### Desktop distribution
 
@@ -44,7 +65,7 @@ The build rejects partial credential sets. Repository secrets are supplied only 
 
 ## Hotfixes
 
-1. Branch `hotfix/<short-description>` from `main` and open a pull request into `main`.
+1. Branch `hotfix/<short-description>` from `main`. Commit the fix, select the patch version, and follow the same version sync and changelog preparation steps before opening a PR into `main`.
 2. After merging, tag a patch release `vX.Y.Z` on `main`.
 3. Open a pull request from `main` into `develop` (back-merge) to carry the fix forward.
 

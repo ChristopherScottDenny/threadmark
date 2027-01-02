@@ -47,7 +47,10 @@ export function useCommands(
     document.addEventListener('keydown', keydown, true)
     const subscriptions = desktop
       ? [
-          listen<string>('writer-action', (event) => command(event.payload)),
+          listen<string>('writer-action', (event) => {
+            // Some dialogs, including Explorer actions, own their state outside App.
+            if (!document.querySelector('dialog[open]')) command(event.payload)
+          }),
           getCurrentWindow().onCloseRequested((event) => {
             event.preventDefault()
             close()

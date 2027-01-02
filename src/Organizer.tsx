@@ -3,6 +3,7 @@ import { Modal } from './Modal'
 import type { OutlineItem, Organization, OrganizeRequest } from './types/vault'
 
 interface Props {
+  initialAdd: boolean
   state: Organization
   run: (request: OrganizeRequest) => void
   close: () => void
@@ -15,11 +16,11 @@ function flatten(item: OutlineItem, depth = 0): { item: OutlineItem; depth: numb
   return [{ item, depth }, ...item.children.flatMap((child) => flatten(child, depth + 1))]
 }
 
-export function Organizer({ state, run, close, busy, error }: Props) {
+export function Organizer({ initialAdd, state, run, close, busy, error }: Props) {
   const [source, select] = useState('')
   const [drag, dragging] = useState('')
   const [hint, preview] = useState('')
-  const [adding, add] = useState(false)
+  const [adding, add] = useState(initialAdd)
   const rows = state.outline.children.flatMap((item) => flatten(item))
   const selected = rows.find((row) => row.item.address === (drag || source))
   const grouped = state.outline.children.length > 1

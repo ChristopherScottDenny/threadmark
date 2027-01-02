@@ -3,7 +3,7 @@ import { savePreference, usePreferences } from './preferences'
 import type { Scope } from './types/preferences'
 import type { ManuscriptAction } from './ManuscriptDialog'
 import { splitScenes } from './scenes'
-import { Modal } from './Modal'
+import { useContextActions, type ItemAction } from './ContextActions'
 import { FileIcon, fileKind } from './FileIcon'
 import { mod } from './commands'
 import { nameKey, sheetNames } from './storySheets'
@@ -104,13 +104,7 @@ function Tree({
   | 'sceneCount'
   | 'jumpToScene'
 >) {
-  const [menu, setMenu] = useState<{
-    file: VaultFile
-    x: number
-    y: number
-    scene?: number
-    label?: string
-  }>()
+  const context = useContextActions()
   const [expanded, setExpanded] = useState<string[]>([])
   const [search, setSearch] = useState('')
   const drag = useOutlineDrag(manuscript.move, manuscript.busy)
@@ -140,6 +134,42 @@ function Tree({
   }
 
   function actions(file: VaultFile, content: React.ReactNode, label = title(file), number?: number) {
+    const isScene = number !== undefined
+    const kind = isScene ? 'scene' : 'chapter'
+    const chapter = file.path.startsWith('Chapters/')
+    const manage = (operation: ManuscriptAction['operation']) =>
+      manuscript.manage({ operation, path: file.path, scene: number })
+    const items: ItemAction[] = [
+      { text: 'Open', action: () => (isScene ? manuscript.open(file, number) : select(file)) },
+    ]
+    if (!isScene) {
+      items.push({
+        text: 'Open in split view',
+        enabled: !!active && active !== file,
+        action: () => sheets.beside(file),
+      })
+      if (active)
+        items.push({ text: 'Open read-only in split view', action: () => sheets.beside(file, true) })
+    }
+    if (chapter) {
+      items.push(
+        { text: 'New ' + kind + ' above', action: () => manage('above') },
+        { text: 'New ' + kind + ' below', action: () => manage('below') },
+      )
+      if (!isScene)
+        items.push(
+          {
+            text: 'Edit first scene',
+            action: () => manuscript.manage({ operation: 'rename', path: file.path, scene: 0 }),
+          },
+          { text: 'Add scene', action: () => manage('add') },
+        )
+      items.push(
+        { text: isScene ? 'Edit scene details' : 'Rename chapter', action: () => manage('rename') },
+        { text: 'Duplicate ' + kind, action: () => manage('duplicate') },
+      )
+    }
+    items.push({ text: 'Delete…', action: () => (chapter ? manage('delete') : sheets.remove(file)) })
     return (
       <div
         className="sheet-row"
@@ -147,33 +177,12 @@ function Tree({
           ? drag({ path: file.path, scene: number === undefined ? undefined : number + 1 })
           : {})}
         key={number ?? file.path}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          setMenu({ file, x: event.clientX, y: event.clientY, scene: number, label })
-        }}
+        {...context.bind(label, items)}
       >
         {content}
-        <button
-          className="sheet-more"
-          aria-label={`Actions for ${label}`}
-          onClick={(event) => {
-            event.preventDefault()
-            const rect = event.currentTarget.getBoundingClientRect()
-            setMenu({ file, x: rect.left, y: rect.bottom, scene: number, label })
-          }}
-        >
-          •••
-        </button>
       </div>
     )
   }
-  function manage(operation: ManuscriptAction['operation']) {
-    setMenu(undefined)
-    manuscript.manage({ operation, path: menu?.file.path, scene: menu?.scene })
-  }
-  const isScene = menu?.scene !== undefined
-  const isChapter = menu?.file.path.startsWith('Chapters/')
-  const kind = isScene ? 'scene' : 'chapter'
   const sorted = orderedFiles(vault.files)
   const folder = (prefix: string) => sorted.filter((file) => file.path.startsWith(prefix + '/'))
   const chapters = folder('Chapters')
@@ -205,7 +214,7 @@ function Tree({
             onClick={(event) => {
               event.preventDefault()
               event.currentTarget.closest('details')?.setAttribute('open', '')
-              manage('new')
+              manuscript.manage({ operation: 'new' })
             }}
           >
             + New
@@ -253,7 +262,7 @@ function Tree({
             </details>
           )
         })}
-        <button className="open-trash" onClick={() => manage('trash')}>
+        <button className="open-trash" onClick={() => manuscript.manage({ operation: 'trash' })}>
           Manuscript Trash
         </button>
       </details>
@@ -323,85 +332,7 @@ function Tree({
           Trash
         </button>
       </details>
-      {menu && (
-        <Modal
-          id="sheet-menu"
-          aria-label={`Actions for ${menu.label}`}
-          style={{
-            left: Math.max(4, Math.min(menu.x, innerWidth - 210)),
-            top: Math.max(4, Math.min(menu.y, innerHeight - (isChapter ? 328 : 156))),
-          }}
-          onCancel={() => setMenu(undefined)}
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setMenu(undefined)
-          }}
-        >
-          <strong>{menu.label}</strong>
-          <button
-            onClick={() => {
-              setMenu(undefined)
-              if (menu.scene !== undefined) manuscript.open(menu.file, menu.scene)
-              else select(menu.file)
-            }}
-          >
-            Open
-          </button>
-          {!isScene && (
-            <button
-              disabled={!active || active === menu.file}
-              onClick={() => {
-                setMenu(undefined)
-                sheets.beside(menu.file)
-              }}
-            >
-              Open in split view
-            </button>
-          )}
-          {!isScene && active && (
-            <button
-              onClick={() => {
-                setMenu(undefined)
-                sheets.beside(menu.file, true)
-              }}
-            >
-              Open read-only in split view
-            </button>
-          )}
-          {isChapter && (
-            <>
-              <button onClick={() => manage('above')}>New {kind} above</button>
-              <button onClick={() => manage('below')}>New {kind} below</button>
-              {!isScene && (
-                <button
-                  onClick={() => {
-                    manuscript.manage({ operation: 'rename', path: menu.file.path, scene: 0 })
-                    setMenu(undefined)
-                  }}
-                >
-                  Edit first scene
-                </button>
-              )}
-              {!isScene && <button onClick={() => manage('add')}>Add scene</button>}
-              <button onClick={() => manage('rename')}>
-                {isScene ? 'Edit scene details' : 'Rename chapter'}
-              </button>
-              <button onClick={() => manage('duplicate')}>Duplicate {kind}</button>
-            </>
-          )}
-          <button
-            className="danger"
-            onClick={() => {
-              if (isChapter) manage('delete')
-              else {
-                setMenu(undefined)
-                sheets.remove(menu.file)
-              }
-            }}
-          >
-            Delete…
-          </button>
-        </Modal>
-      )}
+      {context.dialog}
     </>
   )
 }

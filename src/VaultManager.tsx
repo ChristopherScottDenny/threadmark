@@ -1,3 +1,4 @@
+import { useContextActions } from './ContextActions'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import type { RegistryAction, VaultRegistry } from './types/vault'
@@ -18,7 +19,7 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
   const [error, setError] = useState('')
 
   const [query, setQuery] = useState('')
-  const [menu, setMenu] = useState('')
+  const context = useContextActions()
   const matches = registry?.recent.filter((v) =>
     [v.alias, v.name, v.path].some((value) => value?.toLowerCase().includes(query.trim().toLowerCase())),
   )
@@ -30,7 +31,7 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
       const result = await invoke<VaultRegistry>('vault_registry', { request })
       setRegistry(result)
       setEditing('')
-      setMenu('')
+
       if (request.action === 'rename' && request.path === result.last) {
         const entry = result.recent.find((v) => v.path === request.path)
         if (entry) rename?.(entry.alias ?? entry.name)
@@ -54,10 +55,10 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
       className="recent-vaults"
       disabled={busy || pending}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && (editing || menu)) {
+        if (event.key === 'Escape' && editing) {
           event.preventDefault()
           setEditing('')
-          setMenu('')
+
           return
         }
         if (editing || !['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return
@@ -97,7 +98,6 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
           onChange={(event) => {
             setQuery(event.target.value)
             setEditing('')
-            setMenu('')
           }}
         />
         {(error || message) && <p role="alert">{error || message}</p>}
@@ -117,7 +117,28 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
                   <section key={String(pinned)}>
                     <h3>{pinned ? 'Pinned' : 'Recent'}</h3>
                     {entries.map(({ path, alias, name, opened, unavailable }) => (
-                      <article key={path}>
+                      <article
+                        key={path}
+                        {...(editing !== path &&
+                          !busy &&
+                          !pending &&
+                          context.bind(alias ?? name, [
+                            {
+                              text: pinned ? 'Unpin' : 'Pin',
+                              action: () => void update({ action: 'pin', path, enabled: !pinned }),
+                            },
+                            {
+                              text: 'Show in folder',
+                              enabled: !unavailable,
+                              action: () => void update({ action: 'reveal', path }),
+                            },
+                            { text: 'Rename', action: () => setEditing(path) },
+                            {
+                              text: 'Remove from list',
+                              action: () => void update({ action: 'remove', path }),
+                            },
+                          ]))}
+                      >
                         {editing === path ? (
                           <form
                             onSubmit={(event) => {
@@ -158,38 +179,6 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
                               </small>
                             </button>
                             {unavailable && <button onClick={() => select(path, true)}>Locate…</button>}
-                            <button
-                              aria-label={'Actions for ' + (alias ?? name)}
-                              aria-expanded={menu === path}
-                              onClick={() => setMenu(menu === path ? '' : path)}
-                            >
-                              •••
-                            </button>
-                            {menu === path && (
-                              <div>
-                                <button
-                                  onClick={() => void update({ action: 'pin', path, enabled: !pinned })}
-                                >
-                                  {pinned ? 'Unpin' : 'Pin'}
-                                </button>
-                                {!unavailable && (
-                                  <button onClick={() => void update({ action: 'reveal', path })}>
-                                    Show in folder
-                                  </button>
-                                )}
-                                <button
-                                  onClick={() => {
-                                    setMenu('')
-                                    setEditing(path)
-                                  }}
-                                >
-                                  Rename
-                                </button>
-                                <button onClick={() => void update({ action: 'remove', path })}>
-                                  Remove from list
-                                </button>
-                              </div>
-                            )}
                           </>
                         )}
                       </article>
@@ -209,6 +198,7 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
           </>
         )}
       </div>
+      {context.dialog}
     </fieldset>
   )
 }

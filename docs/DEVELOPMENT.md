@@ -172,6 +172,13 @@ The desktop job runs on macOS so the native menu is included. UI coverage
 uses Istanbul with Playwright. The normal dev server and production bundle
 do not include instrumentation.
 
+After the required checks pass on a push to `develop`, CI combines the three
+line counts in the `coverage-counts` artifact. The [README](../README.md)
+badges show the percentage of covered lines for each component, rounded to
+one decimal place. The [published counts](https://christopherscottdenny.github.io/threadmark/coverage/coverage.json)
+include the commit and GitHub Actions run ID. Each run retains its detailed
+HTML reports as separate artifacts.
+
 Follow the [Git workflow](GIT_WORKFLOW.md) for branch names and PR targets.
 
 ## Desktop packaging
@@ -225,9 +232,18 @@ The Pages build uses the highest stable `vX.Y.Z` tag for each minor series.
 The latest series lives at `/threadmark/`, older ones at paths like
 `/threadmark/v0.4/`, and Next at `/threadmark/next/`. Next uses the working
 copy locally and `origin/develop` in CI. Fetch tags before building locally.
-Without tags, the working copy is the only version. Pushing a release tag
-or changing the docs on `develop` or `main` rebuilds the site. Allow those
-branches and release tags in the GitHub Pages environment deployment rules.
+Without tags, the working copy is the only version.
+
+A successful CI push run on `develop` triggers the Documentation workflow.
+It publishes the site and three coverage badges in one Pages deployment.
+Pull requests do not publish. Release tags, documentation changes on `main`
+and manual rebuilds use the latest successful `develop` push. If its artifact
+has expired, these rebuilds reuse the last published counts. To preview the
+badges locally, download the `coverage-counts` artifact and run
+`node scripts/coverage-badges.mjs coverage.json website/dist/coverage`
+after `pnpm docs:build`.
+
+Allow both branches and release tags in the GitHub Pages environment deployment rules.
 Enable **Settings → Pages → Build and deployment → GitHub Actions** in the
 repository before the first deployment.
 
@@ -358,10 +374,11 @@ writing settings. Timings exclude model loading and are diagnostic only.
 
 After installing the workspace dependencies, run `pnpm exec playwright install chromium`
 once and then `pnpm screenshots`. Leave port 1438 free for the local Vite server.
-The command overwrites the framed WebP files in [docs/screenshots](screenshots/).
+The command refreshes 17 application images in [docs/screenshots](screenshots/).
+The three macOS installation screenshots are maintained separately.
 Review them at full size before publishing. System fonts can vary across machines.
 
 Edit the fictional Tide Atlas manuscript and scenes in
 [public.screenshots.ts](../tests/ui/public.screenshots.ts). The renderer uses the
-real frontend in Chromium with simulated Tauri responses for the vault, analysis
-and revision history. It never opens a local manuscript or captures OS window chrome.
+real frontend in Chromium with simulated Tauri responses for the vault, settings,
+checklist, plot threads, manuscript outline, analysis and revision history. It never opens a local manuscript or captures OS window chrome.

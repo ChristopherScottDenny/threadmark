@@ -90,6 +90,8 @@ jobs:
         run: cargo audit --file src-tauri/Cargo.lock
 
   rust-coverage:
+    outputs:
+      lines: ${{ steps.measure.outputs.lines }}
     name: Rust Coverage
     runs-on: ubuntu-latest
 
@@ -113,6 +115,13 @@ jobs:
       - name: Generate coverage report
         run: cargo llvm-cov --workspace --html --output-dir coverage-report --fail-under-lines 85 --locked
 
+      - name: Measure core and CLI lines
+        id: measure
+        shell: bash
+        run: |
+          cargo llvm-cov report --json --summary-only |
+            jq -er '"lines=" + (.data[0].totals.lines | {covered, count} | tojson)' >> "$GITHUB_OUTPUT"
+
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -121,11 +130,15 @@ jobs:
           if-no-files-found: error
 
   frontend-check:
+    outputs:
+      lines: ${{ steps.measure.outputs.lines }}
     name: TypeScript & Frontend Check
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Check if frontend exists
         id: check_fe
@@ -167,6 +180,27 @@ jobs:
       - name: Check repository formatting, lint and types
         run: pnpm quality portable
 
+      - name: Validate changelog and test release note generation
+        run: pnpm changelog:check
+
+      - name: Verify reviewed notes for the release
+        if: github.base_ref == 'main' || github.ref_type == 'tag'
+        run: |
+          version=$(node scripts/release-version.mjs)
+          node scripts/changelog.mjs --notes "v$version"
+
+      - name: Draft unreleased changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        run: node scripts/changelog.mjs --preview > changelog-preview.md
+
+      - name: Upload changelog preview
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: changelog-preview
+          path: changelog-preview.md
+          if-no-files-found: error
+
       - name: Build frontend bundle
         if: steps.check_fe.outputs.exists == 'true'
         run: pnpm build
@@ -180,6 +214,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Browser UI tests and coverage (85% lines)
+        id: measure
         if: steps.check_fe.outputs.exists == 'true'
         run: pnpm coverage:ui
 
@@ -192,6 +227,8 @@ jobs:
           if-no-files-found: error
 
   desktop-tests:
+    outputs:
+      lines: ${{ steps.measure.outputs.lines }}
     name: Tauri desktop tests
     runs-on: ${{ github.base_ref == 'main' && 'macos-15-intel' || 'macos-latest' }}
     steps:
@@ -210,6 +247,13 @@ jobs:
         run: bash scripts/quality.sh desktop
       - name: Desktop tests and coverage (85% lines)
         run: scripts/desktop-coverage.sh
+      - name: Measure desktop lines
+        id: measure
+        shell: bash
+        working-directory: src-tauri
+        run: |
+          cargo llvm-cov report --ignore-filename-regex 'src/(.*/)?tests\.rs$' --json --summary-only |
+            jq -er '"lines=" + (.data[0].totals.lines | {covered, count} | tojson)' >> "$GITHUB_OUTPUT"
       - name: Upload desktop coverage
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -254,3 +298,21 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Combine line counts for the documentation site
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        env:
+          CORE_LINES: ${{ needs.rust-coverage.outputs.lines }}
+          DESKTOP_LINES: ${{ needs.desktop-tests.outputs.lines }}
+          UI_LINES: ${{ needs.frontend-check.outputs.lines }}
+        run: |
+          jq -n --argjson core "$CORE_LINES" --argjson desktop "$DESKTOP_LINES" --argjson ui "$UI_LINES" \
+            '{core: $core, desktop: $desktop, ui: $ui, commit: env.GITHUB_SHA, run: env.GITHUB_RUN_ID}' > coverage.json
+      - name: Upload coverage counts for Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-counts
+          path: coverage.json
+          if-no-files-found: error
+          overwrite: true

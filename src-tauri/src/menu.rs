@@ -11,10 +11,6 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menu.insert(&Submenu::new(app, "File", true)?, 0)?;
     #[cfg(not(target_os = "macos"))]
     menu.insert(&Submenu::new(app, "View", true)?, 2)?;
-    #[cfg(target_os = "linux")]
-    if let Some(MenuItemKind::Submenu(file)) = menu.items()?.first() {
-        file.append(&PredefinedMenuItem::quit(app, None)?)?;
-    }
     let commands: Vec<Command> =
         serde_json::from_str(include_str!("../../src/desktopCommands.json"))
             .expect("bundled desktop command registry");
@@ -31,6 +27,27 @@ pub fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         };
         let name = sub.text()?;
         let application = cfg!(target_os = "macos") && name == app.package_info().name;
+        if application || (!cfg!(target_os = "macos") && name == "File") {
+            // The default Quit terminates the app directly. Request a close instead
+            // so both editors finish saving before the main window is destroyed.
+            // Tauri puts Quit last on macOS and Windows and omits it on Linux.
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Some(last) = sub.items()?.len().checked_sub(1) {
+                sub.remove_at(last)?;
+            }
+            let label = if application {
+                format!("Quit {}", app.package_info().name)
+            } else {
+                "Quit".to_owned()
+            };
+            sub.append(&MenuItem::with_id(
+                app,
+                "quit-main",
+                label,
+                true,
+                Some("CmdOrCtrl+Q"),
+            )?)?;
+        }
         if name == "Edit" {
             // Use ProseMirror history while retaining the OS clipboard actions.
             sub.remove_at(0)?;
@@ -115,6 +132,15 @@ pub fn enable_commands<R: tauri::Runtime>(
 
 /// Forward native writer menu selections to the frontend.
 pub fn handle(app: &AppHandle, event: tauri::menu::MenuEvent) {
+    if event.id().as_ref() == "quit-main" {
+        use tauri::Manager;
+        if let Some(window) = app.get_webview_window("main") {
+            if let Err(error) = window.close() {
+                eprintln!("Could not close the editor: {error}");
+            }
+        }
+        return;
+    }
     if let Some(action) = event.id().as_ref().strip_prefix("writer-") {
         if let Err(error) = app.emit("writer-action", action) {
             eprintln!("Could not deliver menu action: {error}");

@@ -3,6 +3,16 @@
   Threadmark
 </h1>
 
+[![CI on develop](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/ci.yml?query=branch%3Adevelop)
+[![Rust core and CLI line coverage on develop](https://christopherscottdenny.github.io/threadmark/coverage/core.svg)](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/ci.yml?query=branch%3Adevelop+event%3Apush)
+[![Desktop line coverage on develop](https://christopherscottdenny.github.io/threadmark/coverage/desktop.svg)](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/ci.yml?query=branch%3Adevelop+event%3Apush)
+[![UI line coverage on develop](https://christopherscottdenny.github.io/threadmark/coverage/ui.svg)](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/ci.yml?query=branch%3Adevelop+event%3Apush)
+[![Documentation on develop](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/docs.yml/badge.svg?branch=develop)](https://github.com/ChristopherScottDenny/threadmark/actions/workflows/docs.yml?query=branch%3Adevelop)
+[![Latest release](https://img.shields.io/github/v/release/ChristopherScottDenny/threadmark)](https://github.com/ChristopherScottDenny/threadmark/releases/latest)
+[![View changelog](https://img.shields.io/badge/changelog-view-blue)](CHANGELOG.md)
+[![View roadmap](https://img.shields.io/badge/roadmap-view-blue)](docs/ROADMAP.md)
+[![License AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+
 > [!WARNING]
 > **Active Development:** This project is currently in active early development. Features, file formats, and APIs are subject to breaking changes without notice. Please back up your files regularly before using it with important work.
 
@@ -10,7 +20,7 @@ Threadmark is a local-first writing studio for novels. Keep your chapters,
 characters, places, and items together in a folder of Markdown files you can open
 in any editor.
 
-[Writer’s guide](docs/WRITING.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
+[Documentation](https://christopherscottdenny.github.io/threadmark/) · [Writer’s guide](docs/WRITING.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Feature comparison](docs/COMPETITIVE_ANALYSIS.md)
 
 ![The chapter editor with the chapter list and Story Bible open on the left](docs/screenshots/hero.webp)
 
@@ -31,6 +41,12 @@ or choose **Start with an example** in the Vault Manager for an editable
 copy of [*The Dead Man's Key*](examples/README.md), a five-chapter Nolan Voss
 mystery with linked Story Bible entries and five plot threads.
 
+## Release plans
+
+The guides below cover the development build. [v0.5 — Plotting, Export & Revision](https://github.com/ChristopherScottDenny/threadmark/milestone/5)
+is in validation. [v0.6 — Editing & Story Planning](https://github.com/ChristopherScottDenny/threadmark/milestone/7)
+is planned to add project-wide Find & Replace, private inline comments and more scene planning tools.
+
 ## Writing with Threadmark
 
 | Task | What you can do |
@@ -43,10 +59,32 @@ mystery with linked Story Bible entries and five plot threads.
 | [Keep notes in view](docs/WRITING.md#edit-two-files-at-once) | Open a Story Bible sheet beside your chapter or compare two chapters. |
 | [Track progress](docs/WRITING.md#document-properties) | Set word-count and reading-time goals for each chapter in YAML frontmatter. |
 | [Check characters and places](docs/WRITING.md#check-characters-and-places) | Find names and aliases on your computer without uploading your manuscript. |
+| [Check a chapter](docs/guides/health.md) | Find missing details and unresolved character links, then jump to the field that needs attention. |
+| [Export a manuscript](docs/guides/export.md) | Save all or selected chapters offline as a Word document, PDF or EPUB. |
 | [Review revisions](docs/WRITING.md#save-a-revision) | Save named local Git revisions, compare drafts, and restore individual edits. |
 
 <details>
-<summary>View five more screenshots</summary>
+<summary>View more screenshots</summary>
+
+**Story Timeline**
+
+![Two plot threads mapped across six chapters of Tide Atlas](docs/screenshots/timeline.webp)
+
+**Manuscript organization**
+
+![Chapters and scenes arranged in two acts](docs/screenshots/organizer.webp)
+
+**Chapter Checklist**
+
+![A chapter with two completed checks and two missing fields](docs/screenshots/checklist.webp)
+
+**Manuscript export**
+
+![Exporting the first two chapters as a Word document](docs/screenshots/export.webp)
+
+**Writing preferences**
+
+![Writing settings for focus and smart punctuation](docs/screenshots/settings.webp)
 
 **Writing with the explorer hidden**
 
@@ -62,7 +100,7 @@ mystery with linked Story Bible entries and five plot threads.
 
 **Revision history**
 
-![The History tab listing three saved revisions of the open chapter](docs/screenshots/history.webp)
+![This file history showing two revisions and the First draft milestone](docs/screenshots/history.webp)
 
 **Nord Dark**
 

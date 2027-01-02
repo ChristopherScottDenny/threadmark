@@ -7,6 +7,8 @@ remain. Select an unfinished item to open **Properties** with the relevant
 field focused. Expand the completed list to review the checks that passed.
 Reviewing the checklist leaves the chapter unchanged.
 
+![Chapter Checklist for The Bell at Low Water with status and summary still to fill in](../screenshots/checklist.webp)
+
 By default Threadmark checks for an explicit title, status and summary, and
 checks each declared POV and character against Story Bible names and aliases.
 Several missing or ambiguous names count as one incomplete link check.

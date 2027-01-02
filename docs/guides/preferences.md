@@ -35,6 +35,8 @@ Use the font size control to change only the writing font. Hide the word
 count or estimated reading time independently. When word count is hidden,
 select **Writing summary** in the footer to see your goals.
 
+![Writing settings for focus, typewriter scrolling and smart punctuation](../screenshots/settings.webp)
+
 ## Proofreading
 
 In the desktop app, open the left file explorer and choose an English

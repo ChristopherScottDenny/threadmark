@@ -1,3 +1,4 @@
+import { useContextActions } from './ContextActions'
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useState } from 'react'
 import { Modal } from './Modal'
@@ -110,8 +111,10 @@ function Timeline({ path, tagged, review }: Pick<Props, 'path' | 'review'> & { t
     }
   }, [after, path, tagged])
 
+  const context = useContextActions()
   return (
     <>
+      {context.dialog}
       {rows.map((entry, index) => {
         const date = new Date(entry.time * 1000)
         const expanded = entry.id === selected
@@ -122,7 +125,14 @@ function Timeline({ path, tagged, review }: Pick<Props, 'path' | 'review'> & { t
             )}
             <div className="timeline-row" data-tagged={!!entry.tags.length}>
               <button
-                aria-expanded={path ? undefined : expanded}
+                {...context.bind(entry.summary || entry.id.slice(0, 7), [
+                  {
+                    text: expanded ? 'Hide revision details' : 'Show revision details',
+                    action: () => select(expanded ? '' : entry.id),
+                  },
+                  { text: 'Mark as milestone', action: () => setMark(entry) },
+                ])}
+                aria-expanded={expanded}
                 onClick={() => (path ? review(entry.id) : select(expanded ? '' : entry.id))}
               >
                 {entry.summary || entry.id.slice(0, 7)}
@@ -148,15 +158,6 @@ function Timeline({ path, tagged, review }: Pick<Props, 'path' | 'review'> & { t
                   </span>
                 ))}
               </button>
-              {path && (
-                <button
-                  aria-label={'Revision details for ' + entry.summary}
-                  aria-expanded={expanded}
-                  onClick={() => select(expanded ? '' : entry.id)}
-                >
-                  •••
-                </button>
-              )}
               {expanded && (
                 <div className="revision-details">
                   <RevisionId id={entry.id} />

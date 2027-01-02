@@ -1,8 +1,12 @@
 name: Documentation
 
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
   push:
-    branches: [main, develop]
+    branches: [main]
     tags: ['v*.*.*']
     paths:
       - '.github/workflows/docs.yml'
@@ -23,10 +27,16 @@ concurrency:
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
+      actions: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,6 +64,23 @@ jobs:
         env:
           DOCS_NEXT_REF: refs/remotes/origin/develop
         run: pnpm docs:build
+
+      - name: Include measured coverage in the Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Look up the newest successful push even when an older run finishes late.
+          run_id=$(gh run list --workflow ci.yml --branch develop --event push --status success \
+            --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$run_id"
+          if ! gh run download "$run_id" --name coverage-counts --dir "$RUNNER_TEMP/counts"; then
+            # A release or manual rebuild can outlive the CI artifact retention period.
+            test "$GITHUB_EVENT_NAME" != workflow_run
+            mkdir -p "$RUNNER_TEMP/counts"
+            curl -fsSL https://christopherscottdenny.github.io/threadmark/coverage/coverage.json \
+              -o "$RUNNER_TEMP/counts/coverage.json"
+          fi
+          node scripts/coverage-badges.mjs "$RUNNER_TEMP/counts/coverage.json" website/dist/coverage
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

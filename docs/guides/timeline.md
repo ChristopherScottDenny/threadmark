@@ -9,6 +9,8 @@ Each column is a chapter
 in Explorer order, including chapters you haven’t written yet. Select a
 chapter heading to open it.
 
+![Two plot threads across six chapters, with Eight strokes introducing the mystery and The last signal marking its climax](../screenshots/timeline.webp)
+
 ## Move the timeline to another display
 
 Select **Detach** in the timeline toolbar and drag the new window to another

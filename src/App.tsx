@@ -1,11 +1,11 @@
 import { resolveMove, type OutlineMove } from './useOutlineDrag'
-import { desktopGroups } from './commands'
+import { desktopGroups, editsManuscript } from './commands'
 import { Organizer } from './Organizer'
 import type { Organization, OrganizeRequest } from './types/vault'
 import { canEdit } from './WritingGoal'
 import { ReferencePane } from './ReferencePane'
 import type { Beat } from './plotting'
-import { useDevicePreferences } from './devicePreferences'
+import { changeDevice, zooms, useDevicePreferences } from './devicePreferences'
 import { TimelineHost } from './TimelineWindow'
 import { insertBeat } from './beats'
 import { readAnnotation } from './annotations'
@@ -73,6 +73,7 @@ const visibilityKey = 'threadmark.explorer.visible'
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
 type Dialog =
+  | 'add-act'
   | 'organize'
   | 'export'
   | 'manuscript'
@@ -144,10 +145,14 @@ export function App() {
   const pane = rightActive ? right : left
   const other = rightActive ? left : right
   const [referencePath, setReferencePath] = useState<string | null>(null)
+  const [referenceFocused, setReferenceFocused] = useState(false)
   const reference =
     pane.current && referencePath ? vault?.files.find((entry) => entry.path === referencePath) : undefined
   useLayoutEffect(() => {
-    if (!reference) setReferencePath(null)
+    if (!reference) {
+      setReferencePath(null)
+      setReferenceFocused(false)
+    }
   }, [reference])
   const split = !!other.current || !!reference
   useLayoutEffect(() => {
@@ -680,9 +685,10 @@ export function App() {
   const [settingsPage, setSettingsPage] = useState<string>()
   const hasVault = !!vault
   const inFile = !!current
+  const readOnly = !!reference && referenceFocused
   useEffect(() => {
     if (!desktop) return
-    const groups = desktopGroups({ desktop, hasVault, inFile, chapter, split, canSplit })
+    const groups = desktopGroups({ desktop, hasVault, inFile, chapter, split, canSplit, readOnly })
     const enabled = [
       'palette',
       ...Object.values(groups)
@@ -692,10 +698,10 @@ export function App() {
     void invoke('enable_commands', { enabled }).catch((error) =>
       console.warn('Could not update native menu', error),
     )
-  }, [hasVault, inFile, chapter, split, canSplit])
+  }, [hasVault, inFile, chapter, split, canSplit, device.zoom, readOnly])
 
   function run(action: string) {
-    if (busy) return
+    if (busy || (readOnly && editsManuscript(action))) return
     document.querySelector<HTMLElement>('#actions:popover-open')?.hidePopover()
     if (
       welcome &&
@@ -712,6 +718,9 @@ export function App() {
         'model',
         'palette',
         'help',
+        'zoom-in',
+        'zoom-out',
+        'zoom-reset',
         'typewriter',
         'theme',
       ].includes(action)
@@ -771,6 +780,17 @@ export function App() {
           setFocused(false)
           showHistory()
         }
+        return
+      case 'zoom-reset':
+        return changeDevice({ zoom: 100 })
+      case 'zoom-in':
+      case 'zoom-out': {
+        const zoom = zooms[zooms.indexOf(device.zoom) + (action === 'zoom-in' ? 1 : -1)]
+        if (zoom) changeDevice({ zoom })
+        return
+      }
+      case 'add-act':
+        if (vault) organize({ action: 'open' }, undefined, true)
         return
       case 'organize':
         if (vault) organize({ action: 'open' })
@@ -1006,7 +1026,7 @@ export function App() {
   function moveOutline(move: OutlineMove) {
     organize({ action: 'open' }, move)
   }
-  function organize(request: OrganizeRequest, move?: OutlineMove) {
+  function organize(request: OrganizeRequest, move?: OutlineMove, addAct = false) {
     if (busy || !vault) return
     void transition(async () => {
       let result = await invoke<Organization>('organize', { request, revision: organization?.revision ?? 0 })
@@ -1015,7 +1035,7 @@ export function App() {
         result = await invoke<Organization>('organize', { request, revision: result.revision })
       }
       setOrganization(result)
-      if (!move) setModal('organize')
+      if (!move) setModal(addAct ? 'add-act' : 'organize')
       setVault(result.vault)
       if (request.action === 'open') return
       for (const target of [left, right]) {
@@ -1182,9 +1202,10 @@ export function App() {
           remove={moveToTrash}
         />
       )}
-      {modal === 'organize' && organization && (
+      {(modal === 'organize' || modal === 'add-act') && organization && (
         <Organizer
           key={organization.revision}
+          initialAdd={modal === 'add-act'}
           state={organization}
           run={organize}
           close={close}
@@ -1452,6 +1473,7 @@ export function App() {
       )}
       {(modal === 'palette' || modal === 'help') && (
         <Palette
+          readOnly={readOnly}
           showShortcuts={modal === 'help'}
           split={split}
           canSplit={canSplit}
@@ -1629,6 +1651,7 @@ export function App() {
                   aria-label={entry?.path}
                   data-active={selected}
                   onFocusCapture={(event) => {
+                    setReferenceFocused(reading)
                     if (!reading && !selected && !event.target.closest('.pane-controls'))
                       setRightActive(!!side)
                   }}

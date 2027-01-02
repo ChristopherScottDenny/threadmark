@@ -129,6 +129,7 @@ run_check 'Tauri desktop tests and coverage (85% minimum)' scripts/desktop-cover
 if [[ -f package.json ]]; then
   require_command pnpm
   run_check 'Install frontend dependencies' pnpm install --frozen-lockfile
+  run_check 'Changelog format and generation' pnpm changelog:check
   run_check 'Repository formatting, lint and type checks' pnpm quality portable
   # The no-bundle build skips the installer notice generator.
   run_check 'Desktop license notices' node scripts/notices.mjs desktop "$(rustc -vV | sed -n 's/^host: //p')" target/pr-checklist/desktop-notices

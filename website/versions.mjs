@@ -29,6 +29,15 @@ try {
     const base = path ? '/threadmark/' + path : '/threadmark'
     mkdirSync(source + '/screenshots', { recursive: true })
     const read = (file) => (ref ? git('show', ref + ':docs/' + file) : readFileSync('../docs/' + file))
+    // v0.4.0 predates dated release sections. Use its corrected entry from the maintained history.
+    const historyRef = version.name === 'Next' || ref === 'v0.4.0' ? process.env.DOCS_NEXT_REF : ref
+    const history = historyRef
+      ? git('show', historyRef + ':CHANGELOG.md').toString()
+      : readFileSync('../CHANGELOG.md', 'utf8')
+    const start =
+      version.name === 'Next' ? history.indexOf('## Unreleased') : history.indexOf('## ' + ref + ' - ')
+    if (start < 0) throw Error('Missing changelog for ' + version.name)
+    writeFileSync(join(source, 'CHANGELOG.md'), history.slice(start))
     mkdirSync(join(source, 'guides'))
     if (version.guides.length) {
       writeFileSync(join(source, 'guides.json'), read('guides.json'))

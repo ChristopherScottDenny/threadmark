@@ -14,7 +14,7 @@ Hover for the last scan’s engine or error details. Click the indicator to open
 ![The Entities panel showing character and place mentions beside the chapter](../screenshots/entities.webp)
 
 To scan immediately, choose **Refresh** in Entities, **Analyze chapter** in
-manual mode, or **Writing → Analyze Chapter**. This manual scan uses the current editor prose, including unsaved
+manual mode, or **Tools → Analyze chapter (entities)**. This manual scan uses the current editor prose, including unsaved
 changes, without sending YAML or Markdown formatting to the extractor.
 Results group known names and aliases from the Story Bible and list new
 discoveries with mention counts. Editing marks the previous results as

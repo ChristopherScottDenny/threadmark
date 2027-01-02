@@ -13,6 +13,12 @@ check() { # expected head base body [head repo] [base repo]
     failed=1
   fi
 }
+unset PR_TITLE
+PR_TITLE='feat(cli)!: Change export defaults' check pass feature/vault-init develop "Closes #1"
+PR_TITLE='fix: Restore save' check pass hotfix/crash-on-open main "Fixes #2"
+PR_TITLE='Update notes' check fail feature/vault-init develop "Closes #1"
+PR_TITLE='feat: ' check fail feature/vault-init develop "Closes #1"
+PR_TITLE='Release Threadmark v0.5.0' check pass develop main ""
 check pass feature/vault-init develop "Closes #1"
 check fail feature/vault-init develop "no issue"
 check fail feature/vault-init main "Closes #1"

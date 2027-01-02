@@ -175,7 +175,7 @@ test('chapter rename, duplicate and recoverable deletion', async ({ page }) => {
   await dialog.getByText('Rename chapter').click()
   await dialog.getByLabel('Chapter title').fill('Departure')
   await dialog.getByRole('button', { name: 'Save chapter' }).click()
-  await tree.getByLabel('Actions for Departure').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Departure' }).first().press('Shift+F10')
   await dialog.getByText('Duplicate chapter').click()
   await dialog.getByLabel('Chapter title').fill('Copy')
   await dialog.getByRole('button', { name: 'Duplicate chapter' }).click()
@@ -187,7 +187,7 @@ test('chapter rename, duplicate and recoverable deletion', async ({ page }) => {
   expect(files[1].body).toContain('POV: Ada | Title: Arrival')
   expect(files[1].body.match(/[a-f0-9-]{36}/g)).toHaveLength(3)
   expect(files[0].body).toContain('<!-- beat: Escape -->')
-  await tree.getByLabel('Actions for Copy').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Copy' }).first().press('Shift+F10')
   await dialog.getByText('Delete…').click()
   await expect(dialog.locator('dd')).toHaveText(['3', '2', '1', '1'])
   await dialog.getByRole('button', { name: 'Move to Trash' }).click()
@@ -200,21 +200,21 @@ test('chapter rename, duplicate and recoverable deletion', async ({ page }) => {
 test('named scenes edit, duplicate, delete and restore with annotations', async ({ page }) => {
   const tree = page.locator('#explorer')
   const dialog = page.getByRole('dialog')
-  await tree.getByLabel('Actions for Arrival').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Arrival' }).first().press('Shift+F10')
   await dialog.getByText('Edit scene details').click()
   await expect(dialog.getByLabel('POV')).toHaveValue('Ada')
   await dialog.getByLabel('Title').fill('Landing')
   await dialog.getByText('Save scene').click()
   const ids = () =>
     page.evaluate(() => [...Reflect.get(window, 'files')[0].body.matchAll(/ID: ([\w-]+)/g)].map((m) => m[1]))
-  await tree.getByLabel('Actions for Landing').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Landing' }).first().press('Shift+F10')
   const [landing] = await ids()
   expect(landing).toMatch(/^[a-f0-9-]{36}$/)
   await dialog.getByText('Duplicate scene').click()
   await dialog.getByLabel('Title').fill('Other')
   await dialog.getByRole('button', { name: 'Duplicate scene' }).click()
   await expect(tree.locator('.scene-row')).toHaveText(['Scene 1', 'Landing', 'Other'])
-  await tree.getByLabel('Actions for Landing').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Landing' }).first().press('Shift+F10')
   const copied = await ids()
   expect(new Set(copied).size).toBe(3)
   expect(copied[1]).toBe(landing)
@@ -232,7 +232,7 @@ test('named scenes edit, duplicate, delete and restore with annotations', async 
 test('new scene above opens at the new scene and accepts prose', async ({ page }) => {
   const tree = page.locator('#explorer')
   const dialog = page.getByRole('dialog')
-  await tree.getByLabel('Actions for Arrival').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Arrival' }).first().press('Shift+F10')
   await dialog.getByText('New scene above').click()
   await dialog.getByLabel('Title').fill('Crossing')
   await dialog.getByRole('button', { name: 'Create scene' }).click()
@@ -247,7 +247,7 @@ test('new scene above opens at the new scene and accepts prose', async ({ page }
 
 test('inserting above shifts positions without replacing the existing chapter', async ({ page }) => {
   const tree = page.locator('#explorer')
-  await tree.getByLabel('Actions for Opening').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Opening' }).first().press('Shift+F10')
   await page.getByText('New chapter above').click()
   await page.getByRole('dialog').getByLabel('Chapter title').fill('Prologue')
   await page.getByRole('button', { name: 'Create chapter' }).click()
@@ -260,7 +260,7 @@ test('inserting above shifts positions without replacing the existing chapter', 
 
 test('the first scene can be named without changing the next scene', async ({ page }) => {
   const tree = page.locator('#explorer')
-  await tree.getByLabel('Actions for Scene 1').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Scene 1' }).first().press('Shift+F10')
   await page.getByRole('dialog').getByText('Edit scene details').click()
   await page.getByRole('dialog').getByLabel('Title').fill('At home')
   await page.getByText('Save scene').click()
@@ -310,7 +310,7 @@ test('implicit scene stays hidden while the beat menu follows the caret', async 
   await editor.getByText('Intro').click()
   await expect(beat).toHaveCount(0)
   expect(await page.evaluate(() => Reflect.get(window, 'files')[0].body)).toBe(body)
-  await page.getByLabel('Actions for Opening').click()
+  await page.locator('.sheet-row button').filter({ hasText: 'Opening' }).first().press('Shift+F10')
   await page.getByText('Edit first scene').click()
   await page.getByRole('dialog').getByLabel('POV').fill('Ada')
   await page.getByText('Save scene').click()
@@ -419,7 +419,7 @@ test('Explorer scene links update saved properties atomically and preserve the s
   await page.reload()
   const tree = page.locator('#explorer')
   const dialog = page.getByRole('dialog')
-  await tree.getByLabel('Actions for Arrival').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Arrival' }).first().press('Shift+F10')
   await dialog.getByText('Edit scene details').click()
   await dialog.getByLabel('POV').fill('[[Countess]]')
   await dialog.getByLabel('Location').fill('[[Port]]')
@@ -432,7 +432,7 @@ test('Explorer scene links update saved properties atomically and preserve the s
   expect(first.frontmatter).toContain('custom: keep')
   expect(first.body).toContain('POV: [[Countess]]')
   const id = first.body.match(/ID: ([\w-]+)/)[1]
-  await tree.getByLabel('Actions for Arrival').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Arrival' }).first().press('Shift+F10')
   await dialog.getByText('Edit scene details').click()
   await dialog.getByLabel('Title').fill('Unloading')
   await dialog.getByText('Save scene').click()
@@ -450,11 +450,11 @@ test('deleting a chapter in split view keeps the surviving editor bound to its s
   await tree.getByLabel('New manuscript chapter').click()
   await dialog.getByLabel('Chapter title').fill('Second chapter')
   await dialog.getByRole('button', { name: 'Create chapter' }).click()
-  await tree.getByLabel('Actions for Opening').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Opening' }).first().press('Shift+F10')
   await dialog.getByText('Open in split view', { exact: true }).click()
   await expect(page.locator('#document-title')).toContainText('Opening')
   await page.getByRole('textbox', { name: 'Chapter title' }).filter({ visible: true }).last().fill('Revised')
-  await tree.getByLabel('Actions for Revised').click()
+  await tree.locator('.sheet-row button').filter({ hasText: 'Revised' }).first().press('Shift+F10')
   await dialog.getByText('Delete…').click()
   await dialog.getByRole('button', { name: 'Move to Trash' }).click()
   await expect(page.locator('#document-title')).toContainText('Second chapter')
@@ -548,4 +548,63 @@ test('dragging a timeline chapter right updates both views and carries beats', a
   await expect(page.locator('.chapter-tree .file-row span')).toHaveText(['Ending', 'Opening'])
   await expect(page.locator('.plot-bar button')).toHaveText(['Finale', 'Escape'])
   await expect(page.locator('#organizer')).toHaveCount(0)
+})
+
+test('Add act opens the organizer directly in creation mode', async ({ page }) => {
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.locator('#command-add-act').click()
+  const title = page.getByLabel('Act title')
+  await expect(title).toBeFocused()
+  await title.fill('Departure')
+  await page.getByText('Create act').click()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('lastMove')!)))
+    .toEqual({ action: 'add', title: 'Departure', description: '' })
+})
+
+test('native chapter menu releases cancelled popups and dispatches only the final selection', async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const api = Reflect.get(window, '__TAURI_INTERNALS__') as {
+      invoke: (command: string, args: unknown) => Promise<unknown>
+    }
+    const invoke = api.invoke
+    type Item = { text: string; enabled?: boolean; handler: { onmessage: () => void } }
+    let items: Item[] = []
+    const closed: number[] = []
+    let opened = 0
+    api.invoke = async (command, args) => {
+      if (command === 'plugin:menu|new') {
+        items = (args as { options: { items: Item[] } }).options.items
+        return [++opened, 'chapter-menu']
+      }
+      if (command === 'plugin:menu|popup') {
+        if (items.find((i) => i.text === 'Open in split view')?.enabled !== false)
+          throw new Error('Active chapter must be disabled')
+        if (opened === 3) items.find((i) => i.text === 'Rename chapter')!.handler.onmessage()
+        return
+      }
+      if (command === 'plugin:resources|close') {
+        closed.push((args as { rid: number }).rid)
+        sessionStorage.setItem('closedMenu', JSON.stringify(closed))
+        return
+      }
+      return invoke(command, args)
+    }
+  })
+  const row = page.locator('#explorer .file-row').first()
+  const closed = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('closedMenu') ?? '[]'))
+  for (const expected of [[1], [1, 2]]) {
+    await row.press('Shift+F10')
+    await expect.poll(closed).toEqual(expected)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(row).toBeFocused()
+  }
+  await row.click({ button: 'right' })
+  await expect(page.getByRole('dialog', { name: 'Rename chapter' }).getByLabel('Chapter title')).toHaveValue(
+    'Opening',
+  )
+  await expect(page.locator('#sheet-menu')).toHaveCount(0)
+  await expect.poll(closed).toEqual([1, 2, 3])
 })

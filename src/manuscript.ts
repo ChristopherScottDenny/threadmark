@@ -1,3 +1,4 @@
+import { wrapInList } from '@milkdown/kit/prose/schema-list'
 import { identifiedScene, sceneId } from './scenes'
 import { readAnnotation, writeAnnotation } from './annotations'
 import { Fragment, Slice, type Node } from '@milkdown/kit/prose/model'
@@ -40,6 +41,8 @@ export function runFormat(action: string, view: EditorView) {
     undo,
     redo,
     strike: toggleMark(schema.marks.strike_through),
+    'bullet-list': wrapInList(schema.nodes.bullet_list),
+    'ordered-list': wrapInList(schema.nodes.ordered_list),
     quote: wrapIn(schema.nodes.blockquote),
     bold: toggleMark(schema.marks.strong),
     italic: toggleMark(schema.marks.emphasis),

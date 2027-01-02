@@ -32,7 +32,7 @@ const commands = validate('src/desktopCommands.json', {
       id: text,
       label: text,
       key: text,
-      scope: { enum: ['vault', 'file', 'chapter', 'sheet', 'split'] },
+      scope: { enum: ['vault', 'file', 'chapter', 'sheet', 'split', 'zoomIn', 'zoomOut', 'zoomReset'] },
     },
   },
 })

@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
-const opening = `# The Bell at Low Water
-
-The first time the drowned church rang its bell, Mara Vale was halfway through drawing a coastline that no longer existed.
+const opening = `The first time the drowned church rang its bell, Mara Vale was halfway through drawing a coastline that no longer existed.
 
 She lifted her pen. A drop of ink gathered at the nib and fell into the narrow channel between Greyhaven and the island. By the time the last note faded, the two were joined by a small black bridge.
 
@@ -21,9 +19,7 @@ Elias laid a brass key on the table.
 
 “Then we had better walk quickly,” he said.`
 
-const profile = `# Mara Vale
-
-*Cartographer of the outer islands*
+const profile = `*Cartographer of the outer islands*
 
 Mara can draw the coast of Greyhaven from memory. She still leaves a space for the house where she grew up, a mile out to sea.
 
@@ -109,6 +105,11 @@ for (const view of [
   'split',
   'revision',
   'scene',
+  'settings',
+  'checklist',
+  'organizer',
+  'timeline',
+  'export',
 ]) {
   test(view, async ({ page }) => {
     await page.addInitScript(
@@ -117,6 +118,34 @@ for (const view of [
         if (view === 'scene') files[0].body = 'The tide was turning.\n\n---\n\n' + files[0].body
         localStorage.setItem('threadmark.explorer.visible', 'true')
         localStorage.setItem('threadmark.themeChoice', view === 'dark' ? 'nord-dark' : 'light')
+        const beats = [
+          'Eight strokes',
+          'The brass key',
+          'A false bearing',
+          'The wreck',
+          'The last signal',
+          'Safe passage',
+        ]
+        if (view === 'timeline') {
+          for (const [i, label] of beats.entries())
+            files[i].body += '\n\n<!-- beat:\nid: b' + i + '\nlabel: ' + label + '\n-->'
+        }
+        const vault = { name: 'Tide Atlas', files, preference_key: 'atlas', wpm: 240 }
+        const checks = ['title', 'status', 'summary', 'character_links']
+        const prefs = {
+          chapter_health: { enabled: true, checks },
+          proofreading: { language: 'off' },
+          layout: { explorer: 'expanded', explorer_width: 256 },
+          analysis: { delay_ms: 0 },
+          appearance: {
+            theme: view === 'dark' ? 'nord-dark' : 'light',
+            font: 'Literata',
+            font_size: 20,
+            line_height: 1.65,
+            line_width: 68,
+          },
+          writing: { typewriter: false, focus_highlight: 'none' },
+        }
         Object.assign(window, {
           isTauri: true,
           __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
@@ -126,7 +155,49 @@ for (const view of [
             async invoke(command: string) {
               switch (command) {
                 case 'open_vault':
-                  return { name: 'Tide Atlas', files }
+                  return vault
+                case 'preferences':
+                  return { application: prefs, effective: prefs, overrides: {} }
+                case 'chapter_health':
+                  return {
+                    completed: 2,
+                    total: 4,
+                    checks: checks.map((field) => ({
+                      field,
+                      findings: ['summary', 'status'].includes(field)
+                        ? [{ field, message: 'Missing value' }]
+                        : [],
+                    })),
+                  }
+                case 'plot_files':
+                  return {
+                    'bell.md':
+                      '---\nid: bell\ntitle: The drowned bell\ncolor: "#32798b"\nbeats: [{id: b0, milestone: introduction}, {id: b3, milestone: turning-point}, {id: b4, milestone: climax}]\n---\n',
+                    'chart.md':
+                      '---\nid: chart\ntitle: Mara’s chart\ncolor: "#ba6636"\nbeats: [{id: b1}, {id: b2}, {id: b5, milestone: resolution}]\n---\n',
+                  }
+                case 'organize': {
+                  const chapters = files.slice(0, 6).map(({ navigation, path }, i) => ({
+                    label: navigation.title,
+                    path,
+                    address: String(i + 1),
+                    children: [{ label: beats[i], address: i + 1 + '.1', children: [] }],
+                  }))
+                  return {
+                    vault,
+                    revision: 1,
+                    undo: false,
+                    outline: {
+                      address: 'root',
+                      label: vault.name,
+                      children: [
+                        { address: 'a0', label: 'Unassigned', children: [] },
+                        { address: 'a1', label: 'Low water', children: chapters.slice(0, 3) },
+                        { address: 'a2', label: 'The crossing', children: chapters.slice(3) },
+                      ],
+                    },
+                  }
+                }
                 case 'plugin:event|listen':
                   return 1
                 case 'get_db_status':
@@ -185,6 +256,8 @@ for (const view of [
         view,
       },
     )
+    if (['organizer', 'settings', 'export'].includes(view))
+      await page.setViewportSize({ width: 1280, height: view === 'organizer' ? 1250 : 1050 })
     await page.goto('/')
     await expect(page.locator('#welcome')).toBeVisible()
     await page.keyboard.press('ControlOrMeta+o')
@@ -199,6 +272,35 @@ for (const view of [
       bible ? 'Cartographer' : 'drowned church',
     )
     await expect(page.locator('#db-status')).toHaveText('DB Ready')
+    if (view === 'settings') {
+      await page.keyboard.press('ControlOrMeta+,')
+      await page.locator('#preferences').getByRole('button', { name: 'Writing' }).click()
+      await expect(page.getByText('Reset writing preferences')).toBeVisible()
+      return capture(page, view, true)
+    }
+    if (view === 'checklist') {
+      await page.locator('#toggle-properties').click()
+      await page.getByRole('button', { name: 'Checklist', exact: true }).click()
+      await page.locator('.chapter-health').getByText('2 completed').click()
+    }
+    if (view === 'timeline') {
+      await page.getByLabel('Toggle Story Timeline').click()
+      await expect(page.locator('.thread-title')).toHaveCount(2)
+      await page.getByLabel('Timeline height').press('End')
+    }
+    if (view === 'organizer' || view === 'export') {
+      await page.keyboard.press('ControlOrMeta+Shift+p')
+      await page.locator(view === 'organizer' ? '#command-organize' : '#command-export').click()
+      if (view === 'organizer') {
+        await expect(page.getByLabel('Move A Borrowed Boat')).toBeVisible()
+      } else {
+        const dialog = page.locator('#export-dialog')
+        await dialog.getByRole('combobox', { name: 'Chapters' }).selectOption('selected')
+        for (const title of ['The Bell at Low Water', 'A Borrowed Boat'])
+          await dialog.getByLabel(title, { exact: true }).check()
+      }
+      return capture(page, view, true)
+    }
     if (view === 'split') {
       await page.keyboard.press('ControlOrMeta+p')
       const picker = page.getByRole('dialog', { name: 'Quick Open' })
