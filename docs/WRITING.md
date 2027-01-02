@@ -92,7 +92,7 @@ description: Find a guide for each step from your first chapter to export.
 
 ## Revision
 
-<span id="chapter-health"></span>**[Chapter Health](guides/health.md)**
+<span id="chapter-health"></span>**[Chapter Checklist](guides/health.md)**
 
 **[Revision history](guides/history.md)**
 

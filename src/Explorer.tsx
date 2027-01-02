@@ -7,6 +7,7 @@ import { Modal } from './Modal'
 import { FileIcon, fileKind } from './FileIcon'
 import { mod } from './commands'
 import { nameKey, sheetNames } from './storySheets'
+import { useDevicePreferences } from './devicePreferences'
 import { refreshProofing } from './proofing'
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { RevisionFile, SheetKind, VaultFile, VaultSnapshot } from './types/vault'
@@ -429,16 +430,18 @@ export const Explorer = memo(function Explorer({
 }: Props) {
   const panelOpen = mode !== 'explorer'
   const pane = useRef<HTMLElement>(null)
+  const { sidebars } = useDevicePreferences()
   const configuredWidth = usePreferences().data?.effective.layout.explorer_width
-  const [width, setWidth] = useState(() => Number(localStorage.getItem(widthKey)) || 256)
+  const [width, setWidth] = useState(() => (sidebars && Number(localStorage.getItem(widthKey))) || 256)
   const total = vault && manuscriptWords(vault.files)
 
   useLayoutEffect(() => {
-    if (configuredWidth) setWidth(configuredWidth)
-  }, [configuredWidth])
+    if (sidebars && configuredWidth) setWidth(configuredWidth)
+  }, [configuredWidth, sidebars])
   function resize(value: number, persist = true) {
     const next = Math.min(420, Math.max(180, value))
     setWidth(next)
+    if (!sidebars) return
     if (persist) savePreference({ section: 'layout', key: 'explorer_width', value: next })
     localStorage.setItem(widthKey, String(next))
   }

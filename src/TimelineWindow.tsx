@@ -1,7 +1,15 @@
+import { jsonObject } from './jsonObject'
+import { useTimelinePreferences } from './timelinePreferences'
 import type { OutlineMove } from './useOutlineDrag'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
-import { StoryTimeline, initialView, type TimelineProps, type TimelineView } from './StoryTimeline'
+import {
+  StoryTimeline,
+  initialView,
+  zoomLevels,
+  type TimelineProps,
+  type TimelineView,
+} from './StoryTimeline'
 import type { Beat } from './plotting'
 import type { PlotChange, VaultFile } from './types/vault'
 
@@ -14,7 +22,7 @@ type Status = Pick<
 }
 type Snapshot = Pick<TimelineProps, 'files' | 'entities'> & { revision: string }
 type Request =
-  | { type: 'ready' | 'close' | 'refresh' | 'create' }
+  | { type: 'ready' | 'close' | 'refresh' | 'create' | 'settings' }
   | { type: 'view'; patch: Partial<TimelineView> }
   | { type: 'move'; change: OutlineMove; revision: string }
   | { type: 'open'; path: string; beat?: Beat; revision: string }
@@ -34,17 +42,50 @@ export function TimelineHost({ saved, ...props }: TimelineProps & { saved: Vault
   const [session, connect] = useState('')
   const [error, report] = useState('')
   const orderKey = 'threadmark.timeline.threadOrder.' + props.preferenceKey
+  const viewKey = 'threadmark.timeline.view.' + props.preferenceKey
+  const preferences = useTimelinePreferences()
   const [view, setView] = useState(() => {
+    const next = { ...initialView }
+    const stored = jsonObject(localStorage.getItem(viewKey))
+    if (preferences.zoom === 'fit') next.zoom = null
+    if (
+      preferences.zoom === 'remember' &&
+      (stored.zoom === null || (typeof stored.zoom === 'number' && zoomLevels.includes(stored.zoom)))
+    )
+      next.zoom = stored.zoom
+    if (
+      preferences.height &&
+      typeof stored.height === 'number' &&
+      stored.height >= 100 &&
+      Number.isFinite(stored.height)
+    )
+      next.height = stored.height
+    if (preferences.sections) {
+      for (const field of ['threadsOpen', 'characters', 'places'] as const) {
+        if (typeof stored[field] === 'boolean') next[field] = stored[field]
+      }
+      if (Array.isArray(stored.folded) && stored.folded.every((id) => typeof id === 'string'))
+        next.folded = stored.folded
+    }
     try {
       const ids: unknown = JSON.parse(localStorage.getItem(orderKey) ?? '[]')
-      if (Array.isArray(ids) && ids.every((id) => typeof id === 'string')) {
-        return { ...initialView, threadOrder: ids as string[] }
-      }
+      if (Array.isArray(ids) && ids.every((id) => typeof id === 'string')) next.threadOrder = ids
     } catch {
       /* Ignore invalid local preferences. */
     }
-    return initialView
+    return next
   })
+  const { zoom, height, threadsOpen, characters, places, folded } = view
+  useEffect(() => {
+    localStorage.setItem(
+      viewKey,
+      JSON.stringify({
+        zoom: preferences.zoom === 'remember' ? zoom : undefined,
+        height: preferences.height ? height : undefined,
+        ...(preferences.sections && { threadsOpen, characters, places, folded }),
+      }),
+    )
+  }, [viewKey, preferences, zoom, height, threadsOpen, characters, places, folded])
   useEffect(() => {
     if (view.threadOrder.length) localStorage.setItem(orderKey, JSON.stringify(view.threadOrder))
   }, [orderKey, view.threadOrder])
@@ -74,6 +115,8 @@ export function TimelineHost({ saved, ...props }: TimelineProps & { saved: Vault
         return connect('')
       case 'view':
         return update(request.patch)
+      case 'settings':
+        return props.settings()
       case 'refresh':
         if (!busy) props.refresh()
         return
@@ -230,6 +273,7 @@ export function DetachedTimeline({ label }: { label: string }) {
       files={files}
       entities={entities}
       active={files.find((file) => file.path === status.path)}
+      settings={() => send({ type: 'settings' })}
       transfer={() => send({ type: 'close' })}
       update={(patch) => {
         setData((old) => old && { ...old, view: { ...old.view, ...patch } })

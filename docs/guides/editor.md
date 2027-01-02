@@ -5,7 +5,7 @@ title: The editor
 ## Write and save
 
 Vault files and property changes save automatically after one second without
-edits. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
+edits by default. Change the delay in **Settings → General**. Press **Cmd+S** on macOS or **Ctrl+S** elsewhere to save immediately.
 Switching files also saves pending edits. Check the footer for save errors;
 automatic saving stops after an error until you save successfully.
 

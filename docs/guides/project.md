@@ -36,7 +36,7 @@ this device. **Show in folder** opens the folder in your file manager.
 If a folder has moved, choose **Locate…** to select its new location.
 **Remove from list** leaves all files on disk.
 
-Clear **Reopen last vault at startup** in the switcher or on the welcome
+Clear **Reopen last vault at startup** in **Settings → General**, in the switcher or on the welcome
 screen to start at the picker. By default, Threadmark reopens the last
 vault and its most recently modified chapter
 or Story Bible file. Edits outside Threadmark count too.

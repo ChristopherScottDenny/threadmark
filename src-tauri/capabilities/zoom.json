@@ -1,0 +1,5 @@
+{
+  "identifier": "zoom",
+  "windows": ["main", "timeline-*"],
+  "permissions": ["core:webview:allow-set-webview-zoom"]
+}

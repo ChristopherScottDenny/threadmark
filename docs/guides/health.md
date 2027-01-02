@@ -1,11 +1,11 @@
 ---
-title: Chapter Health
+title: Chapter Checklist
 ---
 
-Open **Document properties → Properties** and expand **Chapter Health**.
-The count shows completed checks out of the checks you selected. Click a
-missing value or unresolved name to focus its property. The checklist updates
-as you edit. Reviewing it leaves the chapter unchanged.
+Open **Document properties → Checklist**. The tab shows how many checks
+remain. Select an unfinished item to open **Properties** with the relevant
+field focused. Expand the completed list to review the checks that passed.
+Reviewing the checklist leaves the chapter unchanged.
 
 By default Threadmark checks for an explicit title, status and summary, and
 checks each declared POV and character against Story Bible names and aliases.
@@ -14,11 +14,11 @@ A chapter with no declared characters passes that check. Select **Characters**
 or **Point of view** separately to require a value. A missing sheet is
 a reminder and the wikilink remains valid.
 
-Under **Settings → Chapter Health**, expand **Choose checks** to include or
+Use the gear in the tab or open **Settings → Chapter Checklist** to include or
 exclude each field. Selecting **Position** also shows the chapter order field
 in Properties. A writing goal counts when a word or reading time target is set.
-With no checks selected the panel shows no score. Turn off **Enable Chapter
-Health** to stop checks and hide the panel while retaining your choices.
+With no checks selected the tab shows **No checks selected**. Turn off **Enable Chapter
+Checklist** to stop checks and hide the tab while retaining your choices.
 Choose **Application** to set defaults for all projects or **Current Vault** to
 override the enabled switch or list of checks independently. **Use application
 settings** clears the vault overrides. Proofreading has the same scope selector.

@@ -354,17 +354,6 @@
   }
 }
 
-.plot-dialog .marker-settings label {
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-}
-.marker-settings > div {
-  display: flex;
-  gap: 6px;
-}
-.marker-settings button:first-child {
-  margin-right: auto;
-}
 .plot-bar b {
   font-size: 14px;
   font-weight: normal;

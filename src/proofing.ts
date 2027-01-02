@@ -1,3 +1,4 @@
+import { addWord, devicePreferences } from './devicePreferences'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { $prose } from '@milkdown/kit/utils'
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
@@ -40,6 +41,8 @@ export function proofing(names: () => string[], fail: (error: string) => void) {
         .then(refreshProofing)
         .catch((error) => fail(String(error)))
     }
+    if (diagnostic.category === 'Spelling' && !/\s/.test(word))
+      button('Add to Personal Dictionary', () => addWord(word))
     if (
       diagnostic.category === 'Spelling' &&
       !/\s/.test(word) &&
@@ -88,7 +91,10 @@ export function proofing(names: () => string[], fail: (error: string) => void) {
             if (missing.length) {
               const results = await invoke<Diagnostic[][]>('lint_range', {
                 blocks: missing,
-                names: names(),
+                names: [
+                  ...(devicePreferences().storyNames ? names() : []),
+                  ...devicePreferences().dictionary,
+                ],
                 dialect,
               })
               if (revision !== id) return

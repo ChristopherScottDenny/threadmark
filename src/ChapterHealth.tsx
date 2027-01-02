@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import type { Document } from 'yaml'
 import { invoke } from '@tauri-apps/api/core'
 import { useEffect, useState } from 'react'
@@ -12,11 +13,41 @@ import {
 } from './types/health'
 import type { VaultFile } from './types/vault'
 
+const groups: Record<string, HealthField[]> = {
+  'Chapter details': ['title', 'position', 'status', 'summary'],
+  'Story details': ['pov', 'location', 'characters', 'places', 'tags'],
+  Writing: ['writing_goals'],
+  'Story Bible': ['character_links'],
+}
+
+const actions: Record<HealthField, string> = {
+  title: 'Add a chapter title',
+  position: 'Set the chapter position',
+  status: 'Choose a status',
+  summary: 'Add a chapter summary',
+  pov: 'Set the point of view',
+  location: 'Set the location',
+  characters: 'Add characters',
+  places: 'Add places',
+  tags: 'Add tags',
+  writing_goals: 'Set a writing goal',
+  character_links: 'Review character links',
+}
+
+function action(field: HealthField, message: string) {
+  if (message === 'Missing value') return actions[field]
+  if (message.startsWith('Missing character sheet · '))
+    return 'Check Story Bible name: ' + message.slice('Missing character sheet · '.length)
+  if (message.startsWith('Ambiguous character · '))
+    return 'Clarify character: ' + message.slice('Ambiguous character · '.length)
+  return message
+}
+
 export function HealthSettings({ preferences, scope }: { preferences: HealthPreferences; scope: Scope }) {
   return (
     <>
       <label>
-        Enable Chapter Health
+        Enable Chapter Checklist
         <input
           type="checkbox"
           checked={preferences.enabled}
@@ -25,36 +56,36 @@ export function HealthSettings({ preferences, scope }: { preferences: HealthPref
           }
         />
       </label>
-      {preferences.enabled && (
-        <details>
-          <summary>Choose checks ({preferences.checks.length})</summary>
-          <p>
-            Each selected check counts once. Choose Character links to check POV and character names against
-            Story Bible names and aliases.
-          </p>
-          {(Object.keys(healthLabels) as HealthField[]).map((field) => (
-            <label key={field}>
-              {healthLabels[field]}
-              <input
-                type="checkbox"
-                checked={preferences.checks.includes(field)}
-                onChange={(e) =>
-                  savePreference(
-                    {
-                      section: 'chapter_health',
-                      key: 'checks',
-                      value: e.target.checked
-                        ? [...preferences.checks, field]
-                        : preferences.checks.filter((key) => key !== field),
-                    },
-                    scope,
-                  )
-                }
-              />
-            </label>
-          ))}
-        </details>
-      )}
+      {preferences.enabled &&
+        Object.entries(groups).map(([name, fields]) => (
+          <section key={name}>
+            <h3>{name}</h3>
+            {fields.map((field) => (
+              <label key={field}>
+                {healthLabels[field]}
+                <input
+                  type="checkbox"
+                  checked={preferences.checks.includes(field)}
+                  onChange={(e) =>
+                    savePreference(
+                      {
+                        section: 'chapter_health',
+                        key: 'checks',
+                        value: e.target.checked
+                          ? [...preferences.checks, field]
+                          : preferences.checks.filter((key) => key !== field),
+                      },
+                      scope,
+                    )
+                  }
+                />
+              </label>
+            ))}
+            {name === 'Story Bible' && (
+              <p>Check point of view and character names against Story Bible names and aliases.</p>
+            )}
+          </section>
+        ))}
     </>
   )
 }
@@ -75,9 +106,10 @@ interface Props {
   files: VaultFile[]
   doc: Document
   settings: () => void
+  showProperties: () => void
 }
 
-export function ChapterHealth({ preferences, files, doc, settings }: Props) {
+export function ChapterHealth({ preferences, files, doc, settings, showProperties }: Props) {
   const [report, setReport] = useState<HealthReport>()
   const [error, setError] = useState('')
   useEffect(() => {
@@ -107,45 +139,70 @@ export function ChapterHealth({ preferences, files, doc, settings }: Props) {
     }
   }, [preferences, files, doc])
   const empty = !preferences.checks.length
+  const remaining = report ? report.total - report.completed : 0
   return (
-    <details className="chapter-health">
-      <summary>
-        Chapter Health{!empty && !error && report && ` · ${report.completed}/${report.total}`}
-      </summary>
-      {empty ? (
-        <p>No checks selected</p>
-      ) : error ? (
-        <p role="alert">{error}</p>
-      ) : !report ? (
-        <p>Checking…</p>
-      ) : (
-        ['Properties', 'Story Bible'].map((group) => {
-          const checks = report.checks.filter(
-            (c) => (c.field === 'character_links') === (group === 'Story Bible'),
-          )
-          return (
-            checks.length > 0 && (
-              <section key={group}>
-                <h4>{group}</h4>
-                {checks.map((check) =>
-                  !check.findings.length ? (
-                    <div key={check.field}>✓ {healthLabels[check.field]}</div>
-                  ) : (
+    <section className="chapter-health" aria-label="Chapter Checklist">
+      <div className="checklist-heading">
+        <strong>
+          {empty
+            ? 'No checks selected'
+            : error
+              ? 'Checklist unavailable'
+              : !report
+                ? 'Checking…'
+                : remaining
+                  ? remaining + ' remaining'
+                  : '✓ Complete'}
+        </strong>
+        <button aria-label="Chapter Checklist settings" title="Chapter Checklist settings" onClick={settings}>
+          ⚙
+        </button>
+      </div>
+      {!empty &&
+        (error ? (
+          <p role="alert">{error}</p>
+        ) : (
+          report && (
+            <>
+              <progress aria-label="Completed checks" max={report.total} value={report.completed} />
+              {report.checks.map(
+                (check) =>
+                  check.findings.length > 0 && (
                     <div key={check.field}>
+                      {check.field === 'character_links' && <small>Character links</small>}
                       {check.findings.map((item, i) => (
-                        <button key={i} onClick={() => focusField(item.field)}>
-                          {healthLabels[item.field]} · {item.message} →
+                        <button
+                          className="check-action"
+                          key={i}
+                          onClick={() => {
+                            flushSync(showProperties)
+                            focusField(item.field)
+                          }}
+                        >
+                          <span aria-hidden="true">○</span>
+                          {action(item.field, item.message)}
+                          <span aria-hidden="true">›</span>
                         </button>
                       ))}
                     </div>
                   ),
-                )}
-              </section>
-            )
+              )}
+              {report.completed > 0 && (
+                <details>
+                  <summary>{report.completed} completed</summary>
+                  {report.checks.map(
+                    (check) =>
+                      !check.findings.length && (
+                        <div key={check.field}>
+                          <span aria-hidden="true">✓</span> <span>{healthLabels[check.field]}</span>
+                        </div>
+                      ),
+                  )}
+                </details>
+              )}
+            </>
           )
-        })
-      )}
-      <button onClick={settings}>Configure checks…</button>
-    </details>
+        ))}
+    </section>
   )
 }

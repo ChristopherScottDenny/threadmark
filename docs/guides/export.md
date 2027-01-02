@@ -2,8 +2,8 @@
 title: Export a manuscript
 ---
 
-In the desktop app, choose **Export manuscript** in the command palette or
-type `/export` on a blank line. Choose a **File format**. Check the chapter order, then choose the
+In the desktop app, select **Export manuscript** at the bottom of the compact
+right sidebar, choose it in the command palette, or type `/export` on a blank line. Choose a **File format**. Check the chapter order, then choose the
 entire manuscript or select individual chapters. Export includes pending
 edits from both panes and chapter properties. Story Bible sheets, frontmatter,
 plot threads, beats, scene notes and editorial comments stay out of the document.

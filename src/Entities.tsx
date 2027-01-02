@@ -7,7 +7,6 @@ import { invoke } from '@tauri-apps/api/core'
 import type { Node } from '@milkdown/kit/prose/model'
 import type { Analysis, ModelStatus } from './types/vault'
 import type { EditorHandle } from './EditorPane'
-import { Modal } from './Modal'
 
 export function useAnalysis(
   index: number | null,
@@ -134,25 +133,10 @@ export function AnalysisStatus({
   )
 }
 
-export function ModelSettings({ open, close }: { open: boolean; close: () => void }) {
+export function useModelDownload() {
   const [status, setStatus] = useState<ModelStatus>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (!open || busy) return
-    let active = true
-    invoke<ModelStatus>('model_status').then(
-      (value) => {
-        if (active) setStatus(value)
-      },
-      (reason) => {
-        if (active) setError(String(reason))
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [open, busy])
   async function install() {
     setBusy(true)
     setError('')
@@ -165,11 +149,29 @@ export function ModelSettings({ open, close }: { open: boolean; close: () => voi
       setBusy(false)
     }
   }
+  return { status, setStatus, error, setError, busy, install }
+}
+
+export function ModelSettings({ download }: { download: ReturnType<typeof useModelDownload> }) {
+  const { status, setStatus, error, setError, busy, install } = download
+  useEffect(() => {
+    if (busy) return
+    let active = true
+    invoke<ModelStatus>('model_status').then(
+      (value) => {
+        if (active) setStatus(value)
+      },
+      (reason) => {
+        if (active) setError(String(reason))
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [busy, setStatus, setError])
   const delay = usePreferences().data?.effective.analysis.delay_ms
-  if (!open) return null
   return (
-    <Modal id="model-settings" aria-labelledby="model-heading" onCancel={close}>
-      <h2 id="model-heading">Entity model settings</h2>
+    <div id="model-settings">
       <p>
         The built-in dictionary uses Story Bible names and aliases. GLiNER Small v2.1 also recognizes
         unfamiliar characters and places.
@@ -216,13 +218,12 @@ export function ModelSettings({ open, close }: { open: boolean; close: () => voi
       )}
       {error && <p role="alert">{error}</p>}
       <div className="revision-buttons">
-        <button onClick={close}>Close</button>
         {status?.runtime && (
           <button className="primary" disabled={busy} onClick={install}>
             {status.installed ? 'Reinstall' : 'Download'} GLiNER · 192 MB
           </button>
         )}
       </div>
-    </Modal>
+    </div>
   )
 }
