@@ -22,4 +22,4 @@ hero:
 
 [Get started](/threadmark/guides/install/) · [What’s new](/threadmark/changelog/) · [CLI guide](/threadmark/cli/)
 
-[Support Threadmark on Ko-fi](https://ko-fi.com/christopherdenny) · [Third-party licenses](/threadmark/frontend-licenses.txt)
+[Third-party licenses](/threadmark/frontend-licenses.txt)

@@ -712,6 +712,7 @@ export function App() {
         'example',
         'open',
         'quick-start',
+        'support',
         'subscribe',
         'release-notes',
         'guide',
@@ -858,6 +859,12 @@ export function App() {
         return transition(() => setModal('revision'))
       case 'diff':
         if (file.current) setModal('diff')
+        return
+      case 'support':
+        close()
+        void invoke('open_support').catch(() =>
+          setError('Open https://ko-fi.com/christopherdenny in your browser to support Threadmark.'),
+        )
         return
       case 'subscribe':
         close()

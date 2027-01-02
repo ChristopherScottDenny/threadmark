@@ -3,6 +3,15 @@ use tauri::Manager;
 
 #[tauri::command]
 pub(crate) async fn open_subscription() -> Result<(), String> {
+    open_page("https://buttondown.com/threadmark")
+}
+
+#[tauri::command]
+pub(crate) async fn open_support() -> Result<(), String> {
+    open_page("https://ko-fi.com/christopherdenny")
+}
+
+fn open_page(url: &'static str) -> Result<(), String> {
     // Keep the browser destination fixed. No URL or vault data comes from the webview.
     #[cfg(target_os = "macos")]
     let launcher = "open";
@@ -11,14 +20,14 @@ pub(crate) async fn open_subscription() -> Result<(), String> {
     #[cfg(not(any(target_os = "macos", windows)))]
     let launcher = "xdg-open";
     let mut child = std::process::Command::new(launcher)
-        .arg("https://buttondown.com/threadmark")
+        .arg(url)
         .spawn()
         .map_err(|e| e.to_string())?;
     #[cfg(windows)]
     std::thread::spawn(move || child.wait());
     #[cfg(not(windows))]
     if !child.wait().map_err(|e| e.to_string())?.success() {
-        return Err("Could not open subscription page".into());
+        return Err("Could not open browser".into());
     }
     Ok(())
 }

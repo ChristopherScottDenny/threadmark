@@ -116,6 +116,7 @@ test('release notes are available from the desktop welcome screen', async ({ pag
         metadata: { currentWindow: { label: 'main' } },
         transformCallback: () => 1,
         invoke: async (command: string) => {
+          if (command === 'open_support') document.body.dataset.support = 'opened'
           if (command === 'open_subscription') document.body.dataset.subscription = 'opened'
           return null
         },
@@ -142,5 +143,11 @@ test('release notes are available from the desktop welcome screen', async ({ pag
   await page.getByLabel('Search commands').fill('subscribe')
   await page.locator('#command-subscribe').click()
   await expect(page.locator('body')).toHaveAttribute('data-subscription', 'opened')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('body')).not.toHaveAttribute('data-support', 'opened')
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.getByLabel('Search commands').fill('donate')
+  await page.locator('#command-support').click()
+  await expect(page.locator('body')).toHaveAttribute('data-support', 'opened')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
