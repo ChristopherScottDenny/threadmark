@@ -1,3 +1,4 @@
+/** A proofreader match and its suggested replacements. */
 export interface Diagnostic {
   start: number
   end: number

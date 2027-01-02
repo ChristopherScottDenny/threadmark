@@ -17,7 +17,7 @@ function trigger(field: Field) {
   const caret = field.selectionStart
   if (caret === null || field.selectionEnd !== caret) return
   const before = field.value.slice(0, caret)
-  const match = /(?:\[\[|(?<![\p{L}\p{N}_.])@)([^\[\]@|#\n]*)$/u.exec(before)
+  const match = /(?:\[\[|(?<![\p{L}\p{N}_.])@)([^[\]@|#\n]*)$/u.exec(before)
   if (!match) return
   const query = match[1].trim()
   const value = field.value
@@ -25,7 +25,10 @@ function trigger(field: Field) {
   const kind = field.dataset.storyLinks
   const only: Restriction | undefined = kind === 'person' || kind === 'place' ? kind : undefined
   return {
-    field, only, name: query, mention: match[0].startsWith('@'),
+    field,
+    only,
+    name: query,
+    mention: match[0].startsWith('@'),
     insert(name: string, alias?: string) {
       if (!field.isConnected || field.value !== value) return
       const text = linkText(name, alias)
@@ -53,8 +56,11 @@ export function StoryFieldLinks({ entities, files, loading, create }: Props) {
   useEffect(() => {
     function update(event: Event) {
       const field = event.target
-      if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) ||
-          !field.dataset.storyLinks) return
+      if (
+        !(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) ||
+        !field.dataset.storyLinks
+      )
+        return
       expand(undefined)
       select(0)
       setTarget(event instanceof InputEvent && event.isComposing ? undefined : trigger(field))
@@ -64,18 +70,24 @@ export function StoryFieldLinks({ entities, files, loading, create }: Props) {
   }, [])
 
   const open = !!target
-  const choices = useMemo(() => open ? linkCatalog(entities, files) : [], [open, entities, files])
+  const choices = useMemo(() => (open ? linkCatalog(entities, files) : []), [open, entities, files])
   const results = useMemo(() => {
     if (!target) return []
     const { items, exact } = suggestLinks(choices, target.name, target.mention, target.only ?? 'all')
     if (!loading && !exact && /[\p{L}\p{N}]/u.test(target.name) && !target.name.includes('--')) {
       const type = target.only === 'person' ? 'character' : target.only === 'place' ? 'place' : 'sheet'
-      items.push({ label: 'Create ' + type + ' “' + target.name + '”', target: target.name, detail: '+', kind: 'create' })
+      items.push({
+        label: 'Create ' + type + ' “' + target.name + '”',
+        target: target.name,
+        detail: '+',
+        kind: 'create',
+      })
     }
     return items
   }, [target, choices, loading])
 
-  const options = parent !== undefined && results[parent]?.aliases?.length ? expandAliases(results[parent]) : results
+  const options =
+    parent !== undefined && results[parent]?.aliases?.length ? expandAliases(results[parent]) : results
   function showAliases(index: number) {
     expand(index)
     select(1)
@@ -136,13 +148,15 @@ export function StoryFieldLinks({ entities, files, loading, create }: Props) {
       else if (event.key === 'ArrowLeft' && parent !== undefined) {
         select(parent)
         expand(undefined)
-      } else if ((event.key === 'ArrowRight' || (event.key === 'Tab' && !event.shiftKey)) && options[active]?.aliases?.length) {
+      } else if (
+        (event.key === 'ArrowRight' || (event.key === 'Tab' && !event.shiftKey)) &&
+        options[active]?.aliases?.length
+      ) {
         showAliases(active)
       } else if (event.key === 'Enter') {
         if (active >= 0) choose(active)
         else if (!loading) setTarget(undefined)
-      }
-      else if (options.length && ['ArrowDown', 'ArrowUp'].includes(event.key))
+      } else if (options.length && ['ArrowDown', 'ArrowUp'].includes(event.key))
         select((active + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length)
       else {
         if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Tab'].includes(event.key)) setTarget(undefined)
@@ -157,14 +171,43 @@ export function StoryFieldLinks({ entities, files, loading, create }: Props) {
 
   const dialog = target?.field.closest('dialog')
   if (!dialog) return null
-  return createPortal(<div id="story-field-links" ref={menu} popover="manual" role="listbox"
-    aria-label="Story Bible suggestions" onMouseDown={event => event.preventDefault()}>
-    {!options.length && <div role="status">{loading ? 'Loading Story Bible…' : 'No matching sheets'}</div>}
-    {options.map((item, i) => <div role="option" id={'story-choice-' + i} key={i}
-      aria-selected={i === active} onClick={() => choose(i)}>
-      <span>{item.label}</span><small>{item.detail}</small>
-      {!!item.aliases?.length && <button type="button" tabIndex={-1} aria-label={'Show aliases for ' + item.label}
-        title="Show aliases (Tab or →)" onClick={event => { event.stopPropagation(); showAliases(i) }}>›</button>}
-    </div>)}
-  </div>, dialog)
+  return createPortal(
+    <div
+      id="story-field-links"
+      ref={menu}
+      popover="manual"
+      role="listbox"
+      aria-label="Story Bible suggestions"
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {!options.length && <div role="status">{loading ? 'Loading Story Bible…' : 'No matching sheets'}</div>}
+      {options.map((item, i) => (
+        <div
+          role="option"
+          id={'story-choice-' + i}
+          key={i}
+          aria-selected={i === active}
+          onClick={() => choose(i)}
+        >
+          <span>{item.label}</span>
+          <small>{item.detail}</small>
+          {!!item.aliases?.length && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={'Show aliases for ' + item.label}
+              title="Show aliases (Tab or →)"
+              onClick={(event) => {
+                event.stopPropagation()
+                showAliases(i)
+              }}
+            >
+              ›
+            </button>
+          )}
+        </div>
+      ))}
+    </div>,
+    dialog,
+  )
 }

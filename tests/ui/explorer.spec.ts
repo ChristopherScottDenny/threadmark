@@ -6,174 +6,309 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const files = [
       { path: 'Chapters/a.md', navigation: { id: 'end', position: 4, title: 'Finale' }, words: 0, body: '' },
-      { path: 'Chapters/b.md', navigation: { id: 'start', position: 1, title: 'Arrival' }, words: 0, body: '' },
+      {
+        path: 'Chapters/b.md',
+        navigation: { id: 'start', position: 1, title: 'Arrival' },
+        words: 0,
+        body: '',
+      },
       { path: 'Chapters/c.md', navigation: { position: 3, title: 'Night' }, words: 1, body: 'Night' },
-      { path: 'Chapters/d.md', frontmatter: 'title: Morning # note\ncustom: keep\nposition: 2\n', navigation: { position: 2, title: 'Morning' }, words: 2, body: 'Day breaks' },
+      {
+        path: 'Chapters/d.md',
+        frontmatter: 'title: Morning # note\ncustom: keep\nposition: 2\n',
+        navigation: { position: 2, title: 'Morning' },
+        words: 2,
+        body: 'Day breaks',
+      },
       { path: 'Chapters/loose.md', navigation: {}, words: 1, body: 'Loose' },
-      { path: 'StoryBible/Characters/ada.md', frontmatter: 'id: ada-1\ntitle: Ada\naliases: [Countess]\ncustom: keep', navigation: { title: 'Ada' }, words: 2, body: 'A character' },
+      {
+        path: 'StoryBible/Characters/ada.md',
+        frontmatter: 'id: ada-1\ntitle: Ada\naliases: [Countess]\ncustom: keep',
+        navigation: { title: 'Ada' },
+        words: 2,
+        body: 'A character',
+      },
       { path: 'StoryBible/Places/harbor.md', navigation: {}, words: 1, body: 'Port' },
     ]
-    const registry = { reopen: true, recent: [
-      { path: '/old', name: 'Moved', unavailable: true, opened: 100 },
-      { path: '/second', name: 'Second', unavailable: false, opened: 200 },
-    ] }
-    Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
-      metadata: { currentWindow: { label: 'main' } },
-      transformCallback: () => 1,
-      async invoke(command: string, args: { enabled?: string[], recent?: string, locate?: string, request: { action: string, path: string, enabled: boolean, name: string }, create?: boolean, example?: boolean, name?: string, index: number, body: string, revision: string, frontmatter: string }) {
-        if (command === 'enable_commands') {
-          Reflect.set(window, 'enabledCommands', args.enabled)
-          return
-        }
-        if (command === 'preferences') {
-          if (sessionStorage.getItem('invalidSettings')) throw 'Invalid settings.toml'
-          const application = JSON.parse(localStorage.getItem('application') ?? 'null') ?? {
-            chapter_health: { enabled: true, checks: ['summary'] }, proofreading: { language: 'off' },
-            layout: { explorer: 'icons', explorer_width: 256 }, analysis: { delay_ms: 1000 },
-            appearance: { theme: 'default', font: 'Literata', font_size: 20, line_height: 1.65, line_width: 68 },
-            writing: { typewriter: false, focus_highlight: 'none' },
+    const registry = {
+      reopen: true,
+      recent: [
+        { path: '/old', name: 'Moved', unavailable: true, opened: 100 },
+        { path: '/second', name: 'Second', unavailable: false, opened: 200 },
+      ],
+    }
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback: () => 1,
+        async invoke(
+          command: string,
+          args: {
+            enabled?: string[]
+            recent?: string
+            locate?: string
+            request: { action: string; path: string; enabled: boolean; name: string }
+            create?: boolean
+            example?: boolean
+            name?: string
+            index: number
+            body: string
+            revision: string
+            frontmatter: string
+          },
+        ) {
+          if (command === 'enable_commands') {
+            Reflect.set(window, 'enabledCommands', args.enabled)
+            return
           }
-          const vault = Reflect.get(args, 'vaultKey')
-          const overrides = JSON.parse(localStorage.getItem(vault) ?? '{}')
-          const edit = Reflect.get(args, 'edit')
-          if (edit) {
-            const scoped = Reflect.get(args, 'scope') === 'vault'
-            const target = scoped ? overrides : application
-            const fields = target[edit.section] ??= {}
-            if (!edit.key) delete target[edit.section]
-            else if (edit.value === undefined) delete fields[edit.key]
-            else fields[edit.key] = edit.value
-            localStorage.setItem(scoped ? vault : 'application', JSON.stringify(target))
+          if (command === 'preferences') {
+            if (sessionStorage.getItem('invalidSettings')) throw 'Invalid settings.toml'
+            const application = JSON.parse(localStorage.getItem('application') ?? 'null') ?? {
+              chapter_health: { enabled: true, checks: ['summary'] },
+              proofreading: { language: 'off' },
+              layout: { explorer: 'icons', explorer_width: 256 },
+              analysis: { delay_ms: 1000 },
+              appearance: {
+                theme: 'default',
+                font: 'Literata',
+                font_size: 20,
+                line_height: 1.65,
+                line_width: 68,
+              },
+              writing: { typewriter: false, focus_highlight: 'none' },
+            }
+            const vault = Reflect.get(args, 'vaultKey')
+            const overrides = JSON.parse(localStorage.getItem(vault) ?? '{}')
+            const edit = Reflect.get(args, 'edit')
+            if (edit) {
+              const scoped = Reflect.get(args, 'scope') === 'vault'
+              const target = scoped ? overrides : application
+              const fields = (target[edit.section] ??= {})
+              if (!edit.key) delete target[edit.section]
+              else if (edit.value === undefined) delete fields[edit.key]
+              else fields[edit.key] = edit.value
+              localStorage.setItem(scoped ? vault : 'application', JSON.stringify(target))
+            }
+            const effective = structuredClone(application)
+            for (const key of Object.keys(overrides)) Object.assign(effective[key], overrides[key])
+            return { application, effective, overrides }
           }
-          const effective = structuredClone(application)
-          for (const key of Object.keys(overrides)) Object.assign(effective[key], overrides[key])
-          return { application, effective, overrides }
-        }
-        if (command === 'chapter_health') {
-          const findings = args.frontmatter.includes('summary:') ? [] : [{ field: 'summary', message: 'Missing value' }]
-          return { completed: findings.length ? 0 : 1, total: 1, checks: [{ field: 'summary', findings }] }
-        }
-        if (command === 'plugin:event|listen') return 1
-        if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
-        if (command === 'export_manuscript') {
-          sessionStorage.setItem('exportRequest', JSON.stringify(args.request))
-          const outcome = sessionStorage.getItem('exportOutcome')
-          if (outcome === 'fail') throw 'Permission denied'
-          return outcome
-        }
-        if (command === 'load_book' && sessionStorage.getItem('emptyBook')) return { source: null }
-        if (command === 'load_book') return {
-          source: 'title: Dawn # keep\ncustom: [one, two]\nwriting_goals: {reading_time_seconds: 65, custom: true}\n',
-          title: 'Dawn', reading_time_seconds: 65,
-        }
-        if (command === 'save_book') {
-          sessionStorage.setItem('book', Reflect.get(args, 'source'))
-          return 240
-        }
-        if (command === 'editor_index' && sessionStorage.getItem('metadata')) return {
-          skipped: [], chapters: 5, entities: [{ name: 'Ada', key: 'ada', kind: 'person', aliases: [], links: [],
-            appearances: [files[0], files[1]].map(file => ({ path: file.path })) }],
-        }
-        if (command === 'file_changed') return false
-        if (command === 'refresh_file') return null
-        if (command === 'quick_start_folder') return Reflect.get(args, 'choose') ? '/Stories' : '/Documents/Threadmark'
-        if (command === 'quick_start') return { name: 'Untitled Project', files: [files[0]], resume_index: 0, wpm: 180 }
-        if (command === 'close_vault') return null
-        if (command === 'vault_registry') {
-          const { action, path, enabled, name } = args.request
-          if (action === 'pin') Object.assign(registry.recent.find(item => item.path === path)!, { pinned: enabled })
-          if (action === 'remove') registry.recent = registry.recent.filter(item => item.path !== path)
-          if (action === 'reopen') registry.reopen = enabled
-          if (action === 'rename') registry.recent.find(item => item.path === path)!.name = name
-          return registry
-        }
-        if (command === 'open_vault') {
-          if (sessionStorage.getItem('empty')) return { name: 'Empty', files: [], resume_index: null, wpm: 180 }
-          if (args.locate === '/old' || args.recent === '/second') return { name: 'Second', preference_key: 'second', files, resume_index: 4, wpm: 180 }
-          if (args.create && args.example) {
-            sessionStorage.setItem('exampleName', args.name ?? '')
-            if (sessionStorage.getItem('cancelExample')) return null
-            return { name: args.name, files: [{ ...files[0], body: 'The dead rarely asked for help' }], resume_index: 0, wpm: 240 }
+          if (command === 'chapter_health') {
+            const findings = args.frontmatter.includes('summary:')
+              ? []
+              : [{ field: 'summary', message: 'Missing value' }]
+            return { completed: findings.length ? 0 : 1, total: 1, checks: [{ field: 'summary', findings }] }
           }
-          if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
-          if (sessionStorage.getItem('rankTitles')) {
-            files[1].navigation.title = 'Mornign'
-            files[2].navigation.title = 'Morning Light'
+          if (command === 'plugin:event|listen') return 1
+          if (command === 'plugin:event|unlisten' || command === 'startup_theme') return null
+          if (command === 'export_manuscript') {
+            sessionStorage.setItem('exportRequest', JSON.stringify(args.request))
+            const outcome = sessionStorage.getItem('exportOutcome')
+            if (outcome === 'fail') throw 'Permission denied'
+            return outcome
           }
-          if (sessionStorage.getItem('duplicateTitles')) files[2].navigation.title = 'Morning'
-          sessionStorage.setItem('chosen', 'Novel')
-          return { name: 'Novel', preference_key: 'novel', files, wpm: 180 }
-        }
-        if (command === 'restore_vault') {
-          if (sessionStorage.getItem('chosen') === 'missing') throw 'Folder unavailable'
-          return sessionStorage.getItem('chosen') ? { name: 'Novel', preference_key: 'novel', files, wpm: 180, resume_index: 3 } : null
-        }
-        if (command === 'plot_files') return {}
-        if (command === 'manage_manuscript') {
-          const change = Reflect.get(args, 'change')
-          if (change.action !== 'append') throw 'Expected chapter append'
-          const empty = sessionStorage.getItem('empty')
-          const next = empty ? 1 : 6
-          if (!empty && !change.positions.some((p: {index: number, frontmatter: string}) =>
-            p.index === 4 && p.frontmatter.includes('position: 5'))) throw 'Unpositioned chapter skipped'
-          const previous = empty ? [] : files.map((file, index) => index === 4
-            ? { ...file, navigation: { ...file.navigation, position: 5 } } : file)
-          return { name: 'Novel', wpm: 180, files: [...previous, {
-            path: 'Chapters/new.md', navigation: { title: 'Chapter ' + next, position: next }, words: 0, body: '',
-          }] }
-        }
-        if (command === 'save_file' && args.index === 3 && args.body.includes('<!-- note:')) {
-          files[3].body = args.body
-          return { body: args.body, words: 2 }
-        }
-        if (command === 'save_file' && args.body.trim() === 'Unsaved') throw 'Save blocked'
-        if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') {
-          files[0].body = args.body
-          files[0].words = 1
-          return { body: args.body, words: 1 }
-        }
-        if (command === 'save_properties') {
-          const yaml = args.frontmatter
-          if (sessionStorage.getItem('metadata')) {
-            sessionStorage.setItem(files[args.index].path, yaml)
-            return { ...files[args.index], frontmatter: yaml }
+          if (command === 'load_book' && sessionStorage.getItem('emptyBook')) return { source: null }
+          if (command === 'load_book')
+            return {
+              source:
+                'title: Dawn # keep\ncustom: [one, two]\nwriting_goals: {reading_time_seconds: 65, custom: true}\n',
+              title: 'Dawn',
+              reading_time_seconds: 65,
+            }
+          if (command === 'save_book') {
+            sessionStorage.setItem('book', Reflect.get(args, 'source'))
+            return 240
           }
-          if (files[args.index].path.endsWith('/ada.md')) {
-            if (!yaml.includes('id: ada-1') || !yaml.includes('custom: keep') || args.body !== null) throw 'Lost metadata or changed prose'
-            return { ...files[args.index], frontmatter: yaml, navigation: { title: 'Ada Lovelace' } }
+          if (command === 'editor_index' && sessionStorage.getItem('metadata'))
+            return {
+              skipped: [],
+              chapters: 5,
+              entities: [
+                {
+                  name: 'Ada',
+                  key: 'ada',
+                  kind: 'person',
+                  aliases: [],
+                  links: [],
+                  appearances: [files[0], files[1]].map((file) => ({ path: file.path })),
+                },
+              ],
+            }
+          if (command === 'file_changed') return false
+          if (command === 'refresh_file') return null
+          if (command === 'quick_start_folder')
+            return Reflect.get(args, 'choose') ? '/Stories' : '/Documents/Threadmark'
+          if (command === 'quick_start')
+            return { name: 'Untitled Project', files: [files[0]], resume_index: 0, wpm: 180 }
+          if (command === 'close_vault') return null
+          if (command === 'vault_registry') {
+            const { action, path, enabled, name } = args.request
+            if (action === 'pin')
+              Object.assign(
+                registry.recent.find((item) => item.path === path)!,
+                { pinned: enabled },
+              )
+            if (action === 'remove') registry.recent = registry.recent.filter((item) => item.path !== path)
+            if (action === 'reopen') registry.reopen = enabled
+            if (action === 'rename') registry.recent.find((item) => item.path === path)!.name = name
+            return registry
           }
-          if (args.index !== 3 || !args.body?.includes('label: Arrival beat') || !/^id: [a-f0-9-]{36}$/m.test(args.body) || !yaml.includes('title: Sunrise # note')
-            || !yaml.includes('custom: keep') || !yaml.includes('words: 2400')
-            || yaml.includes('beats:')) throw 'Invalid properties'
-          return { ...files[3], body: args.body, frontmatter: yaml, navigation: { title: 'Sunrise', position: 2 } }
-        }
-        if (command === 'revision_status') return sessionStorage.getItem('changes') ? [
-          { path: files[3].path, change: 'Edited' }, { path: files[0].path, change: 'New' }, { path: 'Chapters/old.md', change: 'Removed' },
-        ] : []
-        if (command === 'revision_timeline') {
-          const name = sessionStorage.getItem('milestone')
-          if (Reflect.get(args, 'tagged') && !name) return []
-          return [{ id: 'abc1236', summary: 'Full scene', note: 'Revised ending', time: 1700000000, tags: name ? [name] : [],
-            files: [{ path: files[3].path, change: 'Edited' }] }]
-        }
-        if (command === 'mark_milestone' && args.revision === 'abc1236') return sessionStorage.setItem('milestone', Reflect.get(args, 'name'))
-        if (command === 'revision_patch' && args.revision === 'abc1236') return '-Before\n+After'
-        if (command === 'file_history') return args.index === 3
-          ? [{ id: 'abc1234', summary: 'First light' }, { id: 'abc1235', summary: 'Earlier' }, { id: 'abc1236', summary: 'Full scene' }] : []
-        if (command === 'revision_body') {
-          if (args.revision === 'abc1236') return 'Day breaks\n\n**Birds** sing.'
-          return args.revision === 'abc1234' ? 'Night breaks fast' : 'Day breaks'
-        }
-        if (command === 'save_file' && args.index === 0) {
-          const ids = [...args.body.matchAll(/<!-- scene: ID: ([a-f0-9-]{36}) -->\n\n/g)]
-          if (new Set(ids.map(match => match[1])).size !== 3) throw 'Missing or duplicate scene IDs'
-          if (args.body.replace(/<!-- scene: ID: [a-f0-9-]{36} -->\n\n/g, '').trim() !== 'First\n\n---\n\nNew Second\n\n---\n\nThird') throw JSON.stringify(args.body)
-          return { body: args.body, words: 4 }
-        }
-        if (command === 'save_file' && args.index === 3 && args.body.trim() === 'Day breaks slowly') return { body: args.body, words: 3 }
-        throw 'Save blocked'
+          if (command === 'open_vault') {
+            if (sessionStorage.getItem('empty'))
+              return { name: 'Empty', files: [], resume_index: null, wpm: 180 }
+            if (args.locate === '/old' || args.recent === '/second')
+              return { name: 'Second', preference_key: 'second', files, resume_index: 4, wpm: 180 }
+            if (args.create && args.example) {
+              sessionStorage.setItem('exampleName', args.name ?? '')
+              if (sessionStorage.getItem('cancelExample')) return null
+              return {
+                name: args.name,
+                files: [{ ...files[0], body: 'The dead rarely asked for help' }],
+                resume_index: 0,
+                wpm: 240,
+              }
+            }
+            if (args.create) return { name: 'New', files: [files[0]], resume_index: 0, wpm: 180 }
+            if (sessionStorage.getItem('rankTitles')) {
+              files[1].navigation.title = 'Mornign'
+              files[2].navigation.title = 'Morning Light'
+            }
+            if (sessionStorage.getItem('duplicateTitles')) files[2].navigation.title = 'Morning'
+            sessionStorage.setItem('chosen', 'Novel')
+            return { name: 'Novel', preference_key: 'novel', files, wpm: 180 }
+          }
+          if (command === 'restore_vault') {
+            if (sessionStorage.getItem('chosen') === 'missing') throw 'Folder unavailable'
+            return sessionStorage.getItem('chosen')
+              ? { name: 'Novel', preference_key: 'novel', files, wpm: 180, resume_index: 3 }
+              : null
+          }
+          if (command === 'plot_files') return {}
+          if (command === 'manage_manuscript') {
+            const change = Reflect.get(args, 'change')
+            if (change.action !== 'append') throw 'Expected chapter append'
+            const empty = sessionStorage.getItem('empty')
+            const next = empty ? 1 : 6
+            if (
+              !empty &&
+              !change.positions.some(
+                (p: { index: number; frontmatter: string }) =>
+                  p.index === 4 && p.frontmatter.includes('position: 5'),
+              )
+            )
+              throw 'Unpositioned chapter skipped'
+            const previous = empty
+              ? []
+              : files.map((file, index) =>
+                  index === 4 ? { ...file, navigation: { ...file.navigation, position: 5 } } : file,
+                )
+            return {
+              name: 'Novel',
+              wpm: 180,
+              files: [
+                ...previous,
+                {
+                  path: 'Chapters/new.md',
+                  navigation: { title: 'Chapter ' + next, position: next },
+                  words: 0,
+                  body: '',
+                },
+              ],
+            }
+          }
+          if (command === 'save_file' && args.index === 3 && args.body.includes('<!-- note:')) {
+            files[3].body = args.body
+            return { body: args.body, words: 2 }
+          }
+          if (command === 'save_file' && args.body.trim() === 'Unsaved') throw 'Save blocked'
+          if (command === 'save_file' && args.index === 0 && args.body.trim() === 'Opening') {
+            files[0].body = args.body
+            files[0].words = 1
+            return { body: args.body, words: 1 }
+          }
+          if (command === 'save_properties') {
+            const yaml = args.frontmatter
+            if (sessionStorage.getItem('metadata')) {
+              sessionStorage.setItem(files[args.index].path, yaml)
+              return { ...files[args.index], frontmatter: yaml }
+            }
+            if (files[args.index].path.endsWith('/ada.md')) {
+              if (!yaml.includes('id: ada-1') || !yaml.includes('custom: keep') || args.body !== null)
+                throw 'Lost metadata or changed prose'
+              return { ...files[args.index], frontmatter: yaml, navigation: { title: 'Ada Lovelace' } }
+            }
+            if (
+              args.index !== 3 ||
+              !args.body?.includes('label: Arrival beat') ||
+              !/^id: [a-f0-9-]{36}$/m.test(args.body) ||
+              !yaml.includes('title: Sunrise # note') ||
+              !yaml.includes('custom: keep') ||
+              !yaml.includes('words: 2400') ||
+              yaml.includes('beats:')
+            )
+              throw 'Invalid properties'
+            return {
+              ...files[3],
+              body: args.body,
+              frontmatter: yaml,
+              navigation: { title: 'Sunrise', position: 2 },
+            }
+          }
+          if (command === 'revision_status')
+            return sessionStorage.getItem('changes')
+              ? [
+                  { path: files[3].path, change: 'Edited' },
+                  { path: files[0].path, change: 'New' },
+                  { path: 'Chapters/old.md', change: 'Removed' },
+                ]
+              : []
+          if (command === 'revision_timeline') {
+            const name = sessionStorage.getItem('milestone')
+            if (Reflect.get(args, 'tagged') && !name) return []
+            return [
+              {
+                id: 'abc1236',
+                summary: 'Full scene',
+                note: 'Revised ending',
+                time: 1700000000,
+                tags: name ? [name] : [],
+                files: [{ path: files[3].path, change: 'Edited' }],
+              },
+            ]
+          }
+          if (command === 'mark_milestone' && args.revision === 'abc1236')
+            return sessionStorage.setItem('milestone', args.name ?? '')
+          if (command === 'revision_patch' && args.revision === 'abc1236') return '-Before\n+After'
+          if (command === 'file_history')
+            return args.index === 3
+              ? [
+                  { id: 'abc1234', summary: 'First light' },
+                  { id: 'abc1235', summary: 'Earlier' },
+                  { id: 'abc1236', summary: 'Full scene' },
+                ]
+              : []
+          if (command === 'revision_body') {
+            if (args.revision === 'abc1236') return 'Day breaks\n\n**Birds** sing.'
+            return args.revision === 'abc1234' ? 'Night breaks fast' : 'Day breaks'
+          }
+          if (command === 'save_file' && args.index === 0) {
+            const ids = [...args.body.matchAll(/<!-- scene: ID: ([a-f0-9-]{36}) -->\n\n/g)]
+            if (new Set(ids.map((match) => match[1])).size !== 3) throw 'Missing or duplicate scene IDs'
+            if (
+              args.body.replace(/<!-- scene: ID: [a-f0-9-]{36} -->\n\n/g, '').trim() !==
+              'First\n\n---\n\nNew Second\n\n---\n\nThird'
+            )
+              throw JSON.stringify(args.body)
+            return { body: args.body, words: 4 }
+          }
+          if (command === 'save_file' && args.index === 3 && args.body.trim() === 'Day breaks slowly')
+            return { body: args.body, words: 3 }
+          throw 'Save blocked'
+        },
       },
-    } })
+    })
   })
   await page.goto('/')
   await expect(page.locator('#welcome')).toBeVisible()
@@ -186,7 +321,7 @@ async function openWithExplorer(page: Page) {
   await page.locator('#toggle-explorer').click()
 }
 
-test('explorer toggles, resizes with mouse and keyboard, and remembers preferences', async ({page}) => {
+test('explorer toggles, resizes with mouse and keyboard, and remembers preferences', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+o')
   await expect(page.locator('#total')).toContainText('Novel')
   await page.keyboard.press('Escape')
@@ -198,26 +333,36 @@ test('explorer toggles, resizes with mouse and keyboard, and remembers preferenc
   const separator = page.getByRole('separator', { name: 'Explorer width' })
   await separator.focus()
   await page.keyboard.press('ArrowRight')
-  await expect(pane).toHaveCSS('width','272px')
+  await expect(pane).toHaveCSS('width', '272px')
   const box = (await separator.boundingBox())!
   await page.mouse.move(box.x + 4, box.y + 12)
   await page.mouse.down()
   await page.mouse.move(320, box.y + 12)
   await page.mouse.up()
-  await expect(pane).toHaveCSS('width','320px')
+  await expect(pane).toHaveCSS('width', '320px')
   await page.reload()
   await expect(pane).toBeVisible()
-  await expect(pane).toHaveCSS('width','320px')
+  await expect(pane).toHaveCSS('width', '320px')
   await page.keyboard.press('ControlOrMeta+Shift+p')
   await page.keyboard.type('explorer')
   await page.keyboard.press('Enter')
   await expect(pane).toBeHidden()
 })
 
-test('ordered hierarchy opens and saves the original file, keeping reference counts separate', async ({page}) => {
+test('ordered hierarchy opens and saves the original file, keeping reference counts separate', async ({
+  page,
+}) => {
   const pane = page.locator('#explorer')
   await openWithExplorer(page)
-  await expect(pane.locator('nav button span')).toHaveText(['Arrival','Morning','Night','Finale','loose','Ada','harbor'])
+  await expect(pane.locator('nav button span')).toHaveText([
+    'Arrival',
+    'Morning',
+    'Night',
+    'Finale',
+    'loose',
+    'Ada',
+    'harbor',
+  ])
   await expect(pane.locator('#manuscript-total')).toHaveText('Manuscript · 4 words')
   const branch = pane.locator('summary').filter({ hasText: 'Chapters' })
   await branch.click({ position: { x: 7, y: 10 } })
@@ -245,7 +390,7 @@ test('ordered hierarchy opens and saves the original file, keeping reference cou
   await expect(editor).toContainText('Edit')
 })
 
-test('narrow explorer gets out of the way after opening a chapter', async ({page}) => {
+test('narrow explorer gets out of the way after opening a chapter', async ({ page }) => {
   await page.setViewportSize({ width: 440, height: 600 })
   await openWithExplorer(page)
   await page.getByRole('button', { name: /^Arrival/ }).click()
@@ -254,7 +399,7 @@ test('narrow explorer gets out of the way after opening a chapter', async ({page
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
-test('Quick Start opens a real chapter and leaves old draft storage alone', async ({page}) => {
+test('Quick Start opens a real chapter and leaves old draft storage alone', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('threadmark.draft', 'Old text'))
   await page.reload()
   await expect(page.locator('#workspace, #writer-header, footer, .ProseMirror')).toHaveCount(0)
@@ -278,7 +423,7 @@ test('empty vault offers a first chapter without an untracked editor', async ({ 
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
-test('saved prose survives reopening and sidebar toggles do not reset the caret', async ({page}) => {
+test('saved prose survives reopening and sidebar toggles do not reset the caret', async ({ page }) => {
   await openWithExplorer(page)
   const nav = page.locator('nav')
   await nav.getByText('Morning').click()
@@ -299,7 +444,7 @@ test('saved prose survives reopening and sidebar toggles do not reset the caret'
   await expect(page.locator('#count')).toHaveText('3 words')
 })
 
-test('Git review compares unsaved prose, cancels safely and applies only chosen chunks', async ({page}) => {
+test('Git review compares unsaved prose, cancels safely and applies only chosen chunks', async ({ page }) => {
   await openWithExplorer(page)
   await page.getByText('Morning').click()
   const editor = page.locator('#preview .ProseMirror')
@@ -321,7 +466,7 @@ test('Git review compares unsaved prose, cancels safely and applies only chosen 
   await page.keyboard.type('diff')
   await page.keyboard.press('Enter')
   await review.getByText('Revert').click()
-  await review.getByRole('button', {name:'Keep'}).click()
+  await review.getByRole('button', { name: 'Keep' }).click()
   await review.getByText('Apply 1 revert').click()
   await expect(editor).toHaveText('Night breaks slowly')
   await page.keyboard.press('ControlOrMeta+z')
@@ -335,7 +480,7 @@ test('Git review compares unsaved prose, cancels safely and applies only chosen 
   await expect(page.locator('#file-status')).toHaveText('Saved')
 })
 
-test('Git review handles an untracked file', async ({page}) => {
+test('Git review handles an untracked file', async ({ page }) => {
   await openWithExplorer(page)
   await page.getByText('Night').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
@@ -346,7 +491,7 @@ test('Git review handles an untracked file', async ({page}) => {
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
 })
 
-test('review restores a deleted paragraph with its formatting', async ({page}) => {
+test('review restores a deleted paragraph with its formatting', async ({ page }) => {
   await openWithExplorer(page)
   await page.getByText('Morning').click()
   const editor = page.locator('#preview .ProseMirror')
@@ -357,14 +502,14 @@ test('review restores a deleted paragraph with its formatting', async ({page}) =
   await expect(page.locator('#review')).toContainText('No changes')
   await page.getByLabel('Git revision').selectOption('abc1236')
   await expect(editor.locator('.review-old')).toContainText('Birds sing.')
-  await page.getByRole('button', {name: 'Revert'}).click()
+  await page.getByRole('button', { name: 'Revert' }).click()
   await page.getByText('Apply 1 revert').click()
   await expect(editor.locator('strong')).toHaveText('Birds')
   await expect(page.locator('#count')).toHaveText('4 words')
   await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
 })
 
-test('chapter scenes navigate and save together as Markdown rules', async ({page}) => {
+test('chapter scenes navigate and save together as Markdown rules', async ({ page }) => {
   await openWithExplorer(page)
   await page.getByText('Finale').click()
   const editor = page.locator('#preview .ProseMirror')
@@ -379,7 +524,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await page.keyboard.press('Enter')
   await expect(editor.locator('hr')).toHaveCount(2)
   await page.keyboard.type('Third')
-  await page.locator('#explorer').getByRole('button', {name: 'Scene 2', exact: true}).click()
+  await page.locator('#explorer').getByRole('button', { name: 'Scene 2', exact: true }).click()
   await expect(page.locator('.breadcrumbs')).toContainText('Scene 2')
   await expect(page.locator('#explorer [aria-current="location"]')).toHaveText('Scene 2')
   await page.keyboard.press('ArrowRight')
@@ -390,7 +535,7 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await scenes.getByText('Scene 2').click()
   await expect(editor).toBeFocused()
   await page.keyboard.type('New ')
-  await expect(editor.locator('p')).toHaveText(['First','New Second','Third'])
+  await expect(editor.locator('p')).toHaveText(['First', 'New Second', 'Third'])
   await page.locator('#scene-title').click()
   await scenes.getByText('Scene 1').click()
   await expect(editor).toBeFocused()
@@ -403,24 +548,24 @@ test('chapter scenes navigate and save together as Markdown rules', async ({page
   await page.getByText('Morning').click()
   await page.getByText('Finale').click()
   await expect(editor.locator('hr')).toHaveCount(2)
-  await expect(page.getByRole('button', {name: 'Scene 3', exact: true})).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Scene 3', exact: true })).toBeVisible()
 })
 
-test('document properties save goals in YAML and manage beats in prose', async ({page}) => {
+test('document properties save goals in YAML and manage beats in prose', async ({ page }) => {
   await openWithExplorer(page)
   await page.getByText('Morning').click()
   await page.locator('#toggle-properties').click()
   const panel = page.locator('#properties')
-  await expect(panel.getByLabel('Title', {exact: true})).toHaveValue('Morning')
-  await expect(panel.getByLabel('ID', {exact: true})).toHaveCount(0)
-  await expect(panel.getByLabel('Position', {exact: true})).toHaveCount(0)
+  await expect(panel.getByLabel('Title', { exact: true })).toHaveValue('Morning')
+  await expect(panel.getByLabel('ID', { exact: true })).toHaveCount(0)
+  await expect(panel.getByLabel('Position', { exact: true })).toHaveCount(0)
   const heading = page.getByRole('textbox', { name: 'Chapter title' })
   await expect(heading).toHaveValue('Morning')
   await heading.fill('Dawn')
-  await expect(panel.getByLabel('Title', {exact: true})).toHaveValue('Dawn')
-  await expect(page.locator('.file-row').filter({hasText: 'Dawn'})).toHaveAttribute('aria-current', 'page')
+  await expect(panel.getByLabel('Title', { exact: true })).toHaveValue('Dawn')
+  await expect(page.locator('.file-row').filter({ hasText: 'Dawn' })).toHaveAttribute('aria-current', 'page')
   await expect(page.locator('#document-title')).toHaveText('Chapter 2 · Dawn')
-  await panel.getByLabel('Title', {exact: true}).fill('Sunrise')
+  await panel.getByLabel('Title', { exact: true }).fill('Sunrise')
   await expect(heading).toHaveValue('Sunrise')
   await panel.getByLabel('Word target').fill('2400')
   await page.locator('#count').click()
@@ -430,12 +575,12 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await panel.getByLabel('Tags').press('Enter')
   await panel.getByLabel('Color for opening').selectOption('Rose')
   await panel.getByText('Story details').click()
-  await panel.getByLabel('Characters', {exact: true}).fill('Ada, Ben')
-  await panel.getByLabel('Places', {exact: true}).fill('London, Paris')
-  await panel.getByLabel('Places', {exact: true}).press('Enter')
+  await panel.getByLabel('Characters', { exact: true }).fill('Ada, Ben')
+  await panel.getByLabel('Places', { exact: true }).fill('London, Paris')
+  await panel.getByLabel('Places', { exact: true }).press('Enter')
   await expect(panel.locator('.property-pill')).toHaveCount(6)
   for (const item of ['Ben', 'London', 'act one']) {
-    await panel.getByRole('button', {name: 'Remove ' + item}).click()
+    await panel.getByRole('button', { name: 'Remove ' + item }).click()
   }
   await expect(panel.locator('.property-pill')).toHaveCount(3)
   await panel.getByText('Beats (0)').click()
@@ -444,7 +589,7 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await page.keyboard.press('Enter')
   await expect(panel.getByText('Beats (1)')).toBeVisible()
   await expect(page.locator('#file-status')).toHaveText('Unsaved changes')
-  await panel.getByRole('button', {name: 'Close properties'}).click()
+  await panel.getByRole('button', { name: 'Close properties' }).click()
   await page.keyboard.press('ControlOrMeta+s')
   await expect(page.locator('#file-status')).toHaveText('Saved')
   await expect(page.locator('#explorer [aria-current]')).toContainText('Sunrise')
@@ -464,11 +609,11 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await panel.getByText('Beats (1)').click()
   await panel.getByText('Arrival beat').click()
   await expect(page.locator('#preview [data-beat]')).toHaveClass(/ProseMirror-selectednode/)
-  await panel.getByRole('button', {name:'Edit beat Arrival beat'}).click()
+  await panel.getByRole('button', { name: 'Edit beat Arrival beat' }).click()
   await page.getByRole('dialog').getByLabel('Label').fill('New beat')
   await page.keyboard.press('Enter')
   await expect(panel.getByText('New beat')).toBeVisible()
-  await panel.getByRole('button', {name:'Remove beat New beat'}).click()
+  await panel.getByRole('button', { name: 'Remove beat New beat' }).click()
   await expect(panel.getByText('Beats (0)')).toBeVisible()
   await page.keyboard.press('ControlOrMeta+z')
   await expect(panel.getByText('New beat')).toBeVisible()
@@ -476,11 +621,11 @@ test('document properties save goals in YAML and manage beats in prose', async (
   await page.locator('#explorer').getByText('Story Bible').click()
   await page.locator('#explorer').getByText('Ada').click()
   await expect(panel.getByLabel('Aliases')).toBeVisible()
-  await expect(panel.getByLabel('ID', {exact: true})).toHaveCount(0)
+  await expect(panel.getByLabel('ID', { exact: true })).toHaveCount(0)
   await expect(panel.getByLabel('Word target')).toHaveCount(0)
 })
 
-test('properties stay recoverable after a failed save and reset independently of prose', async ({page}) => {
+test('properties stay recoverable after a failed save and reset independently of prose', async ({ page }) => {
   await openWithExplorer(page)
   await page.getByText('Night').click()
   const editor = page.locator('#preview .ProseMirror')
@@ -741,10 +886,16 @@ test('file history goes back and forward and drops a superseded destination', as
   const title = page.locator('#document-title')
   await tree.getByText('Morning').click()
   await expect(back).toBeDisabled()
-  await expect(tree.getByRole('button', {name: 'New chapter'})).toHaveCount(0)
+  await expect(tree.getByRole('button', { name: 'New chapter' })).toHaveCount(0)
   await title.click()
   const chapters = page.locator('#document-title-menu')
-  await expect(chapters.locator('button')).toHaveText(['Chapter 1 · Arrival', 'Chapter 2 · Morning', 'Chapter 3 · Night', 'Chapter 4 · Finale', 'loose'])
+  await expect(chapters.locator('button')).toHaveText([
+    'Chapter 1 · Arrival',
+    'Chapter 2 · Morning',
+    'Chapter 3 · Night',
+    'Chapter 4 · Finale',
+    'loose',
+  ])
   await expect(chapters.locator('[aria-current]')).toBeFocused()
   await page.keyboard.press('ArrowDown')
   await expect(chapters.getByText(/Night/)).toBeFocused()
@@ -849,31 +1000,31 @@ test('Quick Open blocks a failed save and allows switching after a successful re
   await expect(editor).toHaveText('Opening')
 })
 
-test('Quick Open searches titles, aliases and paths, filters files and opens a split', async ({page}) => {
+test('Quick Open searches titles, aliases and paths, filters files and opens a split', async ({ page }) => {
   const kb = page.keyboard
   await kb.press('ControlOrMeta+o')
-  const picker = page.getByRole('dialog', {name:'Quick Open'})
+  const picker = page.getByRole('dialog', { name: 'Quick Open' })
   const input = picker.getByRole('combobox')
   const rows = picker.getByRole('option')
   await expect(input).toBeFocused()
   await expect(rows.first()).toContainText('Chapter 1 · Arrival')
   await kb.press('ArrowRight')
-  await expect(picker.getByRole('button', {name:'Chapters'})).toHaveAttribute('aria-pressed', 'true')
+  await expect(picker.getByRole('button', { name: 'Chapters' })).toHaveAttribute('aria-pressed', 'true')
   await input.fill('no such file')
   await kb.press('ArrowLeft')
   await kb.press('ArrowLeft')
-  await expect(picker.getByRole('button', {name:'Items'})).toHaveAttribute('aria-pressed', 'true')
+  await expect(picker.getByRole('button', { name: 'Items' })).toHaveAttribute('aria-pressed', 'true')
   await kb.press('ArrowLeft')
-  await expect(picker.getByRole('button', {name:'Places'})).toHaveAttribute('aria-pressed', 'true')
+  await expect(picker.getByRole('button', { name: 'Places' })).toHaveAttribute('aria-pressed', 'true')
   await expect(input).toHaveValue('no such file')
   await input.clear()
   await expect(rows).toHaveCount(1)
   await expect(rows).toContainText('harbor')
   await input.fill('countess')
   await expect(picker.getByRole('status')).toHaveText('No matching files')
-  await picker.getByRole('button', {name:'Characters'}).click()
+  await picker.getByRole('button', { name: 'Characters' }).click()
   await expect(rows.first()).toHaveAttribute('title', 'StoryBible/Characters/ada.md')
-  await picker.getByRole('button', {name:'All'}).click()
+  await picker.getByRole('button', { name: 'All' }).click()
   await input.fill('b.md')
   await expect(rows.first()).toContainText('Arrival')
   await input.fill('mrng')
@@ -910,7 +1061,7 @@ test('explorer shares file icons with Quick Open and fits the minimum width', as
   const resize = pane.getByRole('separator')
   for (let i = 0; i < 5; i++) await resize.press('ArrowLeft')
   await expect(pane).toHaveCSS('width', '180px')
-  expect(await pane.locator('nav').evaluate(nav => nav.scrollWidth <= nav.clientWidth)).toBe(true)
+  expect(await pane.locator('nav').evaluate((nav) => nav.scrollWidth <= nav.clientWidth)).toBe(true)
   await pane.getByRole('button', { name: 'Quick Open' }).click()
   await expect(page.getByRole('combobox', { name: 'Search files' })).toBeFocused()
   await page.keyboard.press('Escape')
@@ -965,7 +1116,13 @@ test('Book Properties saves both tabs and retains custom YAML', async ({ page })
   await dialog.getByText('Save').click()
   await expect(dialog).toBeHidden()
   const yaml = await page.evaluate(() => sessionStorage.getItem('book'))
-  for (const part of ['title: Evening # keep', 'custom: [', 'reading_time_seconds: 65', 'custom: true', 'words: 1000'])
+  for (const part of [
+    'title: Evening # keep',
+    'custom: [',
+    'reading_time_seconds: 65',
+    'custom: true',
+    'words: 1000',
+  ])
     expect(yaml).toContain(part)
 })
 
@@ -985,13 +1142,13 @@ test('Book Properties creates a minimal book only on Save', async ({ page }) => 
   expect(await page.evaluate(() => sessionStorage.getItem('book'))).toBe('title: Moonrise\n')
 })
 
-test('chapter status and custom properties save with their YAML types', async ({page}) => {
+test('chapter status and custom properties save with their YAML types', async ({ page }) => {
   await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
   await openWithExplorer(page)
   await page.getByText('Morning').click()
   await page.locator('#toggle-properties').click()
   const panel = page.locator('#properties')
-  await panel.getByLabel('Status', {exact: true}).fill('fact-checking')
+  await panel.getByLabel('Status', { exact: true }).fill('fact-checking')
   await panel.getByText('Custom properties (1)').click()
   await panel.getByText('+ Add property').click()
   await panel.getByLabel('Property name').fill('position')
@@ -1005,13 +1162,15 @@ test('chapter status and custom properties save with their YAML types', async ({
   await expect.poll(yaml).toContain('act: 3')
   expect(await yaml()).toContain('status: fact-checking')
   expect(await yaml()).toContain('title: Morning # note')
-  await panel.getByRole('button', {name: 'Edit act'}).click()
-  await panel.getByText('Remove', {exact: true}).click()
+  await panel.getByRole('button', { name: 'Edit act' }).click()
+  await panel.getByText('Remove', { exact: true }).click()
   await page.keyboard.press('ControlOrMeta+s')
   await expect.poll(yaml).not.toContain('act: 3')
 })
 
-test('Story Bible summary and custom links keep indexed first appearance out of YAML until overridden', async ({page}) => {
+test('Story Bible summary and custom links keep indexed first appearance out of YAML until overridden', async ({
+  page,
+}) => {
   await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
   await openWithExplorer(page)
   await page.locator('#explorer').getByText('Story Bible').click()
@@ -1056,7 +1215,10 @@ test('sidebar shortcuts switch tabs and preserve unsaved edits', async ({ page }
   const panel = page.locator('#properties')
   await panel.getByLabel('Title', { exact: true }).fill('Daybreak')
   await page.keyboard.press('ControlOrMeta+Shift+e')
-  await expect(panel.getByRole('button', { name: 'Entities', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByRole('button', { name: 'Entities', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await page.keyboard.press('ControlOrMeta+Shift+e')
   await expect(panel).toBeHidden()
   await page.keyboard.press('ControlOrMeta+Shift+Backslash')
@@ -1109,16 +1271,23 @@ test('chapter annotations filter, navigate, update status, and open linked sheet
   await expect(page.locator('#document-title')).toHaveText('Ada')
 })
 
-test('Story Bible browser creates from a section and opens the template without a chapter', async ({page}) => {
+test('Story Bible browser creates from a section and opens the template without a chapter', async ({
+  page,
+}) => {
   await page.evaluate(() => {
     sessionStorage.setItem('empty', '1')
     const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
     const original = bridge.invoke
-    bridge.invoke = (command: string, args: { kind: string, name: string }) => {
+    bridge.invoke = (command: string, args: { kind: string; name: string }) => {
       if (command !== 'create_sheet') return original(command, args)
       Reflect.set(window, 'created', args)
-      return { path: 'StoryBible/Items/Beacon.md', navigation: { title: args.name },
-        frontmatter: 'type: object', words: 1, body: '## Origins' }
+      return {
+        path: 'StoryBible/Items/Beacon.md',
+        navigation: { title: args.name },
+        frontmatter: 'type: object',
+        words: 1,
+        body: '## Origins',
+      }
     }
   })
   await page.keyboard.press('ControlOrMeta+o')
@@ -1134,26 +1303,49 @@ test('Story Bible browser creates from a section and opens the template without 
   await dialog.getByRole('button', { name: 'Create item' }).click()
   await expect(page.locator('#preview .ProseMirror')).toContainText('Origins')
   await expect(tree.locator('[aria-current=page]')).toContainText('Beacon')
-  expect(await page.evaluate(() => Reflect.get(window, 'created'))).toEqual({ kind: 'object', name: 'Beacon', aliases: ['The Light'] })
+  expect(await page.evaluate(() => Reflect.get(window, 'created'))).toEqual({
+    kind: 'object',
+    name: 'Beacon',
+    aliases: ['The Light'],
+  })
 })
 
-test('Story Bible deletion preserves the other editor and supports restore and confirmed purge', async ({page}) => {
+test('Story Bible deletion preserves the other editor and supports restore and confirmed purge', async ({
+  page,
+}) => {
   await openWithExplorer(page)
   await page.evaluate(() => {
     const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
     const original = bridge.invoke
     const path = 'StoryBible/Characters/ada.md'
     let trashed = false
-    bridge.invoke = async (command: string, args: { index: number, path: string, id: string }) => {
-      if (command === 'sheet_references' && args.path === path) return { chapters: 2, prose: 7, beats: 3, scenes: 1, properties: 2, sheets: 0 }
-      if (command === 'trash_sheet' && args.path === path) { trashed = true; return }
-      if (command === 'list_sheet_trash') return trashed ? [{ id: 'slot', path, name: 'Ada', deleted_at: 1700000000 }] : []
+    bridge.invoke = async (command: string, args: { index: number; path: string; id: string }) => {
+      if (command === 'sheet_references' && args.path === path)
+        return { chapters: 2, prose: 7, beats: 3, scenes: 1, properties: 2, sheets: 0 }
+      if (command === 'trash_sheet' && args.path === path) {
+        trashed = true
+        return
+      }
+      if (command === 'list_sheet_trash')
+        return trashed ? [{ id: 'slot', path, name: 'Ada', deleted_at: 1700000000 }] : []
       if (command === 'restore_sheet' && args.id === 'slot') {
         trashed = false
-        return { path, navigation: { title: 'Ada' }, words: 2, body: 'A character', frontmatter: 'title: Ada' }
+        return {
+          path,
+          navigation: { title: 'Ada' },
+          words: 2,
+          body: 'A character',
+          frontmatter: 'title: Ada',
+        }
       }
-      if (command === 'purge_sheet' && args.id === 'slot') { trashed = false; return }
-      if (command === 'save_file') { Reflect.set(window, 'savedIndex', args.index); return { body: Reflect.get(args, 'body'), words: 2 } }
+      if (command === 'purge_sheet' && args.id === 'slot') {
+        trashed = false
+        return
+      }
+      if (command === 'save_file') {
+        Reflect.set(window, 'savedIndex', args.index)
+        return { body: Reflect.get(args, 'body'), words: 2 }
+      }
       return original(command, args)
     }
   })
@@ -1168,7 +1360,7 @@ test('Story Bible deletion preserves the other editor and supports restore and c
     await tree.getByLabel('Actions for Ada').click()
     await dialog.getByText('Delete…').click()
     await expect(dialog).toContainText('References in 2 chapters')
-    await expect(dialog.locator('dd')).toHaveText(['7','2','3','1','0'])
+    await expect(dialog.locator('dd')).toHaveText(['7', '2', '3', '1', '0'])
   }
   await preview()
   await dialog.getByText('Cancel').click()
@@ -1211,7 +1403,9 @@ test('export offers guidance in an empty vault', async ({ page }) => {
   await expect(dialog).toHaveCount(0)
 })
 
-test('export includes live prose from both panes and pending properties in explorer order', async ({ page }) => {
+test('export includes live prose from both panes and pending properties in explorer order', async ({
+  page,
+}) => {
   await openWithExplorer(page)
   await page.locator('#explorer').getByText('Morning').click()
   await page.getByRole('button', { name: 'Split view' }).click()
@@ -1228,7 +1422,9 @@ test('export includes live prose from both panes and pending properties in explo
   await dialog.getByRole('button', { name: 'Export…' }).click()
   const request = await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))
   expect(request.entire).toBe(true)
-  expect(request.chapters.map((c: { path: string }) => c.path)).toEqual(['b','d','c','a','loose'].map(id => 'Chapters/' + id + '.md'))
+  expect(request.chapters.map((c: { path: string }) => c.path)).toEqual(
+    ['b', 'd', 'c', 'a', 'loose'].map((id) => 'Chapters/' + id + '.md'),
+  )
   expect(request.chapters[1].body).toContain('Live prose')
   expect(request.chapters[1].frontmatter).toContain('Daybreak')
   expect(request.chapters[3].body).toContain('Final text')
@@ -1239,7 +1435,7 @@ test('slash export supports keyboard selection, native cancellation and retry', 
   await page.locator('#explorer').getByText('Finale').click()
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
   await page.keyboard.type('/export')
-  await expect(page.locator('.milkdown-slash-menu').getByText('Export', {exact:true})).toBeVisible()
+  await expect(page.locator('.milkdown-slash-menu').getByText('Export', { exact: true })).toBeVisible()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('dialog', { name: 'Export manuscript' })
   await expect(dialog.getByRole('combobox', { name: 'Chapters' })).toBeFocused()
@@ -1255,17 +1451,24 @@ test('slash export supports keyboard selection, native cancellation and retry', 
   await submit.click()
   await expect(dialog).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))).toMatchObject({
-    chapters: [{path:'Chapters/b.md'}], entire: false, format:'docx', preset:'reading_copy', title_page:true, scene_separator:'⁂',
+    chapters: [{ path: 'Chapters/b.md' }],
+    entire: false,
+    format: 'docx',
+    preset: 'reading_copy',
+    title_page: true,
+    scene_separator: '⁂',
   })
-  await page.evaluate(() => sessionStorage.setItem('exportOutcome','fail'))
+  await page.evaluate(() => sessionStorage.setItem('exportOutcome', 'fail'))
   await submit.click()
   await expect(dialog.getByRole('alert')).toContainText('Permission denied')
-  await page.evaluate(() => sessionStorage.setItem('exportOutcome','/Books/Novel.docx'))
+  await page.evaluate(() => sessionStorage.setItem('exportOutcome', '/Books/Novel.docx'))
   await dialog.getByText('Retry…').click()
   await expect(dialog.getByRole('status')).toContainText('/Books/Novel.docx')
 })
 
-test('whole vault shows pending changes, previews revisions and filters milestones without an open file', async ({ page }) => {
+test('whole vault shows pending changes, previews revisions and filters milestones without an open file', async ({
+  page,
+}) => {
   await page.evaluate(() => sessionStorage.setItem('changes', 'yes'))
   await openWithExplorer(page)
   const sidebar = page.locator('#explorer')
@@ -1327,8 +1530,8 @@ test('Explorer opens a read-only reference beside the writer', async ({ page }) 
 for (const format of ['pdf', 'epub']) {
   test(`export ${format} keeps selection and omits Word options`, async ({ page }) => {
     await openWithExplorer(page)
-    await page.locator("#explorer").getByText("Finale").click()
-    await expect(page.locator("#preview .ProseMirror")).toBeFocused()
+    await page.locator('#explorer').getByText('Finale').click()
+    await expect(page.locator('#preview .ProseMirror')).toBeFocused()
     const dialog = await exportPalette(page)
     await dialog.getByRole('combobox', { name: 'Chapters' }).selectOption('selected')
     await dialog.getByLabel('Arrival').check()
@@ -1338,11 +1541,13 @@ for (const format of ['pdf', 'epub']) {
     await expect(dialog.getByLabel('Include title page')).toHaveCount(0)
     await expect(dialog.getByLabel('Scene separator')).toHaveCount(0)
     const path = `/Books/Dawn.${format}`
-    await page.evaluate(value => sessionStorage.setItem('exportOutcome', value), path)
+    await page.evaluate((value) => sessionStorage.setItem('exportOutcome', value), path)
     await dialog.getByRole('button', { name: 'Export…' }).click()
     await expect(dialog.getByRole('status')).toContainText(`${format.toUpperCase()} saved to ${path}`)
     expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('exportRequest')!))).toEqual({
-      format, entire: false, chapters: [{ path: 'Chapters/b.md', body: null, frontmatter: null }],
+      format,
+      entire: false,
+      chapters: [{ path: 'Chapters/b.md', body: null, frontmatter: null }],
     })
   })
 }
@@ -1355,15 +1560,22 @@ test('Story Bible title edits share the Properties field and preserve the sheet'
   await page.locator('#toggle-properties').click()
   const heading = page.getByRole('textbox', { name: 'Story Bible title' })
   await expect(heading).toHaveValue('Ada')
-  expect(await heading.evaluate(input => getComputedStyle(input.parentElement!, '::after').borderBottomWidth)).toBe('1px')
+  expect(
+    await heading.evaluate((input) => getComputedStyle(input.parentElement!, '::after').borderBottomWidth),
+  ).toBe('1px')
   await heading.fill('Ada Lovelace')
   await expect(page.locator('#properties').getByLabel('Title', { exact: true })).toHaveValue('Ada Lovelace')
   await expect(page.locator('#explorer .file-row[aria-current=page]')).toContainText('Ada Lovelace')
   await expect(page.locator('#preview .ProseMirror')).toHaveText('A character')
   const yaml = () => page.evaluate(() => sessionStorage.getItem('StoryBible/Characters/ada.md'))
-  await expect.poll(async () => parse(await yaml() ?? '')).toEqual({
-    id: 'ada-1', title: 'Ada Lovelace', aliases: ['Countess'], custom: 'keep',
-  })
+  await expect
+    .poll(async () => parse((await yaml()) ?? ''))
+    .toEqual({
+      id: 'ada-1',
+      title: 'Ada Lovelace',
+      aliases: ['Countess'],
+      custom: 'keep',
+    })
   await expect(heading).toBeFocused()
   await heading.press('Enter')
   await expect(page.locator('#preview .ProseMirror')).toBeFocused()
@@ -1375,17 +1587,20 @@ test('chapter title autosaves independently of prose and Enter returns to writin
   await openWithExplorer(page)
   await page.getByText('Morning').click()
   const heading = page.getByRole('textbox', { name: 'Chapter title' })
-  const separator = () => heading.evaluate(input => {
-    const style = getComputedStyle(input.parentElement!, '::after')
-    return { width: style.borderBottomWidth, opacity: Number(style.opacity) }
-  })
+  const separator = () =>
+    heading.evaluate((input) => {
+      const style = getComputedStyle(input.parentElement!, '::after')
+      return { width: style.borderBottomWidth, opacity: Number(style.opacity) }
+    })
   await heading.fill('First Light')
   await expect(heading).toHaveCSS('outline-style', 'none')
   await expect(heading).toHaveCSS('box-shadow', 'none')
   await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
   const focusedRule = await separator()
   expect(focusedRule.width).toBe('1px')
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('Chapters/d.md'))).toContain('title: First Light # note')
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('Chapters/d.md')))
+    .toContain('title: First Light # note')
   await expect(heading).toBeFocused()
   await heading.press('Enter')
   const prose = page.locator('#preview .ProseMirror')
@@ -1429,8 +1644,9 @@ test('desktop settings search, preview and category persistence', async ({ page 
   const enabled = () => page.evaluate(() => Reflect.get(window, 'enabledCommands'))
   await expect.poll(enabled).not.toContain('beat')
   await page.locator('#explorer').getByText('Morning', { exact: true }).click()
-  await expect.poll(enabled).toEqual(
-    expect.arrayContaining(['organize', 'export', 'settings', 'timeline', 'revision', 'beat']))
+  await expect
+    .poll(enabled)
+    .toEqual(expect.arrayContaining(['organize', 'export', 'settings', 'timeline', 'revision', 'beat']))
   await page.keyboard.press('ControlOrMeta+,')
   const preferences = page.getByRole('dialog', { name: 'Settings' })
   await preferences.getByLabel('Search settings').fill('font')

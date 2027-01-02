@@ -57,10 +57,26 @@ the existing action. Test the saved Markdown and the state after reopening.
 ```bash
 cargo test --workspace
 cargo test --manifest-path src-tauri/Cargo.toml
-pnpm tsc --noEmit
+pnpm format:check
+pnpm lint
+pnpm typecheck
 pnpm exec playwright install chromium
 pnpm test:ui
 ```
+
+### TypeScript checks
+
+CI and the PR checklist run the same three frontend checks. Run `pnpm lint:fix`
+to apply safe Oxlint fixes, then `pnpm format` to apply Prettier. Review any
+remaining diagnostics. Warnings fail the lint check.
+
+Strict type checking covers the app, Playwright tests, root configuration and
+website. The website uses a separate TypeScript project to isolate Astro's asset
+types from Vite's. Oxlint checks React hooks, unused code, floating promises and
+explicit `any`. The app, website and build configurations also enforce type-aware
+checks on unsafe uses of `any`. Playwright mocks use dynamic browser bridges and
+are outside that additional rule set. Document exported declarations in
+`src/types/` with a JSDoc comment describing the contract.
 
 ### DOCX rendering
 

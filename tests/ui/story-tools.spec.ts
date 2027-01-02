@@ -49,8 +49,8 @@ test('keyboard navigation and export without a vault', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('#writing .ProseMirror')).toBeFocused()
   await page.keyboard.type('/')
-  await expect(page.getByRole('heading', {name:'Story & Vault'})).toBeAttached()
-  await expect(page.locator('.milkdown-slash-menu').getByText('Advanced', {exact: true})).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Story & Vault' })).toBeAttached()
+  await expect(page.locator('.milkdown-slash-menu').getByText('Advanced', { exact: true })).toHaveCount(0)
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Escape')
@@ -63,7 +63,10 @@ test('keyboard navigation and export without a vault', async ({ page }) => {
 
 test('four local variable fonts keep the document and caret intact', async ({ page }) => {
   const external: string[] = []
-  page.on('request', req => { if (req.resourceType() === 'font' && !req.url().startsWith('http://127.0.0.1:1438/')) external.push(req.url()) })
+  page.on('request', (req) => {
+    if (req.resourceType() === 'font' && !req.url().startsWith('http://127.0.0.1:1438/'))
+      external.push(req.url())
+  })
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
   await expect(editor).toBeFocused()
@@ -81,7 +84,12 @@ test('four local variable fonts keep the document and caret intact', async ({ pa
     await expect(editor.locator('h1')).toHaveCSS('font-weight', '700')
     await expect(editor.locator('p').last()).toHaveCSS('line-height', '33px')
     await expect(editor.locator('p').last()).toHaveCSS('text-indent', '32px')
-    expect(await page.evaluate(async name => (await document.fonts.load('20px "' + name + ' Variable"')).length, family)).toBeGreaterThan(0)
+    expect(
+      await page.evaluate(
+        async (name) => (await document.fonts.load('20px "' + name + ' Variable"')).length,
+        family,
+      ),
+    ).toBeGreaterThan(0)
   }
   await page.keyboard.press('Escape')
   await editor.focus()
@@ -95,47 +103,94 @@ test.describe('vault tools', () => {
     await page.addInitScript(() => {
       const handlers = new Map<number, (event: unknown) => void>()
       const subscriptions = new Map<string, number>()
-      const status = { phase: 'ready', chapters: 1, entities: 2, bytes: 4096, synced: Math.floor(Date.now()/1000), error: null }
-      const signal = (phase: string, error?: string) => handlers.get(subscriptions.get('db-status-changed')!)?.({ payload: { ...status, phase, error } })
-      const file = { path: 'Chapters/a.md', navigation: { title: 'Arrival' }, words: 0, body: '', frontmatter: '' }
-      const data = { chapters: 1, skipped: [], entities: [
-        { kind: 'person', name: 'Ada', key: 'ada', aliases: ['Countess'], links: [] },
-        { kind: 'object', name: 'Compass', key: 'compass', aliases: ['Needle'], links: [] },
-        { kind: 'place', name: 'Paris', key: 'paris', aliases: ['City of Light'], links: [] },
-      ] }
-      Object.assign(window, { signal, isTauri: true, __TAURI_INTERNALS__: {
-        metadata: { currentWindow: { label: 'main' } },
-        transformCallback(callback: (event: unknown) => void) {
-          const id = handlers.size + 1
-          handlers.set(id, callback)
-          return id
-        },
-        async invoke(command: string, args: { handler: number, event: string, frontmatter: string, name: string, kind: string }) {
-          if (command === 'plugin:event|listen') { subscriptions.set(args.event, args.handler); return args.handler }
-          if (command === 'restore_vault') return { name: 'Novel', files: [
-            file, { ...file, path: 'Chapters/b.md', navigation: { title: 'Departure' }, body: 'Farewell', words: 1 },
-          ], resume_index: 0 }
-          if (command === 'get_db_status') return status
-          if (command === 'editor_index') return data
-          if (command === 'create_sheet') {
-            const { name, kind } = args
-            const folder = kind === 'person' ? 'Characters' : kind === 'place' ? 'Places' : 'Items'
-            return { ...file, path: 'StoryBible/' + folder + '/' + name + '.md', navigation: { title: name } }
-          }
-          if (command === 'rebuild_db_index') {
-            signal('indexing')
-            if (sessionStorage.getItem('holdRebuild')) {
-              await new Promise<void>(resolve => window.addEventListener('finish-rebuild', () => resolve(), { once: true }))
+      const status = {
+        phase: 'ready',
+        chapters: 1,
+        entities: 2,
+        bytes: 4096,
+        synced: Math.floor(Date.now() / 1000),
+        error: null,
+      }
+      const signal = (phase: string, error?: string) =>
+        handlers.get(subscriptions.get('db-status-changed')!)?.({ payload: { ...status, phase, error } })
+      const file = {
+        path: 'Chapters/a.md',
+        navigation: { title: 'Arrival' },
+        words: 0,
+        body: '',
+        frontmatter: '',
+      }
+      const data = {
+        chapters: 1,
+        skipped: [],
+        entities: [
+          { kind: 'person', name: 'Ada', key: 'ada', aliases: ['Countess'], links: [] },
+          { kind: 'object', name: 'Compass', key: 'compass', aliases: ['Needle'], links: [] },
+          { kind: 'place', name: 'Paris', key: 'paris', aliases: ['City of Light'], links: [] },
+        ],
+      }
+      Object.assign(window, {
+        signal,
+        isTauri: true,
+        __TAURI_INTERNALS__: {
+          metadata: { currentWindow: { label: 'main' } },
+          transformCallback(callback: (event: unknown) => void) {
+            const id = handlers.size + 1
+            handlers.set(id, callback)
+            return id
+          },
+          async invoke(
+            command: string,
+            args: { handler: number; event: string; frontmatter: string; name: string; kind: string },
+          ) {
+            if (command === 'plugin:event|listen') {
+              subscriptions.set(args.event, args.handler)
+              return args.handler
             }
-            signal('ready')
-            return data
-          }
-          if (command === 'save_file') return { body: Reflect.get(args, 'body'), words: 1 }
-          if (command === 'save_properties') return { ...file, frontmatter: args.frontmatter }
-          if (command === 'preview_revision') return { token: '1', files: [{ path: file.path, change: 'modified' }] }
-          return null
+            if (command === 'restore_vault')
+              return {
+                name: 'Novel',
+                files: [
+                  file,
+                  {
+                    ...file,
+                    path: 'Chapters/b.md',
+                    navigation: { title: 'Departure' },
+                    body: 'Farewell',
+                    words: 1,
+                  },
+                ],
+                resume_index: 0,
+              }
+            if (command === 'get_db_status') return status
+            if (command === 'editor_index') return data
+            if (command === 'create_sheet') {
+              const { name, kind } = args
+              const folder = kind === 'person' ? 'Characters' : kind === 'place' ? 'Places' : 'Items'
+              return {
+                ...file,
+                path: 'StoryBible/' + folder + '/' + name + '.md',
+                navigation: { title: name },
+              }
+            }
+            if (command === 'rebuild_db_index') {
+              signal('indexing')
+              if (sessionStorage.getItem('holdRebuild')) {
+                await new Promise<void>((resolve) =>
+                  window.addEventListener('finish-rebuild', () => resolve(), { once: true }),
+                )
+              }
+              signal('ready')
+              return data
+            }
+            if (command === 'save_file') return { body: Reflect.get(args, 'body'), words: 1 }
+            if (command === 'save_properties') return { ...file, frontmatter: args.frontmatter }
+            if (command === 'preview_revision')
+              return { token: '1', files: [{ path: file.path, change: 'modified' }] }
+            return null
+          },
         },
-      } })
+      })
     })
     await page.goto('/')
     await expect(page.locator('#preview .ProseMirror')).toBeFocused()
@@ -146,7 +201,10 @@ test.describe('vault tools', () => {
       const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
       const original = bridge.invoke
       const saved = new Map<string, string>()
-      bridge.invoke = async (command: string, args: { kind: string, body: string, expected: string | null }) => {
+      bridge.invoke = async (
+        command: string,
+        args: { kind: string; body: string; expected: string | null },
+      ) => {
         if (!['sheet_template', 'save_sheet_template'].includes(command)) return original(command, args)
         const { kind, body, expected } = args
         if (command === 'save_sheet_template') {
@@ -237,7 +295,12 @@ test.describe('vault tools', () => {
     await expect(db).toHaveText('DB Ready')
   })
 
-  for (const [query, label, search, name] of [['character', 'Character', 'cts', 'Ada'], ['location', 'Location', 'prs', 'Paris'], ['item', 'Item', 'ndl', 'Compass'], ['link', 'Link', 'ad', 'Ada']]) {
+  for (const [query, label, search, name] of [
+    ['character', 'Character', 'cts', 'Ada'],
+    ['location', 'Location', 'prs', 'Paris'],
+    ['item', 'Item', 'ndl', 'Compass'],
+    ['link', 'Link', 'ad', 'Ada'],
+  ]) {
     test('indexed /' + query, async ({ page }) => {
       await slash(page, query, label)
       await page.getByLabel('Search Story Bible').fill(search)
@@ -279,7 +342,9 @@ test.describe('vault tools', () => {
     await expect(details).toHaveValue('Find [[Compass]] before dawn')
   })
 
-  test('scene fields expand only allowed aliases and keep brackets canonical by default', async ({ page }) => {
+  test('scene fields expand only allowed aliases and keep brackets canonical by default', async ({
+    page,
+  }) => {
     await slash(page, 'scene', 'Scene break')
     const scene = page.getByRole('dialog', { name: 'Scene break' })
     const pov = scene.getByLabel('POV')
@@ -333,7 +398,9 @@ test.describe('vault tools', () => {
     await expect(details).toHaveValue('Write to ada@example.org')
   })
 
-  test('scene links restrict creation and restore the form after creating or cancelling', async ({ page }) => {
+  test('scene links restrict creation and restore the form after creating or cancelling', async ({
+    page,
+  }) => {
     await slash(page, 'scene', 'Scene break')
     const scene = page.getByRole('dialog', { name: 'Scene break' })
     const list = scene.getByRole('listbox')
@@ -374,7 +441,6 @@ test.describe('vault tools', () => {
     await expect(edit.getByLabel('Scene goal')).toHaveValue('Find [[Key]]')
   })
 
-
   test('goal and snapshot use the existing YAML and Git workflows', async ({ page }) => {
     await slash(page, 'goal', 'Writing goal')
     const field = page.getByLabel('Word target')
@@ -389,16 +455,17 @@ test.describe('vault tools', () => {
   })
 })
 
-test('each three-star divider edits only its own hidden scene details', async ({page}) => {
-  const draft = 'First\n\n***\n\n<!-- scene: Scene goal: Escape | POV: Ada | Location: Port -->\n\nSecond\n\n---\n\nThird'
-  await page.addInitScript(value => {
+test('each three-star divider edits only its own hidden scene details', async ({ page }) => {
+  const draft =
+    'First\n\n***\n\n<!-- scene: Scene goal: Escape | POV: Ada | Location: Port -->\n\nSecond\n\n---\n\nThird'
+  await page.addInitScript((value) => {
     if (!localStorage.getItem('threadmark.draft')) localStorage.setItem('threadmark.draft', value)
   }, draft)
   await page.goto('/')
   const editor = page.locator('#writing .ProseMirror')
-  const stars = editor.getByRole('button', {name: 'Edit scene details'})
+  const stars = editor.getByRole('button', { name: 'Edit scene details' })
   const goal = page.getByLabel('Scene goal')
-  const save = page.getByRole('button', {name: 'Save scene'})
+  const save = page.getByRole('button', { name: 'Save scene' })
   await expect(stars).toHaveCount(2)
   await expect(editor.locator('[data-scene]')).toBeHidden()
   await stars.first().click()
@@ -413,7 +480,9 @@ test('each three-star divider edits only its own hidden scene details', async ({
   await save.click()
   await expect(stars).toHaveCount(2)
   await expect(editor.locator('[data-scene]:visible')).toHaveCount(0)
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft'))).toContain('<!-- scene: Scene goal: Find shelter -->')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('threadmark.draft')))
+    .toContain('<!-- scene: Scene goal: Find shelter -->')
   await page.reload()
   await stars.first().click()
   await expect(goal).toHaveValue('Get away')

@@ -1,7 +1,7 @@
 import { isMap, isSeq, parseDocument } from 'yaml'
 
 export type AnnotationKind = 'beat' | 'note'
-export type Marker = { scene: number, pos: number, kind: AnnotationKind, value: string, fields: Annotation }
+export type Marker = { scene: number; pos: number; kind: AnnotationKind; value: string; fields: Annotation }
 export const statuses = {
   beat: ['planned', 'in progress', 'written', 'revised', 'dropped'],
   note: ['open', 'in progress', 'resolved'],
@@ -23,7 +23,15 @@ export const caption = (value: string) => value.charAt(0).toUpperCase() + value.
 
 // A leading newline distinguishes YAML from an existing single-line comment.
 export function readAnnotation(kind: AnnotationKind, value: string): Annotation | undefined {
-  const fields: Annotation = { label: value, details: '', status: statuses[kind][0], tags: [], characters: [], location: '', priority: '' }
+  const fields: Annotation = {
+    label: value,
+    details: '',
+    status: statuses[kind][0],
+    tags: [],
+    characters: [],
+    location: '',
+    priority: '',
+  }
   if (!value.startsWith('\n')) {
     const split = kind === 'beat' ? value.indexOf('|') : -1
     if (split >= 0) {
@@ -59,8 +67,18 @@ export function readAnnotation(kind: AnnotationKind, value: string): Annotation 
 export function writeAnnotation(kind: AnnotationKind, previous: string, fields: Annotation) {
   const { label, details, status, tags, characters, location, priority } = fields
   const structured = previous.startsWith('\n')
-  if (!fields.id && !structured && status === statuses[kind][0] && !tags.length && !characters.length && !location && !priority
-      && (kind === 'beat' ? !label.includes('|') && !details.includes('\n') && details === details.trim() : !details)) {
+  if (
+    !fields.id &&
+    !structured &&
+    status === statuses[kind][0] &&
+    !tags.length &&
+    !characters.length &&
+    !location &&
+    !priority &&
+    (kind === 'beat'
+      ? !label.includes('|') && !details.includes('\n') && details === details.trim()
+      : !details)
+  ) {
     return details ? label + ' | ' + details : label
   }
   // Edit the original mapping so extension keys and YAML comments survive.
@@ -70,8 +88,14 @@ export function writeAnnotation(kind: AnnotationKind, previous: string, fields: 
   for (const key of Object.keys(fields) as (keyof Annotation)[]) {
     const value = fields[key]
     const before = old?.[key]
-    if (value === before || (Array.isArray(value) && Array.isArray(before)
-      && value.length === before.length && value.every((item, i) => item === before[i]))) continue
+    if (
+      value === before ||
+      (Array.isArray(value) &&
+        Array.isArray(before) &&
+        value.length === before.length &&
+        value.every((item, i) => item === before[i]))
+    )
+      continue
     if (!value?.length) doc.delete(key)
     else doc.set(key, doc.createNode(value))
   }

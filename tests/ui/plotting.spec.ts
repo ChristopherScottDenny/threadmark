@@ -1,8 +1,13 @@
 import { expect, test } from './fixture'
 import { copyChapter, indexBeats, readThread, updateBeat, writeThread } from '../../src/plotting'
 
-const file = (body: string, path = 'Chapters/one.md') => ({ body, path, words: 1, frontmatter: '',
-  navigation: { id: null, title: null, position: null } })
+const file = (body: string, path = 'Chapters/one.md') => ({
+  body,
+  path,
+  words: 1,
+  frontmatter: '',
+  navigation: { id: null, title: null, position: null },
+})
 test('timeline creation preserves prose and rejects swallowed comments', () => {
   for (const body of ['', 'Ending', 'Ending\n', 'Ending\n\n']) {
     const [edit] = updateBeat(file(body), undefined, '\nid: fresh\nlabel: Discovery\ndetails: A clue')
@@ -13,7 +18,9 @@ test('timeline creation preserves prose and rejects swallowed comments', () => {
 })
 
 test('stable markers survive reindex, duplication and legacy ends', () => {
-  const one = file('Start\n\n<!-- beat:\nid: lost\nlabel: Lost\ndetails: A clue\n-->\n\n~~~\n<!-- beat: Code -->\n~~~')
+  const one = file(
+    'Start\n\n<!-- beat:\nid: lost\nlabel: Lost\ndetails: A clue\n-->\n\n~~~\n<!-- beat: Code -->\n~~~',
+  )
   const two = file('Finale', 'Chapters/two.md')
   const { beats } = indexBeats([one, two])
   expect(beats).toHaveLength(1)
@@ -33,48 +40,77 @@ test('stable markers survive reindex, duplication and legacy ends', () => {
 async function mockPlot(page: import('@playwright/test').Page) {
   await page.context().addInitScript(() => {
     const windows = new Map<string, Window>()
-    const files = JSON.parse(sessionStorage.getItem('chapters') ?? 'null') ?? ['First','Middle','Last'].map((title, i) => ({
-      path: 'Chapters/' + title + '.md', navigation: { title, position: i, id: title }, words: 1, frontmatter: '',
-      body: title + (i ? '' : '\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter')
-    }))
+    const files: import('../../src/types/vault').VaultFile[] =
+      JSON.parse(sessionStorage.getItem('chapters') ?? 'null') ??
+      ['First', 'Middle', 'Last'].map((title, i) => ({
+        path: 'Chapters/' + title + '.md',
+        navigation: { title, position: i, id: title },
+        words: 1,
+        frontmatter: '',
+        body:
+          title +
+          (i
+            ? ''
+            : '\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter'),
+      }))
     const threads = JSON.parse(sessionStorage.getItem('arcs') ?? '{}')
-    Object.assign(window, { isTauri: true, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} }, __TAURI_INTERNALS__: {
-      metadata: { currentWindow: { label: window.name.startsWith('timeline-') ? window.name : 'main' } }, transformCallback: () => 1,
-      async invoke(command: string, args: any) {
-        if (command === 'timeline_window') {
-          const label = 'timeline-' + args.session
-          if (args.action === 'open') windows.set(label, window.open('/', label)!)
-          const child = windows.get(label)
-          if (args.action === 'close') child?.close()
-          return !!child && !child.closed
-        }
-        if (command === 'restore_vault') return structuredClone({ preference_key: sessionStorage.getItem('vaultKey') ?? 'first', name: 'Book', files, resume_index: 0, wpm: 240 })
-        if (command === 'editor_index') return { entities: JSON.parse(sessionStorage.getItem('mentions') ?? '[]'), skipped: [] }
-        if (command === 'refresh_file' && sessionStorage.getItem('reordered') && args.index === 0) {
-          files[0].navigation.position = 4
-          return structuredClone(files[0])
-        }
-        if (command === 'plot_files') return structuredClone(threads)
-        if (command === 'save_plot') {
-          if (sessionStorage.getItem('rejectPlot')) throw Error('Thread changed on disk')
-          const { chapters } = args
-          for (const thread of args.threads) {
-            if (thread.body === null) delete threads[thread.name]
-            else threads[thread.name] = thread.body
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: window.name.startsWith('timeline-') ? window.name : 'main' } },
+        transformCallback: () => 1,
+        async invoke(
+          command: string,
+          args: import('../../src/types/vault').PlotChange & {
+            session: string
+            action: string
+            index: number
+          },
+        ) {
+          if (command === 'timeline_window') {
+            const label = 'timeline-' + args.session
+            if (args.action === 'open') windows.set(label, window.open('/', label)!)
+            const child = windows.get(label)
+            if (args.action === 'close') child?.close()
+            return !!child && !child.closed
           }
-          const saved = chapters.map((c: any) => {
-            const f = files.find((item: any) => item.path === c.path)
-            if (f.body !== c.before) throw Error('stale')
-            f.body = c.body
-            return f
-          })
-          sessionStorage.setItem('arcs', JSON.stringify(threads))
-          sessionStorage.setItem('chapters', JSON.stringify(files))
-          return structuredClone(saved)
-        }
-        return null
+          if (command === 'restore_vault')
+            return structuredClone({
+              preference_key: sessionStorage.getItem('vaultKey') ?? 'first',
+              name: 'Book',
+              files,
+              resume_index: 0,
+              wpm: 240,
+            })
+          if (command === 'editor_index')
+            return { entities: JSON.parse(sessionStorage.getItem('mentions') ?? '[]'), skipped: [] }
+          if (command === 'refresh_file' && sessionStorage.getItem('reordered') && args.index === 0) {
+            files[0].navigation.position = 4
+            return structuredClone(files[0])
+          }
+          if (command === 'plot_files') return structuredClone(threads)
+          if (command === 'save_plot') {
+            if (sessionStorage.getItem('rejectPlot')) throw Error('Thread changed on disk')
+            const { chapters } = args
+            for (const thread of args.threads) {
+              if (thread.body === null) delete threads[thread.name]
+              else threads[thread.name] = thread.body
+            }
+            const saved = chapters.map((c) => {
+              const f = files.find((item) => item.path === c.path)
+              if (!f || f.body !== c.before) throw Error('stale')
+              f.body = c.body
+              return f
+            })
+            sessionStorage.setItem('arcs', JSON.stringify(threads))
+            sessionStorage.setItem('chapters', JSON.stringify(files))
+            return structuredClone(saved)
+          }
+          return null
+        },
       },
-    } })
+    })
   })
 }
 
@@ -82,11 +118,20 @@ test('appearance heatmap uses shared chapter totals and restores row colors', as
   await mockPlot(page)
   await page.goto('/')
   await page.evaluate(() => {
-    const entities = [0, 1, 2, 3, 5, 6, 9, 10, 11].map(n => ({
-      kind: n % 2 ? 'person' : 'place', name: 'Name' + n, key: 'name' + n, aliases: [], links: [],
+    const entities = [0, 1, 2, 3, 5, 6, 9, 10, 11].map((n) => ({
+      kind: n % 2 ? 'person' : 'place',
+      name: 'Name' + n,
+      key: 'name' + n,
+      aliases: [],
+      links: [],
       appearances: Array.from({ length: n + 1 }, (_, ordinal) => ({
         path: ordinal ? 'Chapters/First.md' : 'Chapters/Last.md',
-        scene: 1, line: 2, text: 'Name' + n, ordinal, linked: ordinal % 2 === 0, excerpt: '',
+        scene: 1,
+        line: 2,
+        text: 'Name' + n,
+        ordinal,
+        linked: ordinal % 2 === 0,
+        excerpt: '',
       })),
     }))
     sessionStorage.setItem('mentions', JSON.stringify(entities))
@@ -96,13 +141,13 @@ test('appearance heatmap uses shared chapter totals and restores row colors', as
   const plot = page.locator('#plot')
   const toggle = plot.getByRole('checkbox', { name: 'Appearance heatmap' })
   const cell = (n: number) => plot.getByRole('img', { name: 'Name' + n + ' — First' })
-  const color = (n: number) => cell(n).evaluate(el => getComputedStyle(el).backgroundColor)
+  const color = (n: number) => cell(n).evaluate((el) => getComputedStyle(el).backgroundColor)
   const original = await color(3)
   await toggle.press('Space')
   await expect(plot.getByText('Mentions per chapter', { exact: false }).first()).toBeVisible()
   await expect(cell(0)).toHaveCount(0)
   await expect(cell(3)).toHaveAccessibleName(/1 linked, 2 detected — Scene 1/)
-  const tint = (n: number) => cell(n).evaluate(el => getComputedStyle(el).getPropertyValue('--heat'))
+  const tint = (n: number) => cell(n).evaluate((el) => getComputedStyle(el).getPropertyValue('--heat'))
   const colors = await Promise.all([1, 3, 6, 10].map(tint))
   expect(await color(1)).not.toBe(await color(2))
   expect(new Set(colors).size).toBe(4)
@@ -121,7 +166,7 @@ test('appearance heatmap uses shared chapter totals and restores row colors', as
   expect(await tint(5)).toBe(colors[3])
   await expect(cell(3)).toHaveAccessibleName(/1 linked, 2 detected/)
   for (const vault of ['second', 'first']) {
-    await page.evaluate(key => sessionStorage.setItem('vaultKey', key), vault)
+    await page.evaluate((key) => sessionStorage.setItem('vaultKey', key), vault)
     await page.reload()
     await page.getByLabel('Toggle Story Timeline').click()
     await toggle.check()
@@ -197,15 +242,33 @@ test('timeline groups saved mentions and follows chapter order', async ({ page }
   await page.goto('/')
   const path = 'Chapters/First.md'
   const hit = { path, scene: 1, line: 2, text: 'Ellie', ordinal: 0, linked: true, excerpt: 'Ellie' }
-  const person = { kind: 'person', name: 'Elena', key: 'elena', aliases: ['Ellie'],
+  const person = {
+    kind: 'person',
+    name: 'Elena',
+    key: 'elena',
+    aliases: ['Ellie'],
     links: [{ path, line: 2, target: 'Elena' }],
-    appearances: [hit, { ...hit, ordinal: 1, linked: false }, { ...hit, text: 'Elena', scene: 2, linked: false }] }
-  const place = { kind: 'place', name: 'Harbor', key: 'harbor', aliases: [], links: [],
-    appearances: [{ ...hit, path: 'Chapters/Last.md', text: 'Harbor' }] }
-  await page.evaluate(entities => {
-    sessionStorage.setItem('mentions', JSON.stringify(entities))
-    localStorage.setItem('threadmark.pill.' + JSON.stringify(['characters', 'Elena']), 'Rose')
-  }, [person, place])
+    appearances: [
+      hit,
+      { ...hit, ordinal: 1, linked: false },
+      { ...hit, text: 'Elena', scene: 2, linked: false },
+    ],
+  }
+  const place = {
+    kind: 'place',
+    name: 'Harbor',
+    key: 'harbor',
+    aliases: [],
+    links: [],
+    appearances: [{ ...hit, path: 'Chapters/Last.md', text: 'Harbor' }],
+  }
+  await page.evaluate(
+    (entities) => {
+      sessionStorage.setItem('mentions', JSON.stringify(entities))
+      localStorage.setItem('threadmark.pill.' + JSON.stringify(['characters', 'Elena']), 'Rose')
+    },
+    [person, place],
+  )
   await page.reload()
   const plot = page.locator('#plot')
   const toggle = page.getByLabel('Toggle Story Timeline')
@@ -213,7 +276,8 @@ test('timeline groups saved mentions and follows chapter order', async ({ page }
   const row = plot.locator('.mention-row').filter({ hasText: 'Elena' })
   await expect(row).toHaveAttribute('data-color', 'Rose')
   await expect(row.locator('.plot-cell').first()).toHaveAccessibleName(
-    'Elena — First — 1 linked, 2 detected — Scene 1 · 1 linked, 1 detected — Scene 2 · 1 detected')
+    'Elena — First — 1 linked, 2 detected — Scene 1 · 1 linked, 1 detected — Scene 2 · 1 detected',
+  )
   await plot.getByRole('button', { name: /Characters/ }).click()
   await expect(row).toBeHidden()
   await expect(plot.getByRole('img', { name: /Harbor — Last/ })).toBeVisible()
@@ -250,8 +314,13 @@ test('thread colors follow the theme and preserve custom values', async ({ page 
   await page.goto('/')
   const form = page.locator('.plot-dialog')
   const custom = form.getByLabel('Custom')
-  for (const [theme, first] of [['light', '#527acf'], ['dark', '#87abf7'], ['nord-dark', '#88c0d0'], ['nord-light', '#5e81ac']]) {
-    await page.evaluate(value => localStorage.setItem('threadmark.themeChoice', value), theme)
+  for (const [theme, first] of [
+    ['light', '#527acf'],
+    ['dark', '#87abf7'],
+    ['nord-dark', '#88c0d0'],
+    ['nord-light', '#5e81ac'],
+  ]) {
+    await page.evaluate((value) => localStorage.setItem('threadmark.themeChoice', value), theme)
     await page.reload()
     await page.getByLabel('Toggle Story Timeline').click()
     await page.getByText('+ Thread').click()
@@ -262,10 +331,16 @@ test('thread colors follow the theme and preserve custom values', async ({ page 
       await custom.fill('#fefefe')
       await form.getByLabel('Thread title').fill('Winter')
       await form.getByRole('button', { name: 'Save' }).click()
-      await expect(page.locator('.plot-group .plot-label')).toHaveCSS('border-left-color', 'rgb(254, 254, 254)')
+      await expect(page.locator('.plot-group .plot-label')).toHaveCSS(
+        'border-left-color',
+        'rgb(254, 254, 254)',
+      )
     } else await form.getByText('Cancel').click()
   }
-  await expect(page.locator('.plot-group .plot-label')).not.toHaveCSS('border-left-color', 'rgb(254, 254, 254)')
+  await expect(page.locator('.plot-group .plot-label')).not.toHaveCSS(
+    'border-left-color',
+    'rgb(254, 254, 254)',
+  )
   await page.getByLabel('Edit Winter').click()
   await expect(custom).toHaveValue('#fefefe')
 })
@@ -276,7 +351,7 @@ test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) =
   const timeline = page.locator('#plot')
   const form = page.locator('.plot-dialog')
   const save = async () => {
-    await form.getByRole('button', {name:'Save'}).click()
+    await form.getByRole('button', { name: 'Save' }).click()
     await expect(form).toHaveCount(0)
   }
   const toggle = page.getByRole('button', { name: 'Toggle Story Timeline' })
@@ -337,7 +412,9 @@ test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) =
   expect(await savedChapter()).toContain('clue')
   await timeline.getByText('Undo timeline edit').click()
   await expect(timeline.getByText('Investigation')).toHaveCount(0)
-  expect(await savedChapter()).toBe('First\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter')
+  expect(await savedChapter()).toBe(
+    'First\n\n<!-- beat:\nid: 7fe52f3b-8cb2-4092-9108-aebd97144652\nlabel: Reveal\ndetails: Discovery\n-->\n\nAfter',
+  )
   for (const name of ['Mystery', 'Romance']) {
     await timeline.getByText('+ Thread').click()
     await form.getByLabel('Thread title').fill(name)
@@ -389,8 +466,8 @@ test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) =
   await form.getByText('Reset to defaults').click()
   await save()
   await expect(climax).toHaveText('★')
-  await expect(bars.last()).toHaveCSS('width','136px')
-  const colors = await bars.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).borderColor))
+  await expect(bars.last()).toHaveCSS('width', '136px')
+  const colors = await bars.evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).borderColor))
   expect(new Set(colors).size).toBe(2)
   const chapter = timeline.getByRole('button', { name: 'First', exact: true })
   await timeline.getByLabel('Zoom out').click()
@@ -400,7 +477,9 @@ test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) =
   await expect(chapter).toHaveCSS('width', '144px')
   await timeline.getByText('Fit manuscript').click()
   await page.setViewportSize({ width: 900, height: 720 })
-  await expect.poll(() => timeline.locator('.plot-scroll').evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+  await expect
+    .poll(() => timeline.locator('.plot-scroll').evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBe(0)
   await expect.poll(async () => (await chapter.boundingBox())!.width).toBeGreaterThan(200)
   await timeline.getByLabel('Reset timeline zoom').click()
   await expect(bars.last()).toHaveCSS('width', '136px')
@@ -428,7 +507,9 @@ test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) =
   await timeline.getByText('Secret', { exact: true }).click()
   await expect(form.getByLabel('Edit beat details: Discovery')).toBeVisible()
   await expect(form.getByLabel('Milestone')).toHaveValue('introduction')
-  page.once('dialog', async d => { await d.accept() })
+  page.once('dialog', async (d) => {
+    await d.accept()
+  })
   await form.getByText('Remove thread').click()
   await expect(bars).toHaveCount(1)
   await expect(timeline.getByText('Climax')).toBeVisible()
@@ -449,25 +530,27 @@ test('link a shared beat, reopen, jump and unlink', async ({ page }, testInfo) =
 })
 
 test('timeline derives beat ownership from scene boundaries despite legacy ends', () => {
-  const source = file([
-    '<!-- beat:\nid: a\nlabel: Opening\n-->',
-    '> ***',
-    '~~~\n***\n~~~',
-    '<!-- beat:\nid: b\nlabel: Still here\n-->',
-    '***',
-    '<!-- scene: Title: Arrival | ID: station -->',
-    '<!-- beat:\nid: c\nlabel: Next\n-->',
-    '<!-- beat-end: a -->',
-  ].join('\n\n'))
+  const source = file(
+    [
+      '<!-- beat:\nid: a\nlabel: Opening\n-->',
+      '> ***',
+      '~~~\n***\n~~~',
+      '<!-- beat:\nid: b\nlabel: Still here\n-->',
+      '***',
+      '<!-- scene: Title: Arrival | ID: station -->',
+      '<!-- beat:\nid: c\nlabel: Next\n-->',
+      '<!-- beat-end: a -->',
+    ].join('\n\n'),
+  )
   const { beats, errors } = indexBeats([source])
   expect(errors).toEqual([])
-  expect(beats.map(b => b.scene)).toEqual([1, 1, 2])
+  expect(beats.map((b) => b.scene)).toEqual([1, 1, 2])
   expect(beats[2].sceneName).toBe('Arrival')
   expect(beats[2].sceneId).toBe('station')
   expect(indexBeats([file('<!-- beat:\nid: solo\nlabel: Solo\n-->')]).beats[0].sceneName).toBeUndefined()
   const copied = indexBeats([file(copyChapter(source))]).beats
   expect(copied[2].sceneId).not.toBe('station')
-  expect(new Set(copied.map(b => b.id)).size).toBe(3)
+  expect(new Set(copied.map((b) => b.id)).size).toBe(3)
 })
 
 test('legacy ends and code examples create no beats', () => {
@@ -483,10 +566,14 @@ test('thread groups follow their title through drag, detach and vault reload', a
   await page.evaluate(() => {
     const thread = (id: string, beats = '[]') =>
       '---\nid: ' + id + '\ntitle: ' + id + '\ncolor: "#123456"\nbeats: ' + beats + '\n---\n'
-    sessionStorage.setItem('arcs', JSON.stringify({
-      'a.md': thread('Discovery', '[{id: 7fe52f3b-8cb2-4092-9108-aebd97144652}]'),
-      'b.md': thread('Flight'), 'c.md': thread('Return'),
-    }))
+    sessionStorage.setItem(
+      'arcs',
+      JSON.stringify({
+        'a.md': thread('Discovery', '[{id: 7fe52f3b-8cb2-4092-9108-aebd97144652}]'),
+        'b.md': thread('Flight'),
+        'c.md': thread('Return'),
+      }),
+    )
   })
   const open = async () => {
     await page.reload()
@@ -498,7 +585,12 @@ test('thread groups follow their title through drag, detach and vault reload', a
   await expect(titles).toHaveText(original)
   await titles.last().dragTo(titles.first(), { targetPosition: { x: 30, y: 2 } })
   await expect(titles).toHaveText(['Return', 'Discovery', 'Flight'])
-  await expect(page.locator('.thread-title, .plot-bar button')).toHaveText(['Return', 'Discovery', 'Reveal', 'Flight'])
+  await expect(page.locator('.thread-title, .plot-bar button')).toHaveText([
+    'Return',
+    'Discovery',
+    'Reveal',
+    'Flight',
+  ])
   const opened = page.waitForEvent('popup')
   await page.getByText('Detach', { exact: true }).click()
   const child = await opened
@@ -520,7 +612,11 @@ test('drag feedback stays in one cell of the original shared beat row', async ({
   await page.goto('/')
   await page.evaluate(() => {
     const thread = (id: string) =>
-      '---\nid: ' + id + '\ntitle: ' + id + '\ncolor: "#123456"\nbeats: [{id: 7fe52f3b-8cb2-4092-9108-aebd97144652}]\n---\n'
+      '---\nid: ' +
+      id +
+      '\ntitle: ' +
+      id +
+      '\ncolor: "#123456"\nbeats: [{id: 7fe52f3b-8cb2-4092-9108-aebd97144652}]\n---\n'
     sessionStorage.setItem('arcs', JSON.stringify({ 'a.md': thread('Mystery'), 'b.md': thread('Flight') }))
   })
   await page.reload()
@@ -545,7 +641,8 @@ test('manuscript beat assignments save together and refresh the open timeline', 
   await mockPlot(page)
   await page.goto('/')
   await page.evaluate(() => {
-    const thread = (id: string) => '---\nid: ' + id + '\ntitle: ' + id + '\ncolor: "#123456"\nbeats: []\n---\n'
+    const thread = (id: string) =>
+      '---\nid: ' + id + '\ntitle: ' + id + '\ncolor: "#123456"\nbeats: []\n---\n'
     sessionStorage.setItem('arcs', JSON.stringify({ 'a.md': thread('Mystery'), 'b.md': thread('Flight') }))
   })
   await page.reload()

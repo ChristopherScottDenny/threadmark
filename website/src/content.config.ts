@@ -1,6 +1,6 @@
-import { defineCollection } from 'astro:content';
-import { glob } from 'astro/loaders';
-import { docsSchema } from '@astrojs/starlight/schema';
+import { defineCollection } from 'astro:content'
+import { glob } from 'astro/loaders'
+import { docsSchema } from '@astrojs/starlight/schema'
 
 const docs = defineCollection({
   loader: glob({
@@ -9,6 +9,6 @@ const docs = defineCollection({
     generateId: ({ entry }) => entry.replace(/\.md$/, '').toLowerCase(),
   }),
   schema: docsSchema(),
-});
+})
 
-export const collections = { docs };
+export const collections = { docs }

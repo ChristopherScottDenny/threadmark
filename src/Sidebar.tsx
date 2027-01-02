@@ -4,10 +4,13 @@ import { useState, useLayoutEffect } from 'react'
 type Mode = 'expanded' | 'icons' | 'hidden'
 export function useSidebar(saved: string | null = null, configured?: Mode) {
   // Start compact, with the first header toggle opening the full panel.
-  const [state, setMode] = useState<Mode | 'initial'>(saved === 'true' ? 'expanded' : saved === 'false' ? 'hidden' : 'initial')
+  const [state, setMode] = useState<Mode | 'initial'>(
+    saved === 'true' ? 'expanded' : saved === 'false' ? 'hidden' : 'initial',
+  )
   const mode = state === 'initial' ? 'icons' : state
   useLayoutEffect(() => {
-    if (configured) setMode(previous => previous === 'initial' && configured === 'icons' ? previous : configured)
+    if (configured)
+      setMode((previous) => (previous === 'initial' && configured === 'icons' ? previous : configured))
   }, [configured])
   function update(value: Mode) {
     setMode(value)
@@ -30,16 +33,40 @@ const paths = {
   Entities: 'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 20a7 6 0 0 1 14 0 M17 5q5 3 0 6 M18 14q4 1 4 6',
 }
 
-export function Sidebar({ actions, timeline }: { timeline?: boolean, actions: Partial<Record<keyof typeof paths, () => void>> }) {
-  return <aside className="icon-rail" aria-label={actions.Properties ? 'Document tools' : 'Vault tools'}>
-    {(Object.keys(actions) as (keyof typeof paths)[]).map(label =>
-      <button key={label} title={label} aria-label={label} disabled={!actions[label]}
-        aria-expanded={label === 'Story Timeline' ? timeline : undefined}
-        aria-controls={label === 'Story Timeline' ? 'plot' : undefined}
-        onClick={actions[label]}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-          <path d={paths[label]} />
-        </svg>
-      </button>)}
-  </aside>
+export function Sidebar({
+  actions,
+  timeline,
+}: {
+  timeline?: boolean
+  actions: Partial<Record<keyof typeof paths, () => void>>
+}) {
+  return (
+    <aside className="icon-rail" aria-label={actions.Properties ? 'Document tools' : 'Vault tools'}>
+      {(Object.keys(actions) as (keyof typeof paths)[]).map((label) => (
+        <button
+          key={label}
+          title={label}
+          aria-label={label}
+          disabled={!actions[label]}
+          aria-expanded={label === 'Story Timeline' ? timeline : undefined}
+          aria-controls={label === 'Story Timeline' ? 'plot' : undefined}
+          onClick={actions[label]}
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <path d={paths[label]} />
+          </svg>
+        </button>
+      ))}
+    </aside>
+  )
 }

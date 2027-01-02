@@ -4,7 +4,12 @@ import { EditorView } from '@milkdown/kit/prose/view'
 import type { EditorHandle } from './EditorPane'
 
 // Share immutable document nodes, never the writer's selection or editing plugins.
-export function ReferencePane({ editor, version, liveVersion, body }: {
+export function ReferencePane({
+  editor,
+  version,
+  liveVersion,
+  body,
+}: {
   editor: RefObject<EditorHandle | null>
   version: number
   liveVersion: number | null
@@ -33,9 +38,12 @@ export function ReferencePane({ editor, version, liveVersion, body }: {
       })
     }
   }, [editor, version, liveVersion, body])
-  useLayoutEffect(() => () => {
-    preview.current?.destroy()
-    preview.current = null
-  }, [])
+  useLayoutEffect(
+    () => () => {
+      preview.current?.destroy()
+      preview.current = null
+    },
+    [],
+  )
   return <div className="milkdown" ref={root} />
 }

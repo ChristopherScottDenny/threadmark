@@ -2,13 +2,13 @@ import { useState, type DragEvent } from 'react'
 import type { Organization } from './types/vault'
 
 // Scene and beat numbers are one-based within their parent.
-type Location = { path: string, scene?: number | 'last', beat?: number, label?: string }
-export type OutlineMove = { source: Location, target: Location, after: boolean }
+type Location = { path: string; scene?: number | 'last'; beat?: number; label?: string }
+export type OutlineMove = { source: Location; target: Location; after: boolean }
 
 export function resolveMove({ outline }: Organization, move: OutlineMove) {
-  const chapters = outline.children.flatMap(act => act.children)
+  const chapters = outline.children.flatMap((act) => act.children)
   function address(location: Location) {
-    let item = chapters.find(chapter => chapter.path === location.path)
+    let item = chapters.find((chapter) => chapter.path === location.path)
     if (location.scene) item = item?.children.at(location.scene === 'last' ? -1 : location.scene - 1)
     if (location.beat) item = item?.children[location.beat - 1]
     if (!item || (location.label !== undefined && item.label !== location.label)) {
@@ -16,7 +16,12 @@ export function resolveMove({ outline }: Organization, move: OutlineMove) {
     }
     return item.address
   }
-  return { action: 'move' as const, source: address(move.source), target: address(move.target), after: move.after }
+  return {
+    action: 'move' as const,
+    source: address(move.source),
+    target: address(move.target),
+    after: move.after,
+  }
 }
 
 function depth(item: Location) {
@@ -24,9 +29,9 @@ function depth(item: Location) {
 }
 
 export function useOutlineDrag(move: (change: OutlineMove) => void, busy: boolean) {
-  const [dragged, drag] = useState<{ item: Location, row?: string }>()
+  const [dragged, drag] = useState<{ item: Location; row?: string }>()
   const source = dragged?.item
-  const [hint, preview] = useState<{ target: Location, edge: string }>()
+  const [hint, preview] = useState<{ target: Location; edge: string }>()
   function clear() {
     drag(undefined)
     preview(undefined)
@@ -37,8 +42,12 @@ export function useOutlineDrag(move: (change: OutlineMove) => void, busy: boolea
     function destination(event: DragEvent) {
       if (!source || busy) return
       const difference = depth(source) - depth(target)
-      if (difference < 0 || difference > 1 || (source.path === target.path &&
-        source.scene === target.scene && source.beat === target.beat)) return
+      if (
+        difference < 0 ||
+        difference > 1 ||
+        (source.path === target.path && source.scene === target.scene && source.beat === target.beat)
+      )
+        return
       event.preventDefault()
       event.dataTransfer.dropEffect = 'move'
       const rect = event.currentTarget.getBoundingClientRect()
@@ -46,8 +55,11 @@ export function useOutlineDrag(move: (change: OutlineMove) => void, busy: boolea
       if (mode === 'heading') return event.clientX < rect.left + rect.width / 2 ? 'left' : 'right'
       return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after'
     }
-    const hovered = hint && hint.target.path === target.path &&
-      hint.target.scene === target.scene && hint.target.beat === target.beat
+    const hovered =
+      hint &&
+      hint.target.path === target.path &&
+      hint.target.scene === target.scene &&
+      hint.target.beat === target.beat
     // A shared beat can have a separate row in each thread. Only preview
     // the destination chapter on the row where this drag started.
     let highlight = hovered ? hint.edge : undefined
