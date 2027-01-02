@@ -11,6 +11,7 @@
 [![Latest release](https://img.shields.io/github/v/release/ChristopherScottDenny/threadmark)](https://github.com/ChristopherScottDenny/threadmark/releases/latest)
 [![View changelog](https://img.shields.io/badge/changelog-view-blue)](CHANGELOG.md)
 [![View roadmap](https://img.shields.io/badge/roadmap-view-blue)](docs/ROADMAP.md)
+[![Support Threadmark on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/christopherdenny)
 [![License AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 > [!WARNING]

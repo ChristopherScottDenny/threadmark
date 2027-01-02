@@ -103,7 +103,10 @@ fn main() -> tauri::Result<()> {
             "History",
             &["revision", "diff", "history", "trash", "manuscript-trash"],
         ),
-        ("Help", &["guide", "release-notes", "subscribe", "help"]),
+        (
+            "Help",
+            &["guide", "release-notes", "subscribe", "support", "help"],
+        ),
         #[cfg(not(target_os = "macos"))]
         ("Help", &["about"]),
     ];
