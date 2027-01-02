@@ -20,11 +20,13 @@ The explorer remembers your last layout.
   `diff` in a vault file, or `settings` anywhere. Use ↑ and ↓ to select a
   result, Enter to run it, or Esc to close. Available commands depend on
   the open document.
-- In the **desktop menu**, use **File** for vaults, files, revisions, and
-  settings, **Edit** for undo and redo, **Writing** for scene breaks, goals,
-  and chapter analysis, **Format** for text styles, and **View** for panels
-  and writing modes. **Help → Keyboard Shortcuts** lists shortcuts for the
-  current document.
+- Choose **Manuscript → Add act** to open the organizer with the act title ready to edit.
+- Select paragraphs and choose **Format → Bulleted list** or **Numbered list**.
+- Use **View → Zoom in**, **Zoom out** or **Reset zoom** to change the whole interface.
+  The shortcuts are **Cmd/Ctrl+=**, **Cmd/Ctrl+-** and **Cmd/Ctrl+0**.
+- Right-click a recent vault, chapter, scene, Story Bible sheet or revision to see its actions.
+  With the item focused, press **Shift+F10** or the **Menu** key. Press Esc to dismiss.
+- **Help → Show keyboard shortcuts** lists shortcuts for the current document.
 
 Use Cmd on macOS and Ctrl on Windows and Linux.
 
@@ -32,6 +34,10 @@ Use Cmd on macOS and Ctrl on Windows and Linux.
 | --- | --- |
 | Search commands | Cmd/Ctrl+Shift+P |
 | Open a vault | Cmd/Ctrl+O |
+| Open Settings | Cmd/Ctrl+, |
+| Open actions for the focused item | Shift+F10 or Menu |
+| Zoom in / out / reset | Cmd/Ctrl+= / Cmd/Ctrl+- / Cmd/Ctrl+0 |
+| Save pending edits and quit | Cmd/Ctrl+Q |
 | Quick Open | Cmd/Ctrl+P |
 | Toggle the file explorer | Cmd/Ctrl+&#92; |
 | Save | Cmd/Ctrl+S |

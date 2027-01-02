@@ -209,3 +209,25 @@ test('Settings displays the bundled AGPL without a network connection', async ({
   await expect(license).toContainText('GNU AFFERO GENERAL PUBLIC LICENSE')
   await expect(license).toContainText('END OF TERMS AND CONDITIONS')
 })
+
+test('list commands preserve selected prose and undo as one edit', async ({ page }) => {
+  await page.goto('/')
+  const editor = page.locator('#writing .ProseMirror')
+  await expect(editor).toBeFocused()
+  await page.keyboard.type('First')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Second')
+  for (const [action, tag] of [
+    ['bullet-list', 'ul'],
+    ['ordered-list', 'ol'],
+  ]) {
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ControlOrMeta+Shift+p')
+    await page.locator('#command-' + action).click()
+    await expect(editor.locator(tag + ' li')).toHaveCount(2)
+    await expect(editor).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(editor.locator('p')).toHaveText(['First', 'Second'])
+    await expect(editor.locator('li')).toHaveCount(0)
+  }
+})

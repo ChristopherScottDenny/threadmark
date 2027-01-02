@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, readdirSync, mkdirSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readFileSync, readdirSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import coverage from 'istanbul-lib-coverage'
 import instrument from 'istanbul-lib-instrument'
@@ -31,6 +31,9 @@ for (const file of readdirSync(raw)) {
 const context = report.createContext({ dir: resolve(output, 'html'), coverageMap: map })
 for (const format of ['text', 'html']) reports.create(format).execute(context)
 const { covered, total } = map.getCoverageSummary().lines
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `lines=${JSON.stringify({ covered, count: total })}\n`)
+}
 if (!total || covered * 100 < total * 85) {
   console.error(`UI line coverage below 85% (${covered}/${total})`)
   process.exitCode = 1

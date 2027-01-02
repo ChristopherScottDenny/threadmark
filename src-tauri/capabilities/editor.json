@@ -2,6 +2,9 @@
   "identifier": "editor",
   "windows": ["main"],
   "permissions": [
+    "core:menu:allow-new",
+    "core:menu:allow-popup",
+    "core:resources:allow-close",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "core:window:allow-destroy",

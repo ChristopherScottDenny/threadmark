@@ -50,7 +50,7 @@ a plus were added and red lines with a minus were removed. **Done** returns
 to your draft. **Load older revisions** continues the timeline.
 
 To remember a draft you shared, expand its revision and choose **Mark as
-milestone**. In **This file**, use the **•••** button beside a revision.
+milestone**. In **This file**, right-click a revision or press **Shift+F10** on it and choose **Mark as milestone**.
 Enter a name such as *Beta Copy* and choose **Create milestone**. Look for
 the diamond and named badge, or check **Milestones only** to filter the
 entire history in the selected scope. Clear the checkbox to show all entries.

@@ -13,6 +13,8 @@ const groups = existsSync(manifest)
 export default defineConfig({
   site: 'https://christopherscottdenny.github.io',
   base: process.env.DOCS_BASE ?? '/threadmark',
+  // Each version is built from a temporary tree with the same page IDs.
+  cacheDir: process.env.DOCS_SOURCE ? process.env.DOCS_SOURCE + '/.astro-cache' : undefined,
   vite: { build: { license: { fileName: 'frontend-licenses.json' } } },
   integrations: [
     starlight({
@@ -32,7 +34,7 @@ export default defineConfig({
           href: 'https://github.com/ChristopherScottDenny/threadmark',
         },
       ],
-      sidebar: [{ label: 'Home', link: '/' }, ...groups],
+      sidebar: [{ label: 'Home', link: '/' }, { label: "What's new", slug: 'changelog' }, ...groups],
     }),
   ],
 })

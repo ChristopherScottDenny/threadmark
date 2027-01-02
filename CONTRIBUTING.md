@@ -37,6 +37,31 @@ local indexes, and personal vaults out of commits. Add regression tests for
 behavior changes and update the relevant [writer](docs/WRITING.md) or
 [CLI](docs/CLI.md) guide when a workflow changes.
 
+## Write a release note
+
+Use a Conventional Commit subject for new commits and the feature or hotfix
+PR title. Describe what the writer can do or what problem was fixed.
+For example, `fix(editor): Keep the selection after saving` becomes a
+bug fix entry. Keep the prefix when squashing a PR.
+
+| Prefix | Release notes |
+| --- | --- |
+| `feat:` | Added |
+| `fix:` | Fixed |
+| `perf:` | Performance |
+| `docs:` | Documentation |
+| `security:` | Security |
+| `feat(cli):` or `fix(cli):` | CLI |
+| `refactor:` or `revert:` | Changed |
+| `chore:`, `ci:`, `test:`, `build:`, `style:` | Omitted by default |
+
+Mark a breaking change with `!` before the colon or a `BREAKING CHANGE:`
+footer. Explain any required migration in the PR. Breaking changes take
+priority over the normal category, including for maintenance commits.
+
+Run `pnpm changelog:preview` after committing to see the draft. Leave
+version selection and final editing to [release preparation](docs/GIT_WORKFLOW.md#releases).
+
 ## Submit a pull request
 
 Commit your changes, then run the [required checks](docs/DEVELOPMENT.md#pull-request-checks)

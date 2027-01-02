@@ -11,7 +11,7 @@ character, place or item. The **+** beside each group selects that type
 for you. Enter the name and optional aliases. The new sheet opens with
 your vault’s template, even if you have no chapters.
 
-Right-click a sheet or choose **•••** to open it, open it beside the
+Right-click a sheet or focus it and press **Shift+F10** to open it, open it beside the
 current document or choose **Delete…**. Threadmark saves pending edits
 and counts wikilinks using the name or aliases in chapter prose,
 properties, beats, scene breaks and other sheets. A shared alias can

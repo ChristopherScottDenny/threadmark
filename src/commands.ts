@@ -1,3 +1,4 @@
+import { devicePreferences, zooms } from './devicePreferences'
 import commands from './desktopCommands.json'
 const mac = /Mac/.test(navigator.platform)
 export const mod = mac ? '⌘' : 'Ctrl+'
@@ -11,6 +12,7 @@ interface Context {
   desktop: boolean
   hasVault: boolean
   inFile: boolean
+  readOnly?: boolean
   chapter?: boolean
   split: boolean
   canSplit: boolean
@@ -55,6 +57,8 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
     ['strike', 'Toggle strikethrough', mod + shift + 'X'],
     ['code', 'Toggle inline code', mod + 'E'],
     ['quote', 'Blockquote', mod + shift + '.'],
+    ['bullet-list', 'Bulleted list'],
+    ['ordered-list', 'Numbered list'],
     ['0', 'Paragraph', mod + alt + '0'],
   ]
   for (let i = 1; i <= 3; i++) format.push([String(i), 'Heading ' + i, mod + alt + i])
@@ -82,9 +86,25 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   }
 }
 
+// A reference has its own selection but shares the writer's command target.
+const editingCommands = new Set(
+  commands
+    .filter(
+      ({ group, id }) => group === 'Format' || ['undo', 'redo', 'beat', 'scene', 'chapter'].includes(id),
+    )
+    .map(({ id }) => id),
+)
+
+export function editsManuscript(action: string) {
+  return editingCommands.has(action)
+}
+
 export function desktopGroups(context: Context) {
   const groups: Record<string, Entry[]> = {}
   const enabled: Record<string, boolean> = {
+    zoomIn: devicePreferences().zoom < zooms[zooms.length - 1],
+    zoomOut: devicePreferences().zoom > zooms[0],
+    zoomReset: devicePreferences().zoom !== 100,
     vault: context.hasVault,
     file: context.inFile,
     chapter: !!context.chapter,
@@ -92,6 +112,7 @@ export function desktopGroups(context: Context) {
     split: context.inFile && context.canSplit,
   }
   for (const { id, label, group, key, scope } of commands) {
+    if (context.readOnly && editsManuscript(id)) continue
     if (id === 'palette' || (scope && !enabled[scope])) continue
     const shortcut =
       key &&
@@ -99,6 +120,8 @@ export function desktopGroups(context: Context) {
         key
           .replace('Shift+', shift)
           .replace('Alt+', alt)
+          .replace('Equal', '=')
+          .replace('Minus', '-')
           .replace('Comma', ',')
           .replace('Period', '.')
           .replace('Backslash', '\\')

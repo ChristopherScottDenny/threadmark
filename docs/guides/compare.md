@@ -6,7 +6,7 @@ title: Compare drafts
 
 1. Open a chapter and choose **History → This file** in the left sidebar.
 
-   ![The History tab listing three saved revisions of the open chapter](../screenshots/history.webp)
+   ![This file history showing two revisions and the First draft milestone](../screenshots/history.webp)
 
 2. Select a revision to compare it with your current text, including unsaved
    edits. In this example, the old word *path* appears in red strikethrough

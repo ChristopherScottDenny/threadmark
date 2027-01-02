@@ -6,7 +6,7 @@ title: Chapters and scenes
 
 Choose **+ New** beside **Chapters** to create a chapter. Expand a chapter
 to see its scenes or choose **+ Add scene** to append one. Right-click a
-chapter or scene, or select **•••** beside its name, to insert above or
+chapter or scene, or focus its name and press **Shift+F10**, to insert above or
 below, duplicate, rename or delete it. Choose **Edit scene details** to
 name a scene, including the opening scene. Unnamed scenes show their number.
 
@@ -51,6 +51,11 @@ after that beat. Drop on a chapter heading or an empty cell to append to
 the chapter’s last scene. Thread memberships stay with the beat.
 
 For acts, keyboard moves or undo, open **Explorer → Chapters → Organize**.
+You can also choose **Manuscript → Organize manuscript**. To start with
+a new act, choose **Manuscript → Add act** and enter its title.
+
+![Organize manuscript showing chapters and scenes grouped into Low water and The crossing](../screenshots/organizer.webp)
+
 Drag an item above or below a sibling, or onto its new parent to append.
 For keyboard access, choose
 **Move…**, pick a destination and select **Move**. Right-clicking the item

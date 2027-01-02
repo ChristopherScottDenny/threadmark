@@ -39,6 +39,12 @@ if [[ "$BASE_REF" == "main" && "$HEAD_REF" != "develop" && ! "$HEAD_REF" =~ $hot
   err "main accepts pull requests only from develop and hotfix/* (got '$HEAD_REF')."
 fi
 
+# Feature and hotfix titles become the default subject for squash merges.
+title_re='^(feat|fix|perf|docs|security|refactor|revert|build|chore|ci|style|test)(\([a-zA-Z0-9._/-]+\))?!?: [^[:space:]]'
+if [[ -n "${PR_TITLE+x}" && ("$HEAD_REF" =~ $feature_re || "$HEAD_REF" =~ $hotfix_re) && ! "$PR_TITLE" =~ $title_re ]]; then
+  err "Use a Conventional Commit title, for example feat(editor): Add chapter bookmarks."
+fi
+
 issue_body="${PR_BODY:-}"
 while [[ "$issue_body" == *'<!--'* ]]; do
   before_comment="${issue_body%%<!--*}"

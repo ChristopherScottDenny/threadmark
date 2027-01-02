@@ -3501,18 +3501,6 @@ main[data-active='true'] .pane-title {
   min-width: 0;
   flex: 1;
 }
-#explorer .sheet-more {
-  flex: none;
-  width: auto;
-  padding: 6px 4px;
-  font-size: 11px;
-  opacity: 0.72;
-}
-@media (hover: hover) {
-  #explorer .sheet-row:not(:hover, :focus-within) .sheet-more {
-    opacity: 0;
-  }
-}
 #explorer .open-trash {
   margin-top: 10px;
   border-top: 1px solid #8884;
@@ -4087,7 +4075,7 @@ main[data-active='true'] .pane-title {
   z-index: 100;
 }
 
-#explorer .sheet-row[draggable='true'] button:not(.sheet-more),
+#explorer .sheet-row[draggable='true'] button,
 #plot .plot-head .plot-cell[draggable='true'],
 #plot .plot-group[draggable='true'] .thread-title,
 #plot .plot-group[draggable='true'],

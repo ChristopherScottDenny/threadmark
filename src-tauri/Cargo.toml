@@ -39,7 +39,7 @@ harper-core = { git = "https://github.com/Automattic/harper", rev = "4814e421be2
 
 # AppKit menu creation must run on the process main thread.
 [[test]]
-name = "macos_menu"
+name = "desktop_menu"
 harness = false
 
 [dev-dependencies]

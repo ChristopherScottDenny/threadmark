@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "changelog": "node scripts/changelog.mjs --prepare",
+    "changelog:preview": "node scripts/changelog.mjs --preview",
+    "changelog:check": "node scripts/changelog.mjs --check && node --test scripts/changelog.test.mjs",
     "version:sync": "node scripts/release-version.mjs --sync",
     "version:check": "node scripts/release-version.mjs",
     "build:desktop": "node scripts/release-version.mjs && node scripts/build-desktop.mjs",
@@ -49,6 +52,7 @@
     "ajv": "^8.21.0",
     "ajv-formats": "^3.0.1",
     "fflate": "^0.8.4",
+    "git-cliff": "2.14.2",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-instrument": "^6.0.3",
     "istanbul-lib-report": "^3.0.1",

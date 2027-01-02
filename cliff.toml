@@ -1,0 +1,16 @@
+[git]
+conventional_commits = true
+filter_unconventional = false
+protect_breaking_commits = true
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = "^security", group = "Security" },
+  { message = '^(chore|ci|test|build|style)(\(.*\))?!?:', skip = true },
+  { message = '^[a-z]+\(cli\)', group = "CLI" },
+  { message = "^feat", group = "Added" },
+  { message = "^fix", group = "Fixed" },
+  { message = "^perf", group = "Performance" },
+  { message = "^docs", group = "Documentation" },
+  { message = ".*", group = "Changed" },
+]
