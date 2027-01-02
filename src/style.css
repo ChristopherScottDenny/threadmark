@@ -3203,6 +3203,7 @@ main[data-active='true'] .pane-title {
   outline: 1px solid #c77823;
 }
 
+#release-notes,
 #writers-guide {
   box-sizing: border-box;
   width: min(780px, 94vw);
@@ -3212,6 +3213,7 @@ main[data-active='true'] .pane-title {
     system-ui,
     sans-serif;
 }
+#release-notes[open],
 #writers-guide[open] {
   display: flex;
   flex-direction: column;
@@ -3238,12 +3240,14 @@ main[data-active='true'] .pane-title {
   border-radius: 6px;
   padding: 7px;
 }
+#release-notes article,
 #writers-guide article {
   overflow: auto;
   user-select: text;
   padding: 12px 8px 0 0;
   border-top: 1px solid #8885;
 }
+#release-notes article h2,
 #writers-guide article h2 {
   font-size: 19px;
 }

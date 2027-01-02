@@ -70,6 +70,7 @@ import type { VaultFile, VaultSnapshot } from './types/vault'
 
 const draftKey = 'threadmark.draft'
 const visibilityKey = 'threadmark.explorer.visible'
+const ReleaseNotes = lazy(() => import('./ReleaseNotes'))
 const WritersGuide = lazy(() => import('./WritersGuide'))
 
 type Dialog =
@@ -82,6 +83,7 @@ type Dialog =
   | 'trash'
   | 'match'
   | 'templates'
+  | 'release-notes'
   | 'guide'
   | 'about'
   | 'remove-alias'
@@ -710,6 +712,8 @@ export function App() {
         'example',
         'open',
         'quick-start',
+        'subscribe',
+        'release-notes',
         'guide',
         'about',
         'settings',
@@ -855,7 +859,14 @@ export function App() {
       case 'diff':
         if (file.current) setModal('diff')
         return
+      case 'subscribe':
+        close()
+        void invoke('open_subscription').catch(() =>
+          setError('Open https://buttondown.com/threadmark in your browser to subscribe.'),
+        )
+        return
       case 'vaults':
+      case 'release-notes':
       case 'guide':
       case 'about':
       case 'help':
@@ -1435,6 +1446,17 @@ export function App() {
             close()
           }}
         />
+      )}
+      {modal === 'release-notes' && (
+        <Suspense
+          fallback={
+            <Modal aria-label="Release Notes" onCancel={close}>
+              Loading release notes…
+            </Modal>
+          }
+        >
+          <ReleaseNotes close={close} />
+        </Suspense>
       )}
       {modal === 'guide' && (
         <Suspense fallback={<Modal aria-label="Writer’s Guide">Loading guide…</Modal>}>

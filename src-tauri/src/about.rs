@@ -1,6 +1,28 @@
 use std::path::Path;
 use tauri::Manager;
 
+#[tauri::command]
+pub(crate) async fn open_subscription() -> Result<(), String> {
+    // Keep the browser destination fixed. No URL or vault data comes from the webview.
+    #[cfg(target_os = "macos")]
+    let launcher = "open";
+    #[cfg(windows)]
+    let launcher = "explorer.exe";
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let launcher = "xdg-open";
+    let mut child = std::process::Command::new(launcher)
+        .arg("https://buttondown.com/threadmark")
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    std::thread::spawn(move || child.wait());
+    #[cfg(not(windows))]
+    if !child.wait().map_err(|e| e.to_string())?.success() {
+        return Err("Could not open subscription page".into());
+    }
+    Ok(())
+}
+
 #[derive(serde::Serialize)]
 pub(crate) struct BuildInfo {
     version: &'static str,

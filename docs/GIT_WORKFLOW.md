@@ -32,6 +32,30 @@ git switch --create feature/<short-description> origin/develop
 2. Open a pull request from `develop` into `main` and merge it with a **merge commit** (no squash or rebase, so `main` stays an ancestor-compatible history of `develop`).
 3. Tag the resulting `main` commit `vX.Y.Z` (for example `git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0`). The [release workflow](../.github/workflows/release-cli.yml) checks that the tag matches the workspace version and calls the [desktop workflow](../.github/workflows/release-desktop.yml). A single publish job uploads all 12 assets once every build succeeds.
 
+### Numbered release candidates
+
+1. In GitHub Actions select **Create Release Candidate → Run workflow**.
+   Choose `develop` and enter the intended stable version, for example `0.5.0`.
+   You can also run `gh workflow run release-candidate.yml --ref develop -f version=0.5.0`.
+2. Check the run summary for the reserved tag. The first run uses `v0.5.0-rc.1`.
+   Each new run adds one to the highest existing RC number for that version.
+   Leave previous tags in place. The workflow rejects targets already released.
+3. Follow the separate **Threadmark Release** run for that tag. It tests the tagged
+   commit, audits dependencies, builds the 12 CLI and desktop assets, and publishes
+   a GitHub prerelease. The latest stable download and stable docs stay unchanged.
+
+The workflow creates a commit only on the tag with synchronized versions and
+a dated snapshot of the changelog preview. If the target already has prepared
+notes, it reuses them. Neither branch advances. About and Release Notes identify
+the candidate. Windows and macOS installer metadata uses the numeric target
+version, so testers may need to uninstall a candidate before installing another
+build of that version. Back up vaults before testing.
+
+If a build fails, rerun failed jobs in **Threadmark Release**. If dispatch failed
+after the tag was pushed, run `gh workflow run release-cli.yml --ref v0.5.0-rc.1`
+with the reserved tag. For code fixes, merge to `develop` and create a new RC.
+Follow the normal stable release steps above when testing is complete.
+
 ### Review release notes
 
 The preview uses the pinned git-cliff configuration in [cliff.toml](../cliff.toml)
@@ -52,6 +76,19 @@ empty Unreleased section. The tag workflow publishes those reviewed notes
 with the source and license notice. The documentation site shows the
 history through each selected release. Next also shows the maintained
 Unreleased section.
+
+### Stable release emails
+
+After a stable tag publishes all assets, a separate job sends the reviewed notes
+and download link to all [Threadmark subscribers](https://buttondown.com/threadmark).
+RCs and development builds skip email. Preview a dated entry locally with
+`node scripts/release-email.mjs v0.4.0`. Preview mode makes no network requests.
+
+Store a Buttondown key with email creation and sending permissions in the
+`BUTTONDOWN_API_KEY` Actions secret. Missing credentials skip delivery with a
+warning. Email errors leave the GitHub release intact. Before retrying a failed
+announcement, check Buttondown for the version slug (for example
+`threadmark-v0-5-0`). Retries reuse the same slug and idempotency key.
 
 ### Desktop distribution
 

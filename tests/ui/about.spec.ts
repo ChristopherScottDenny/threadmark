@@ -107,3 +107,40 @@ test('Writer’s Guide opens from More actions and the palette without leaving t
   await expect(guide).toBeHidden()
   await expect(editor).toContainText('Unsaved draft')
 })
+
+test('release notes are available from the desktop welcome screen', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      isTauri: true,
+      __TAURI_INTERNALS__: {
+        metadata: { currentWindow: { label: 'main' } },
+        transformCallback: () => 1,
+        invoke: async (command: string) => {
+          if (command === 'open_subscription') document.body.dataset.subscription = 'opened'
+          return null
+        },
+      },
+    })
+  })
+  await page.goto('/')
+  await expect(page.locator('#welcome')).toBeVisible()
+  for (const query of ['changelog', 'release notes']) {
+    await page.keyboard.press('ControlOrMeta+Shift+p')
+    await page.getByLabel('Search commands').fill(query)
+    await page.locator('#command-release-notes').click()
+    const dialog = page.getByRole('dialog', { name: 'Release Notes' })
+    await expect(dialog.getByRole('heading', { name: /v0\.4\.0/ })).toBeAttached()
+    await expect(dialog).not.toContainText('reviewed-through')
+    await expect(dialog.locator('a')).toHaveCount(0)
+    if (query === 'changelog') await page.keyboard.press('Escape')
+    else await dialog.getByText('Done').click()
+    await expect(dialog).toBeHidden()
+    await expect(page.locator('#welcome')).toBeVisible()
+  }
+  await expect(page.locator('body')).not.toHaveAttribute('data-subscription', 'opened')
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  await page.getByLabel('Search commands').fill('subscribe')
+  await page.locator('#command-subscribe').click()
+  await expect(page.locator('body')).toHaveAttribute('data-subscription', 'opened')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

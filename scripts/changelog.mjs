@@ -1,11 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { newer, parseTag } from './release-tags.mjs'
 
-const tagPattern = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 const cursor = /^<!-- reviewed-through: ([0-9a-f]{40}) -->$/m
 const title = '# Threadmark release notes'
-const newer = (left, right) => left.localeCompare(right, 'en', { numeric: true }) > 0
 
 export function parseNotes(text) {
   const [header, ...parts] = text.replaceAll('\r\n', '\n').trim().split(/^## /m)
@@ -17,8 +16,8 @@ export function parseNotes(text) {
   for (const part of parts) {
     const [heading, ...lines] = part.split('\n')
     const [tag, date, ...extra] = heading.split(' - ')
+    parseTag(tag)
     if (
-      !tagPattern.test(tag) ||
       extra.length ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
       new Date(date).toISOString().slice(0, 10) !== date
@@ -76,7 +75,7 @@ export function draft(pending, groups) {
 
 export function prepare(text, tag, body, date) {
   const { releases } = parseNotes(text)
-  if (!tagPattern.test(tag) || !newer(tag, releases.keys().next().value))
+  if (!newer(tag, releases.keys().next().value))
     throw Error('Set a new workspace version before preparing release notes')
   if (!body.trim()) throw Error('No changes to release')
   const next = text.replace(
@@ -85,6 +84,15 @@ export function prepare(text, tag, body, date) {
   )
   parseNotes(next)
   return next
+}
+
+export async function unreleased(pending, latest) {
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
+  if (git('rev-parse', '--is-shallow-repository') === 'true')
+    throw Error('Fetch full Git history and tags first')
+  const base = pending.match(cursor)?.[1] ?? latest
+  git('merge-base', '--is-ancestor', base, 'HEAD')
+  return draft(pending, await changes(base + '..HEAD'))
 }
 
 async function main() {
@@ -100,9 +108,6 @@ async function main() {
   }
   if (!['--preview', '--prepare'].includes(mode)) throw Error('Expected --preview or --prepare')
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim()
-  if (git('rev-parse', '--is-shallow-repository') === 'true')
-    throw Error('Fetch full Git history and tags first')
-  const base = pending.match(cursor)?.[1] ?? latest
   if (!git('tag', '--merged', 'HEAD', '--list', latest)) {
     if (mode === '--preview' && !pending) {
       console.log('## ' + latest + ' (awaiting tag)\n\n' + releaseNotes(text, latest))
@@ -110,8 +115,7 @@ async function main() {
     }
     throw Error('Fetch release tag ' + latest + ' before generating notes')
   }
-  git('merge-base', '--is-ancestor', base, 'HEAD')
-  const body = draft(pending, await changes(base + '..HEAD'))
+  const body = await unreleased(pending, latest)
   if (mode === '--preview') {
     console.log('## Unreleased\n\n' + (body || 'No user-facing changes yet.'))
     return

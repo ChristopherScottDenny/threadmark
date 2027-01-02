@@ -1,0 +1,61 @@
+name: Create Release Candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Target version without v or RC suffix (e.g. 0.5.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: threadmark-candidate
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare numbered snapshot
+        id: prepare
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          tag=$(node scripts/release-candidate.mjs "$VERSION")
+          node scripts/changelog.mjs --notes "$tag"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Cargo.toml Cargo.lock crates/cli/Cargo.toml src-tauri/Cargo.toml src-tauri/Cargo.lock CHANGELOG.md
+          git commit -m "chore(release): Prepare $tag"
+          git tag "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Push only the tag and start Threadmark Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.prepare.outputs.tag }}
+        run: |
+          gh auth setup-git
+          git push origin "refs/tags/$TAG"
+          echo "Reserved $TAG from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          # A push with GITHUB_TOKEN does not start a push workflow.
+          gh workflow run release-cli.yml --ref "$TAG"
+          echo "[Follow Threadmark Release]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/release-cli.yml?query=branch%3A$TAG)" >> "$GITHUB_STEP_SUMMARY"

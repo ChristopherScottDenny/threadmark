@@ -9,6 +9,9 @@ The explorer remembers your last layout.
 
 - **Help → Writer’s Guide** opens this guide offline. You can also search for `documentation` in the
   command palette. Search the guide by keyword and select a topic to read it.
+- Choose **Help → Release Notes** or search for `changelog` in the command palette to read the
+  changes included with your copy of Threadmark offline. You can do this before opening a vault.
+- **Help → Subscribe to Release Emails** opens Buttondown in your browser. Sign up there to receive stable release announcements.
 - Open **Settings** with **Cmd+,** on macOS or **Ctrl+,** on Windows and Linux.
   Find Settings in the Threadmark menu on macOS or Edit elsewhere. Search
   for a preference such as “font” or “focus”. The sidebar remembers your
