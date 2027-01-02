@@ -4,7 +4,7 @@ title: Entity recognition
 
 ## Configure entity recognition
 
-In the desktop app, open **Settings → Advanced → Entity recognition (NER)**.
+In the desktop app, open **Settings → Entity recognition (NER)**.
 Choose **Dictionary only** for Story Bible names, aliases and capitalized
 phrases, or **GLiNER + dictionary** for additional offline model predictions.
 Download the managed model once or provide your own compatible ONNX model
@@ -18,7 +18,7 @@ entity extraction, the desktop app uses the managed model when installed.
 
 ## Live analysis
 
-To change the delay, open **Settings → Advanced → Entity recognition (NER)**
+To change the delay, open **Settings → Entity recognition (NER)**
 and set **Live chapter analysis** to 0.5, 1 or 2 seconds of idle time.
 Threadmark scans chapter paragraphs locally, reuses unchanged results and
 keeps each split pane independent. This preference applies on this device.

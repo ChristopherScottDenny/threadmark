@@ -41,7 +41,7 @@ test.beforeEach(async ({ page }) => {
       isTauri: true,
       __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
       __TAURI_INTERNALS__: {
-        metadata: { currentWindow: { label: 'main' } },
+        metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
         transformCallback: () => 1,
         async invoke(
           command: string,
@@ -59,6 +59,24 @@ test.beforeEach(async ({ page }) => {
             frontmatter: string
           },
         ) {
+          if (command === 'plugin:window|available_monitors') {
+            const area = { position: { x: -1440, y: 0 }, size: { width: 1440, height: 900 } }
+            return [{ ...area, scaleFactor: 1, workArea: area }]
+          }
+          if (command === 'plugin:window|set_position' || command === 'plugin:window|set_size') {
+            sessionStorage.setItem(command, JSON.stringify(Reflect.get(args, 'value')))
+            return
+          }
+          if (command === 'plugin:webview|set_webview_zoom')
+            return Reflect.set(window, 'interfaceZoom', Reflect.get(args, 'value'))
+          if (command === 'lint_range') {
+            Reflect.set(window, 'allowedNames', Reflect.get(args, 'names'))
+            return Reflect.get(args, 'blocks').map(() => [])
+          }
+          if (command === 'save_file' && sessionStorage.getItem('captureTyping')) {
+            sessionStorage.setItem('captured', args.body)
+            return { body: args.body, words: 3 }
+          }
           if (command === 'enable_commands') {
             Reflect.set(window, 'enabledCommands', args.enabled)
             return
@@ -921,7 +939,12 @@ test('sidebar icons open the selected tool and cycle independently', async ({ pa
   const right = page.locator('#toggle-properties')
   await openWithExplorer(page)
   await page.getByText('Finale').click()
-  await expect(page.getByLabel('Document tools')).toBeVisible()
+  const exportButton = page.getByLabel('Document tools').getByRole('button', { name: 'Export manuscript' })
+  await exportButton.click()
+  const dialog = page.getByRole('dialog', { name: 'Export manuscript' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(exportButton).toBeVisible()
   await left.click()
   await page.locator('.icon-rail [aria-label="Story Bible"]').click()
   await expect(page.getByLabel('Search Story Bible')).toBeVisible()
@@ -1618,22 +1641,27 @@ test('chapter health follows edits and remembers check selection when disabled',
   await page.getByText('Morning').click()
   await page.locator('#toggle-properties').click()
   const health = page.locator('.chapter-health')
-  await health.getByText('Chapter Health · 0/1').click()
-  await health.getByText('Summary · Missing value').click()
+  const checklist = page.getByRole('button', { name: 'Checklist', exact: true })
+  await checklist.click()
+  await expect(health).toContainText('1 remaining')
+  await health.getByText('Add a chapter summary').click()
   const summary = page.locator('#properties').getByLabel('Summary', { exact: true })
   await expect(summary).toBeFocused()
   await summary.fill('First light')
-  await expect(health).toContainText('1/1')
-  await health.getByText('Configure checks…').click()
+  await checklist.click()
+  await expect(health).toContainText('Complete')
+  await expect(health.getByText('Summary', { exact: true })).toBeHidden()
+  await health.getByText('1 completed').click()
+  await expect(health.getByText('Summary', { exact: true })).toBeVisible()
+  await health.getByLabel('Chapter Checklist settings').click()
   const settings = page.locator('#preferences')
-  await settings.getByText('Choose checks (1)').click()
   await settings.getByLabel('Summary', { exact: true }).uncheck()
   await expect(health).toContainText('No checks selected')
-  const toggle = settings.getByLabel('Enable Chapter Health')
+  const toggle = settings.getByLabel('Enable Chapter Checklist')
   await toggle.uncheck()
   await expect(health).toHaveCount(0)
   await toggle.check()
-  await expect(settings).toContainText('Choose checks (0)')
+  await expect(settings.getByLabel('Summary', { exact: true })).not.toBeChecked()
   await settings.getByText('Done').click()
   await expect(health).toContainText('No checks selected')
 })
@@ -1667,28 +1695,27 @@ test('vault checks inherit independently and recover after an invalid external e
   await openWithExplorer(page)
   await page.keyboard.press('ControlOrMeta+,')
   const settings = page.locator('#preferences')
-  await settings.getByRole('button', { name: 'Chapter Health' }).click()
+  await settings.getByRole('button', { name: 'Chapter Checklist' }).click()
   await settings.getByLabel('Scope').selectOption('vault')
-  await settings.getByText('Choose checks (1)').click()
   await settings.getByLabel('Title', { exact: true }).check()
-  const enabled = settings.getByLabel('Enable Chapter Health')
+  const enabled = settings.getByLabel('Enable Chapter Checklist')
   await enabled.uncheck()
   await settings.getByText('Inherit enabled').click()
   await expect(enabled).toBeChecked()
-  await expect(settings).toContainText('Choose checks (2)')
+  await expect(settings.getByLabel('Title', { exact: true })).toBeChecked()
   await page.evaluate(() => {
     sessionStorage.setItem('invalidSettings', '1')
     window.dispatchEvent(new Event('focus'))
   })
   await expect(settings.getByRole('alert')).toContainText('Invalid settings.toml')
-  await expect(settings).toContainText('Choose checks (2)')
+  await expect(settings.getByLabel('Title', { exact: true })).toBeChecked()
   await page.evaluate(() => {
     sessionStorage.removeItem('invalidSettings')
     window.dispatchEvent(new Event('focus'))
   })
   await expect(settings.getByRole('alert')).toHaveCount(0)
   await settings.getByText('Use application settings').click()
-  await expect(settings).toContainText('Choose checks (1)')
+  await expect(settings.getByLabel('Title', { exact: true })).not.toBeChecked()
 })
 
 test('proofreading follows external edits and drops overrides when switching vaults', async ({ page }) => {
@@ -1705,4 +1732,86 @@ test('proofreading follows external edits and drops overrides when switching vau
   await page.getByRole('dialog').getByRole('button', { name: 'Second', exact: true }).click()
   await expect(page.locator('#preview .ProseMirror')).toHaveText('Loose')
   await expect(language).toHaveValue('UK')
+})
+
+test('device preferences apply while writing and survive a reload', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('captureTyping', '1'))
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  const editor = page.locator('#preview .ProseMirror')
+  await expect(editor).toBeFocused()
+  const settings = page.locator('#preferences')
+  await page.keyboard.press('ControlOrMeta+,')
+  await settings.getByLabel('Reopen last vault at startup').uncheck()
+  await settings.getByLabel('Autosave delay').selectOption('500')
+  await settings.getByLabel('Remember window size and position').uncheck()
+  await settings.getByLabel('Remember sidebar layout').uncheck()
+  await settings.getByRole('button', { name: 'Writing', exact: true }).click()
+  for (const name of ['Smart quotes', 'Convert --', 'Convert ...', 'Show formatting marks'])
+    await settings.getByLabel(name).check()
+  await settings.getByRole('button', { name: 'Appearance' }).click()
+  await settings.getByLabel('Interface zoom').selectOption('125')
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, 'interfaceZoom'))).toBe(1.25)
+  await settings.getByLabel('Show word count').uncheck()
+  await settings.getByLabel('Show estimated reading time').uncheck()
+  await settings.getByText('Done', { exact: true }).click()
+  await expect(page.locator('#count')).toHaveText('Writing summary')
+  await expect(page.locator('#reading-time')).toHaveCount(0)
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('"It\'s here"--now...')
+  await expect(editor).toHaveText('“It’s here”—now…')
+  await expect(editor.locator('.show-space')).toHaveCount(1)
+  await expect(editor.locator('.show-paragraph')).toHaveCount(1)
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('captured')?.trim()))
+    .toBe('“It’s here”—now…')
+  await page.reload()
+  await expect(editor).toBeVisible()
+  await expect(page.getByLabel('Vault tools')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+,')
+  await expect(settings.getByLabel('Interface zoom')).toHaveValue('125')
+  await settings.getByRole('button', { name: 'General' }).click()
+  await expect(settings.getByLabel('Autosave delay')).toHaveValue('500')
+  await expect(settings.getByLabel('Remember sidebar layout')).not.toBeChecked()
+  await expect(settings.getByLabel('Remember window size and position')).not.toBeChecked()
+})
+
+test('personal dictionary and Story Bible choices refresh offline proofing', async ({ page }) => {
+  await page.evaluate(() => sessionStorage.setItem('metadata', '1'))
+  await openWithExplorer(page)
+  await page.getByText('Morning').click()
+  await page.keyboard.press('ControlOrMeta+,')
+  const settings = page.locator('#preferences')
+  await settings.getByRole('button', { name: 'Proofreading' }).click()
+  await settings.getByLabel('Proofing', { exact: true }).selectOption('UK')
+  const names = () => page.evaluate(() => Reflect.get(window, 'allowedNames'))
+  await expect.poll(names).toContain('Ada')
+  await settings.getByText('Personal dictionary', { exact: false }).click()
+  await settings.getByLabel('New dictionary word').fill('Veyra')
+  await settings.getByRole('button', { name: 'Add', exact: true }).click()
+  await settings.getByLabel('Ignore Story Bible names').uncheck()
+  await expect.poll(names).toEqual(['Veyra'])
+  await settings.getByLabel('Remove Veyra').click()
+  await expect.poll(names).toEqual([])
+})
+
+test('main window restores on a connected display and skips a missing display', async ({ page }) => {
+  const restore = async (x: number) => {
+    await page.evaluate((left) => {
+      sessionStorage.removeItem('plugin:window|set_position')
+      localStorage.setItem(
+        'threadmark.mainWindow',
+        JSON.stringify({ x: left, y: 60, width: 1000, height: 700 }),
+      )
+    }, x)
+    await page.reload()
+    await expect(page.locator('#welcome')).toBeVisible()
+    return page.evaluate(() => sessionStorage.getItem('plugin:window|set_position'))
+  }
+  expect(await restore(-1300)).toBe(JSON.stringify({ Physical: { x: -1300, y: 60 } }))
+  expect(await page.evaluate(() => sessionStorage.getItem('plugin:window|set_size'))).toBe(
+    JSON.stringify({ Physical: { width: 1000, height: 700 } }),
+  )
+  expect(await restore(3000)).toBeNull()
 })

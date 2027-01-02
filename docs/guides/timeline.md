@@ -43,13 +43,22 @@ Turn it off to give all nonempty cells the same shading.
 
 ## Customize milestone markers
 
-Choose **Milestone markers** in the timeline toolbar. By default, ● marks
+Open **Settings → Story Timeline** or select the gear in the timeline
+toolbar. In a detached timeline, the gear opens Settings in the main window.
+
+Under **Milestone markers**, ● marks
 an introduction, ■ development, ◆ a turning point, ★ a climax, and ○ a
-resolution. Choose a different shape or **None** for any milestone, then
-save. These preferences apply to all vaults on this device. Beats without
+resolution. Choose a different shape or **None** for any milestone.
+Changes apply immediately to all vaults on this device. Beats without
 a milestone show only their label.
 
 ## Adjust the timeline
+
+By default, Threadmark remembers zoom, panel height and collapsed sections
+for each vault on this device. In **Settings → Story Timeline**, you can
+choose **100%** or **Fit manuscript** as the default zoom and turn off
+remembering height or collapsed sections. These choices take effect when
+you reopen the vault.
 
 - Use **−** and **+** to zoom, **Fit manuscript** to see the whole draft,
   or the percentage to return to 100%. Drag the timeline’s top edge to resize it,

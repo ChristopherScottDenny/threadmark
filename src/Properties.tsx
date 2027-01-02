@@ -13,7 +13,7 @@ import { ChapterHealth } from './ChapterHealth'
 import type { HealthPreferences } from './types/health'
 
 type Path = (string | number)[]
-export type InspectorTab = 'properties' | 'entities' | 'annotations'
+export type InspectorTab = 'properties' | 'entities' | 'annotations' | 'checklist'
 interface Props {
   health?: HealthPreferences
   settings: () => void
@@ -130,6 +130,11 @@ export function Properties({
             <button aria-pressed={tab === 'annotations'} onClick={() => switchTab('annotations')}>
               Annotations
             </button>
+            {health?.enabled && (
+              <button aria-pressed={tab === 'checklist'} onClick={() => switchTab('checklist')}>
+                Checklist
+              </button>
+            )}
           </div>
         ) : (
           <strong>Properties</strong>
@@ -139,7 +144,20 @@ export function Properties({
         </button>
       </div>
       <small>{file.path}</small>
-      {tab === 'entities' ? (
+      {tab === 'checklist' && health?.enabled ? (
+        canEdit(doc, chapter) ? (
+          <ChapterHealth
+            key={file.path}
+            preferences={health}
+            files={files}
+            doc={doc}
+            settings={settings}
+            showProperties={() => switchTab('properties')}
+          />
+        ) : (
+          <p>Edit the frontmatter in the Markdown file to review this chapter.</p>
+        )
+      ) : tab === 'entities' ? (
         results
       ) : tab === 'annotations' ? (
         <Annotations editor={editor} path={file.path} markers={markers} files={files} open={open} />
@@ -159,9 +177,6 @@ export function Properties({
             <p>This YAML structure can’t be edited here. Edit the frontmatter in the Markdown file.</p>
           ) : (
             <>
-              {chapter && health?.enabled && (
-                <ChapterHealth preferences={health} files={files} doc={doc} settings={settings} />
-              )}
               {field('Title', 'title')}
               {chapter ? (
                 <>

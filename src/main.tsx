@@ -1,3 +1,4 @@
+import { desktopView } from './desktopView'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/inter/wght-italic.css'
 import '@fontsource-variable/literata/wght.css'
@@ -23,6 +24,7 @@ import './style.css'
 void loadWritingFonts().then(() => {
   const label = isTauri() ? getCurrentWindow().label : ''
   const detached = label.startsWith('timeline-')
+  if (isTauri()) desktopView(detached)
   document.body.classList.toggle('detached-timeline', detached)
   createRoot(document.getElementById('root')!).render(detached ? <DetachedTimeline label={label} /> : <App />)
 })

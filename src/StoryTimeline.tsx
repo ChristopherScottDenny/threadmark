@@ -26,7 +26,7 @@ import {
 import { TimelineEntities } from './TimelineEntities'
 import type { EditorEntity, PlotChange, ThreadEdit, VaultFile } from './types/vault'
 import { ThreadColor, markerColor, timelineTheme } from './ThreadColor'
-import { loadMarkers, milestoneSymbol, MilestoneMarkers } from './MilestoneMarkers'
+import { useMarkers, milestoneSymbol } from './MilestoneMarkers'
 import './timeline.css'
 
 export type TimelineProps = {
@@ -43,6 +43,7 @@ export type TimelineProps = {
   move(change: OutlineMove): void
   open(file: VaultFile, beat?: Beat): void
   create?: () => void
+  settings(): void
   refresh(): void
   save: (change: PlotChange, done: (saved: VaultFile[]) => void, failed: (reason: string) => void) => void
 }
@@ -54,7 +55,7 @@ type Panel =
 const labelWidth = 208
 const defaultWidth = 144
 const heightLimit = () => Math.max(100, Math.floor(window.innerHeight * 0.48))
-const zoomLevels = [24, 48, 72, 108, defaultWidth, 180, 216, 288]
+export const zoomLevels = [24, 48, 72, 108, defaultWidth, 180, 216, 288]
 export const initialView = {
   height: 250,
   zoom: defaultWidth as number | null,
@@ -86,7 +87,7 @@ export function StoryTimeline(
   const [source, setSource] = useState<Threads>()
   const [refresh, reload] = useState(0)
   const [error, report] = useState('')
-  const [markers, setMarkers] = useState(loadMarkers)
+  const markers = useMarkers()
   const [panel, setPanel] = useState<Panel>()
   function show(next?: Panel) {
     setPanel(next)
@@ -683,7 +684,13 @@ export function StoryTimeline(
         <button disabled={!props.create} onClick={props.create}>
           + Beat
         </button>
-        <MilestoneMarkers markers={markers} update={setMarkers} />
+        <button
+          aria-label="Story Timeline settings"
+          title="Story Timeline settings"
+          onClick={() => props.settings()}
+        >
+          ⚙
+        </button>
         <button disabled={!undo || props.busy} onClick={() => undo && commit(undo, true)}>
           Undo timeline edit
         </button>

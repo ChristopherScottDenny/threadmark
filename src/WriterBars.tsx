@@ -1,3 +1,4 @@
+import { useDevicePreferences } from './devicePreferences'
 import { commandGroups, mod, palette } from './commands'
 import { Appearance } from './Appearance'
 import { invoke } from '@tauri-apps/api/core'
@@ -516,6 +517,7 @@ export function StatusBar({
     }
     return { words: target('words'), seconds: target('reading_time_seconds') }
   }, [file, doc])
+  const { wordCount, readingTime } = useDevicePreferences()
   const seconds = (count * 60) / wpm
   return (
     <footer>
@@ -535,7 +537,7 @@ export function StatusBar({
         )}
       </div>
       <button id="count" popoverTarget="writing-summary" title="Show writing summary">
-        {words(count)}
+        {wordCount ? words(count) : 'Writing summary'}
       </button>
       <section
         id="writing-summary"
@@ -546,10 +548,13 @@ export function StatusBar({
       >
         <strong>Writing summary</strong>
         <p>
-          {words(count)} ·{' '}
-          <span id="reading-time" title={`Estimated reading time at ${wpm} words per minute`}>
-            {Math.ceil(seconds / 60)} min read
-          </span>
+          {wordCount && words(count)}
+          {wordCount && readingTime && ' · '}
+          {readingTime && (
+            <span id="reading-time" title={`Estimated reading time at ${wpm} words per minute`}>
+              {Math.ceil(seconds / 60)} min read
+            </span>
+          )}
         </p>
         {goals.words && <Goal label="Word goal" target={goals.words} value={count} unit="words" />}
         {!goals.words && goals.seconds && (

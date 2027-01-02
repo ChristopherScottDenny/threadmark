@@ -1,3 +1,4 @@
+import { formattingMarks, punctuation } from './typing'
 import { ManuscriptBeatDialog } from './StoryBeatDialog'
 import { buildToolbar } from './storyToolbar'
 import { localFind } from './localFind'
@@ -139,6 +140,8 @@ export const EditorPane = memo(function EditorPane({
     if (chapter) editor.editor.use(sceneIdentity)
     editor.editor.use(typewriter)
     editor.editor.use(localFind)
+    editor.editor.use(punctuation)
+    editor.editor.use(formattingMarks)
     editor.editor.use(proofing(names, fail))
     // Both rule spellings share scene navigation and keyboard handling.
     editor.editor.config((ctx) =>

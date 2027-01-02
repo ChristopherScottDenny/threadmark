@@ -5,6 +5,7 @@ import type { Organization, OrganizeRequest } from './types/vault'
 import { canEdit } from './WritingGoal'
 import { ReferencePane } from './ReferencePane'
 import type { Beat } from './plotting'
+import { useDevicePreferences } from './devicePreferences'
 import { TimelineHost } from './TimelineWindow'
 import { insertBeat } from './beats'
 import { readAnnotation } from './annotations'
@@ -57,7 +58,7 @@ import { Explorer, manuscriptWords, title } from './Explorer'
 import { RevisionHistory, useRevisionStatus } from './RevisionHistory'
 import { WriterHeader, StatusBar } from './WriterBars'
 import { FilePicker } from './FilePicker'
-import { AnalysisStatus, ModelSettings } from './Entities'
+import { AnalysisStatus, useModelDownload } from './Entities'
 import { Properties, type InspectorTab } from './Properties'
 import { readDelay, settingsChanged } from './liveAnalysis'
 import { saveDocument } from './saveDocument'
@@ -95,7 +96,6 @@ type Dialog =
   | 'help'
   | 'diff'
   | 'revision'
-  | 'model'
   | 'settings'
   | null
 
@@ -104,6 +104,7 @@ export function App() {
   const [savedVault, setVault] = useState<VaultSnapshot | null>(null)
   const { data, error: preferenceError } = usePreferenceFiles(savedVault?.preference_key)
   const prefs = data?.effective
+  const device = useDevicePreferences()
   const welcome = desktop && !savedVault
   const [plotVersion, setPlotVersion] = useState(0)
   const [timeline, setTimeline] = useState(false)
@@ -217,7 +218,10 @@ export function App() {
   const pendingScene = useRef<{ path: string; scene: number } | null>(null)
   const [modal, setModal] = useState<Dialog>(null)
   const [pickerError, setPickerError] = useState('')
-  const explorerBar = useSidebar(localStorage.getItem(visibilityKey), prefs?.layout.explorer)
+  const explorerBar = useSidebar(
+    device.sidebars ? localStorage.getItem(visibilityKey) : null,
+    device.sidebars ? prefs?.layout.explorer : undefined,
+  )
   const visible = explorerBar.mode === 'expanded'
   const setVisible = explorerBar.show
   const [folder, setFolder] = useState<'chapters' | 'bible'>()
@@ -239,7 +243,14 @@ export function App() {
   const [initialDraft] = useState(() => (desktop ? '' : (localStorage.getItem(draftKey) ?? '')))
   const [draftStatus, setDraftStatus] = useState(initialDraft ? 'Saved locally' : 'Local draft')
   const [draftWords, setDraftWords] = useState(0)
-  const inspector = useSidebar()
+  const inspector = useSidebar(device.sidebars ? localStorage.getItem('threadmark.inspector.visible') : null)
+  useEffect(() => {
+    if (device.sidebars)
+      localStorage.setItem(
+        'threadmark.inspector.visible',
+        inspector.mode === 'icons' ? 'icons' : String(inspector.mode === 'expanded'),
+      )
+  }, [device.sidebars, inspector.mode])
   const properties = inspector.mode === 'expanded'
   const setProperties = inspector.show
   const [error, setError] = useState('')
@@ -334,8 +345,9 @@ export function App() {
     document.body.classList.toggle('nord-light', nord && !dark)
   }, [dark, nord])
   useEffect(() => {
-    localStorage.setItem(visibilityKey, explorerBar.mode === 'icons' ? 'icons' : String(visible))
-  }, [visible, explorerBar.mode])
+    if (device.sidebars)
+      localStorage.setItem(visibilityKey, explorerBar.mode === 'icons' ? 'icons' : String(visible))
+  }, [visible, explorerBar.mode, device.sidebars])
   useLayoutEffect(() => {
     if (!locked && !modal) {
       const previous = restoreFocus.current
@@ -401,9 +413,9 @@ export function App() {
         !!control.closest('#properties, #writing-summary, .chapter-title')
       if (editingProperties) restoreFocus.current = control
       void transition(() => {}, !editingProperties)
-    }, 1000)
+    }, device.autosave)
     return () => window.clearTimeout(timer)
-  }, [current, dirty, metadata, busy, error, modal, editVersion, transition])
+  }, [device.autosave, current, dirty, metadata, busy, error, modal, editVersion, transition])
 
   useEffect(() => {
     if (!desktop) return
@@ -664,6 +676,7 @@ export function App() {
     }
   }
 
+  const download = useModelDownload()
   const [settingsPage, setSettingsPage] = useState<string>()
   const hasVault = !!vault
   const inFile = !!current
@@ -778,14 +791,13 @@ export function App() {
       case 'beat':
         if (chapter && file.current) insertBeat(file.current.view)
         return
+      case 'model':
       case 'settings':
       case 'appearance':
       case 'health':
       case 'proofreading':
         setSettingsPage(action === 'settings' ? undefined : action)
         return setModal('settings')
-      case 'model':
-        return setModal('model')
       case 'analyze':
         if (!chapter) return
         setProperties(true)
@@ -1413,6 +1425,7 @@ export function App() {
       {modal === 'settings' && (
         <Settings
           initial={settingsPage}
+          download={download}
           workspace={!welcome}
           typewriter={typewriter}
           theme={themeChoice}
@@ -1423,7 +1436,6 @@ export function App() {
           close={close}
         />
       )}
-      <ModelSettings open={modal === 'model'} close={close} />
       {modal === 'revision' && vault && <SaveRevision vault={vault.name} close={close} />}
       {(modal === 'split' || modal === 'files') && (
         <FilePicker
@@ -1810,6 +1822,14 @@ export function App() {
                         setProperties(true)
                       }
                     : undefined,
+                  ...(chapter &&
+                    prefs?.chapter_health.enabled && {
+                      Checklist: () => {
+                        setTab('checklist')
+                        setProperties(true)
+                      },
+                    }),
+                  ...(vault && { 'Export manuscript': busy ? undefined : () => run('export') }),
                   Entities: chapter
                     ? () => {
                         setTab('entities')
@@ -1830,7 +1850,7 @@ export function App() {
                 markers={annotations}
                 key={current.path}
                 file={current}
-                tab={chapter ? tab : 'properties'}
+                tab={chapter && (tab !== 'checklist' || prefs?.chapter_health.enabled) ? tab : 'properties'}
                 switchTab={setTab}
                 open={select}
                 results={
@@ -1867,6 +1887,10 @@ export function App() {
           </div>
           {vault && !focused && modal !== 'diff' && (
             <TimelineHost
+              settings={() => {
+                setSettingsPage('timeline')
+                setModal('settings')
+              }}
               plotVersion={plotVersion}
               move={moveOutline}
               saved={savedVault!.files}

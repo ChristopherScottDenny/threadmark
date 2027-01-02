@@ -1,3 +1,7 @@
+import { GeneralOptions, TypingOptions, DisplayOptions, DictionaryOptions } from './DeviceSettings'
+import { changeDevice, writingDefaults } from './devicePreferences'
+import { TimelineSettings } from './MilestoneMarkers'
+import { ModelSettings, type useModelDownload } from './Entities'
 import { HealthSettings } from './ChapterHealth'
 import { usePreferences, openPreferences, savePreference } from './preferences'
 import type { Scope } from './types/preferences'
@@ -13,6 +17,7 @@ import { desktop } from './useCommands'
 export type ThemeChoice = 'default' | 'light' | 'dark' | 'nord-light' | 'nord-dark'
 
 interface Props {
+  download: ReturnType<typeof useModelDownload>
   initial?: string
   workspace: boolean
   typewriter: boolean
@@ -55,6 +60,7 @@ function QuickStartFolder() {
 }
 
 export function Settings({
+  download,
   initial,
   workspace,
   typewriter,
@@ -144,9 +150,11 @@ export function Settings({
     {
       id: 'general',
       title: 'General',
-      terms: 'quick start folder new project about license settings.toml files',
+      terms:
+        'startup reopen last vault autosave delay window size position sidebar layout quick start folder new project about license settings.toml files',
       content: (
         <>
+          <GeneralOptions />
           <QuickStartFolder />
           <h3>Settings files</h3>
           <button onClick={() => openPreferences()}>Open application settings.toml</button>
@@ -159,12 +167,15 @@ export function Settings({
     {
       id: 'writing',
       title: 'Writing',
-      terms: 'focus highlight typewriter scrolling cursor',
+      terms:
+        'focus highlight typewriter scrolling cursor smart quotes apostrophes em dash hyphens ellipsis formatting marks',
       content: (
         <>
           {writing}
+          <TypingOptions />
           <button
             onClick={() => {
+              changeDevice(writingDefaults)
               if (data) return savePreference({ section: 'writing' })
               if (typewriter) run('typewriter')
               changeHighlight('none')
@@ -178,10 +189,12 @@ export function Settings({
     {
       id: 'appearance',
       title: 'Appearance',
-      terms: 'theme typography font family size line height width dark light nord',
+      terms:
+        'interface zoom word count estimated reading time theme typography font family size line height width dark light nord',
       content: (
         <>
           {appearance}
+          <DisplayOptions />
           <Appearance inline />
         </>
       ),
@@ -195,18 +208,20 @@ export function Settings({
     {
       id: 'proofreading',
       title: 'Proofreading',
-      terms: 'language spelling english dialect grammar',
+      terms: 'language spelling english dialect grammar personal dictionary ignore story bible names aliases',
       content: (
         <>
           <p>Choose the language for offline writing suggestions.</p>
           <ProofingLanguage scope={scope} />
+          {scope === 'application' && <DictionaryOptions />}
         </>
       ),
     },
     {
       id: 'health',
-      title: 'Chapter Health',
-      terms: 'checks completion characters links summary',
+      title: 'Chapter Checklist',
+      terms:
+        'chapter health checks completion characters links summary title position status point of view location places tags writing goal',
       content: values && <HealthSettings scope={scope} preferences={values.chapter_health} />,
     },
     {
@@ -220,10 +235,18 @@ export function Settings({
       ),
     },
     {
-      id: 'advanced',
-      title: 'Advanced',
-      terms: 'model entity recognition ner gliner runtime dictionary paths',
-      content: <button onClick={() => run('model')}>Entity recognition (NER)…</button>,
+      id: 'timeline',
+      title: 'Story Timeline',
+      terms:
+        'zoom fit manuscript height collapsed sections milestone markers shapes introduction development turning point climax resolution',
+      content: <TimelineSettings />,
+    },
+    {
+      id: 'model',
+      title: 'Entity recognition (NER)',
+      terms:
+        'advanced model gliner onnx runtime dictionary paths tokenizer labels confidence live chapter analysis delay backend download',
+      content: <ModelSettings download={download} />,
     },
   ]
   const matches = pages.filter((item) =>

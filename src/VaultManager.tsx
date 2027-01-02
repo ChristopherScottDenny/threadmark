@@ -43,7 +43,10 @@ export function VaultManager({ busy, select, rename, run, close, message }: Prop
   }
   const load = useEffectEvent(() => update({ action: 'list' }))
   useEffect(() => {
-    void load()
+    const reload = () => void load()
+    reload()
+    window.addEventListener('vault-startup-change', reload)
+    return () => window.removeEventListener('vault-startup-change', reload)
   }, [])
 
   return (
