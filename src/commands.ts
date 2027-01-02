@@ -72,6 +72,7 @@ export function commandGroups({ desktop, hasVault, inFile, chapter, split, canSp
   ]
   const help: Entry[] = [
     ['guide', 'Writer’s Guide'],
+    ['release-notes', 'Release Notes'],
     ['help', 'Show keyboard shortcuts'],
   ]
   if (desktop) help.push(['about', 'About Threadmark'])

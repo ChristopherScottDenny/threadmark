@@ -23,7 +23,7 @@ case "$target" in
     test -x "$app/Contents/MacOS/threadmark-desktop"
     test -s "$app/Contents/Frameworks/libonnxruntime.dylib"
     test -s "$app/Contents/Resources/runtime/LICENSE"
-    test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
+    test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${version%%-*}"
     for file in Threadmark-LICENSE.txt RUST-NOTICES.txt frontend-licenses.txt; do
       test -s "$app/Contents/Resources/licenses/$file"
     done

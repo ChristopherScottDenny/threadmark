@@ -5,6 +5,7 @@ import { commandGroups, desktopGroups, palette } from './commands'
 
 const aliases: Record<string, string> = {
   guide: 'help documentation manual user guide',
+  'release-notes': "changelog what's new",
   about: 'version build licenses notices',
   book: 'edit book properties',
   properties: 'properties',

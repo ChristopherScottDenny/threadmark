@@ -18,6 +18,8 @@ hero:
 
 <a class="download-button" href="https://github.com/ChristopherScottDenny/threadmark/releases">Download Threadmark on GitHub</a>
 
+[Get stable release emails](https://buttondown.com/threadmark)
+
 [Get started](/threadmark/guides/install/) · [What’s new](/threadmark/changelog/) · [CLI guide](/threadmark/cli/)
 
 [Support Threadmark on Ko-fi](https://ko-fi.com/christopherdenny) · [Third-party licenses](/threadmark/frontend-licenses.txt)

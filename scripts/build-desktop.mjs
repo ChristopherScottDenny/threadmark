@@ -15,6 +15,11 @@ if (!args.includes('--no-bundle')) {
     ? args[args.indexOf('--target') + 1]
     : execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(/host: (\S+)/)[1]
   const config = prepareRuntime(target)
+  // Native installer version fields require numbers. Cargo and the asset names retain the RC.
+  const version = execFileSync(process.execPath, ['scripts/release-version.mjs'], { encoding: 'utf8' }).trim()
+  if (version.includes('-rc.') && /apple-darwin|windows-msvc/.test(target)) {
+    config.version = version.split('-')[0]
+  }
   execFileSync(process.execPath, ['scripts/notices.mjs', 'desktop', target, 'src-tauri/runtime'], {
     stdio: 'inherit',
   })

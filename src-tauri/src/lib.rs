@@ -866,6 +866,7 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             close_vault,
             quick_start,
             quick_start_folder,
+            about::open_subscription,
             about::build_info,
             about::read_notice,
             startup_theme,

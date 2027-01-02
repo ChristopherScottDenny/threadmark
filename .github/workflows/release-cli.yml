@@ -5,7 +5,9 @@ on:
     branches: [main]
   push:
     tags:
-      - 'v*'
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  # The candidate workflow dispatches this on its new tag.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,19 +17,39 @@ env:
   PACKAGE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a candidate tag for manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$ ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify release metadata
+        if: github.ref_type == 'tag'
+        run: |
+          node scripts/release-version.mjs "$GITHUB_REF_NAME"
+          node scripts/changelog.mjs --notes "$GITHUB_REF_NAME"
+
   tests:
+    needs: validate
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/ci.yml
 
   audit:
+    needs: validate
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/dependency-audit.yml
 
   hygiene:
+    needs: validate
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/repo-hygiene.yml
 
   desktop:
+    needs: validate
     if: github.ref_type == 'tag'
     uses: ./.github/workflows/release-desktop.yml
     secrets:
@@ -41,6 +63,7 @@ jobs:
       WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
 
   build:
+    needs: validate
     name: Build ${{ matrix.target }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -130,6 +153,24 @@ jobs:
       - name: Publish CLI and desktop together
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
+          prerelease: ${{ github.event_name == 'workflow_dispatch' }}
+          make_latest: ${{ github.event_name == 'workflow_dispatch' && 'false' || 'true' }}
           body_path: release-notes.md
           files: release/*
           fail_on_unmatched_files: true
+
+  announce:
+    name: Email stable release to Buttondown subscribers
+    needs: publish
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Queue reviewed notes for subscribers
+        env:
+          BUTTONDOWN_API_KEY: ${{ secrets.BUTTONDOWN_API_KEY }}
+        run: node scripts/release-email.mjs --send

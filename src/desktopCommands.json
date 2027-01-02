@@ -73,6 +73,8 @@
   { "group": "History", "id": "manuscript-trash", "label": "Manuscript trash…", "scope": "vault" },
   { "group": "Settings", "id": "settings", "label": "Settings…", "key": "Comma" },
   { "group": "Help", "id": "guide", "label": "Writer’s Guide" },
+  { "group": "Help", "id": "release-notes", "label": "Release Notes" },
+  { "group": "Help", "id": "subscribe", "label": "Subscribe to Release Emails" },
   { "group": "Help", "id": "help", "label": "Show keyboard shortcuts" },
   { "group": "Help", "id": "about", "label": "About Threadmark" }
 ]

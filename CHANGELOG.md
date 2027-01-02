@@ -12,6 +12,7 @@ without sending your vault.
 
 ### Added
 
+- Read release notes offline from the Help menu or command palette.
 - Map beats across chapters in Story Timeline. Share a beat across plot
   threads, give it a different milestone in each thread and detach the
   timeline to a second display.
